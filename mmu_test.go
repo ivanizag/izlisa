@@ -174,7 +174,7 @@ func TestEmptySlotsAreBusErrors(t *testing.T) {
 // address error whose frame can't be stacked, as the stack is on a segment not
 // present
 func TestDoubleBusFaultResets(t *testing.T) {
-	l := testLisa(t)
+	l := idleLisa(t) // the ROM's vectors have to be good for the reset
 	l.mm.setup = false
 	l.mm.mmu.limit[0][0] = 0x700
 	l.mm.mmu.origin[0][0] = 0x400 // $80000
