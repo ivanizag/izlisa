@@ -201,7 +201,8 @@ func (g *game) title() string {
 	case !g.closingAt.IsZero():
 		return title + " - shutting down"
 	}
-	title += fmt.Sprintf(" - %.0f%%", g.speed*100)
+	// speed is in real Lisas: as the emulated cycles a second, in MHz
+	title += fmt.Sprintf(" - %.2f MHz", g.speed*izlisa.CPUClockHz/1e6)
 	if g.fullSpeed {
 		title += " full speed"
 	}
