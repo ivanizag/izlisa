@@ -51,6 +51,7 @@ type game struct {
 	screen   *ebiten.Image
 	keyboard *ebitenKeyboard
 	mouse    *ebitenMouse
+	diagram  *keyboardDiagram
 
 	fullSpeed bool
 	paused    bool
@@ -73,6 +74,7 @@ func (g *game) Update() error {
 
 	g.functionKeys()
 	g.keyboard.update()
+	g.diagram.update()
 	g.mouse.update()
 
 	g.dropped()
@@ -144,6 +146,8 @@ func (g *game) functionKeys() {
 		g.l.PowerKey()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF2) && ctrl:
 		g.l.Reset()
+	case inpututil.IsKeyJustPressed(ebiten.KeyF9):
+		g.diagram.toggle()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF5):
 		g.fullSpeed = !g.fullSpeed
 	case inpututil.IsKeyJustPressed(ebiten.KeyPause):
@@ -211,15 +215,17 @@ func (g *game) Draw(dst *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Scale(pixelWidth, pixelHeight)
 	dst.DrawImage(g.screen, op)
+	g.diagram.draw(dst)
 }
 
 func (g *game) Layout(int, int) (int, int) {
-	return layoutWidth, layoutHeight
+	return layoutWidth, layoutHeight + g.diagram.visibleHeight()
 }
 
 const help = `
       F1: The power switch: on the Office System, shuts down
  Ctrl-F2: Reset
+      F9: Show or hide the keyboard under the screen, to click its keys
       F5: Full speed on and off
      F12: Save the screen to a PNG file
    Pause: Stop the Lisa and let it go again
@@ -264,8 +270,17 @@ func run() error {
 		pix:      make([]uint8, izlisa.ScreenWidth*izlisa.ScreenHeight*4),
 		screen:   ebiten.NewImage(izlisa.ScreenWidth, izlisa.ScreenHeight),
 		keyboard: newEbitenKeyboard(l),
-		mouse:    newEbitenMouse(l, pixelWidth, pixelHeight),
+		mouse:    newEbitenMouse(l, pixelWidth, pixelHeight, layoutHeight),
 	}
+	if g.diagram, err = newKeyboardDiagram(l, g.keyboard, layoutHeight, layoutWidth); err != nil {
+		return err
+	}
+
+	sound, err := newEbitenAudio(l)
+	if err != nil {
+		return err
+	}
+	sound.start()
 
 	width, height := windowSize()
 	ebiten.SetWindowSize(width, height)

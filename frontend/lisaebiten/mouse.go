@@ -23,20 +23,28 @@ type ebitenMouse struct {
 
 	countX, countY int // window pixels for a count of the mouse
 
+	// screenHeight is where the screen ends: a click below it is on the
+	// drawing of the keyboard, not for the mouse
+	screenHeight int
+
 	captured     bool
 	lastX, lastY int
 	restX, restY int
 	down         bool
 }
 
-func newEbitenMouse(l *izlisa.Lisa, pixelWidth int, pixelHeight int) *ebitenMouse {
+func newEbitenMouse(l *izlisa.Lisa, pixelWidth int, pixelHeight int,
+	screenHeight int) *ebitenMouse {
 	// A pixel across is a count; a line down is 3/2 counts
-	return &ebitenMouse{l: l, countX: pixelWidth, countY: pixelHeight * 2 / 3}
+	return &ebitenMouse{l: l, countX: pixelWidth, countY: pixelHeight * 2 / 3,
+		screenHeight: screenHeight}
 }
 
 func (m *ebitenMouse) update() {
 	if !m.captured {
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && ebiten.IsFocused() {
+		_, y := ebiten.CursorPosition()
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) &&
+			ebiten.IsFocused() && y < m.screenHeight {
 			ebiten.SetCursorMode(ebiten.CursorModeCaptured)
 			m.lastX, m.lastY = ebiten.CursorPosition()
 			m.restX, m.restY = 0, 0

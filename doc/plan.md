@@ -214,6 +214,20 @@ reads the bus without a strobe, which is how the ROM reads replies.
   drive. With a blank drive the default boot stops with **error 84** (no `$AAAA` boot tag
   in block 0), as a real Lisa would.
 
+### Speaker (`speaker.go`)
+
+The tone is VIA1's shift register shifting out free running under timer 2
+(ACR mode 4): the byte rotates out on CB2, `$0F` a square wave with a period
+of 16 timer edges, each edge T2L+2 VIA cycles. The volume is VIA1 PB1–PB3
+into a 3-bit DAC. Any other shift mode is silence, which is how the ROM's
+TONE ends a beep. One sample a scan line (22,740 Hz), the average of the
+speaker over the line.
+
+The boot menu's beep (SQUAWK: `$20`, 250 counts, volume 4) records at 931 Hz,
+as the timer gives. It lasts 104 ms where the ROM counts on 125: its delay
+loop runs about 20% fast, which suggests memory wait states or video cycle
+stealing the emulation doesn't have. Not looked into yet.
+
 ### Office System mouse
 
 The Office System moves the pointer 2 lines for every 3 counts of vertical mouse motion,
@@ -248,6 +262,8 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    Lock on caps lock as a locking key, diskettes by drag and drop, and closing the
    window pressing the power switch. Checked headless: the power switch at the desktop
    shuts the Office System down and powers off in under 1200 frames, and it then boots
-   cleanly again.
-6. **Later:** the SCC, sound, the parameter memory saved to a file, the serial number,
+   cleanly again. Later: the sound through ebiten audio, with izmac's resampling
+   stream, and the keyboard drawn under the screen with F9, as izmac's, its layout in
+   `frontend/lisalayout` (tested without a display).
+6. **Later:** the SCC, the parameter memory saved to a file, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).

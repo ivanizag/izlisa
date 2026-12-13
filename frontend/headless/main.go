@@ -27,6 +27,7 @@ func run(name string, args []string) error {
 	config.AddFlags(fs)
 	frames := fs.Uint64("frames", 60, "frames to run before reporting")
 	pngFile := fs.String("png", "", "file to write the screen to as a PNG image")
+	wavFile := fs.String("wav", "", "file to write the sound to as a WAV file")
 	disasm := fs.String("disasm", "", "address to disassemble after the run, in hex")
 	disasmCount := fs.Int("disasmcount", 16, "instructions to disassemble")
 	floppyBoot := fs.Bool("floppyboot", false,
@@ -51,6 +52,12 @@ func run(name string, args []string) error {
 		return err
 	}
 
+	var recorder *wavRecorder
+	if *wavFile != "" {
+		recorder = &wavRecorder{}
+		l.SetAudioSink(recorder)
+	}
+
 	l.RunFrames(*frames)
 	if *floppyBoot {
 		pressCommand(l, '2')
@@ -60,6 +67,11 @@ func run(name string, args []string) error {
 		return err
 	}
 	fmt.Println(l.Summary())
+	if recorder != nil {
+		if err := recorder.write(*wavFile); err != nil {
+			return err
+		}
+	}
 	if l.IsPoweredOff() {
 		fmt.Println("The Lisa is off")
 	}

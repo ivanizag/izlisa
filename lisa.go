@@ -59,6 +59,7 @@ type Lisa struct {
 	profile *profile
 	cops    *cops
 	serial  *serialNumber
+	speaker speaker
 
 	contrast uint8
 
@@ -110,6 +111,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 		scc:    component.NewSCC8530(CPUClockHz),
 		serial: defaultSerialNumber(),
 	}
+	l.speaker.lisa = l
 	l.cops = newCops(l)
 	l.floppy = newFloppyController(l)
 	l.profile = newProfile(l)
@@ -158,6 +160,7 @@ func (l *Lisa) step() {
 		l.via1.Tick(ticks)
 		l.via2.Tick(ticks)
 	}
+	l.speaker.add(elapsed)
 
 	l.lineCycles += elapsed
 	for l.lineCycles >= cyclesPerLine {
@@ -169,6 +172,7 @@ func (l *Lisa) step() {
 }
 
 func (l *Lisa) nextLine() {
+	l.speaker.endLine()
 	l.floppy.tick()
 	l.profile.tick()
 	l.updateParallelPort()
