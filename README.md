@@ -33,6 +33,10 @@ made if the file is missing, of 10 MB, or of 5 MB with `-profilesize 5`). The pa
 Lisa sends, `tcp:HOST:PORT` connects to a server and `listen:ADDRESS` waits for one, both
 ways. The Office System uses a port once Preferences, Connect Devices, has a Serial Cable
 on it; LisaTerminal then talks through it.
+`-slot1`, `-slot2` and `-slot3` put Apple's 2-port parallel card in a slot, with a
+ProFile on each of its connectors if wanted: `-slot2 parallel,lower=profile:a.dc42,upper=profile:b.dc42`.
+Its ROM is downloaded from bitsavers the first time. The card works in slots 1 and 2;
+in slot 3 its self test fails with error 93, see `doc/plan.md`.
 The Office System diskettes on Bitsavers carry the settings of the Lisa they were
 made on, which started up from a card in slot 2: after installing, choose the
 ProFile on the parallel connector in Preferences, Select Defaults, Start Up From. `-script` runs steps after the frames: a number of

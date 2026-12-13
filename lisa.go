@@ -67,12 +67,19 @@ type Lisa struct {
 	cpu    *iz68000.State
 	mm     *memoryManager
 
-	via1    *component.MOS6522 // the keyboard COPS
-	via2    *component.MOS6522 // the parallel port
-	scc     *component.SCC8530
-	floppy  *floppyController
-	profile *profile
-	cops    *cops
+	via1   *component.MOS6522 // the keyboard COPS
+	via2   *component.MOS6522 // the parallel port
+	scc    *component.SCC8530
+	floppy *floppyController
+	cops   *cops
+
+	// parallel is the built-in parallel port, and profile the ProFile on
+	// it, there with no image when there is no drive
+	parallel *parallelPort
+	profile  *profile
+
+	// cards are the cards in the three expansion slots, nil for none
+	cards   [slotCount]*parallelCard
 	serial  *serialNumber
 	speaker speaker
 
@@ -118,9 +125,12 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 			return nil, err
 		}
 		l.profile.image = image
-		l.updateParallelPort()
+		l.parallel.update()
 	}
 	if err := l.attachSerialPorts(); err != nil {
+		return nil, err
+	}
+	if err := l.insertCards(); err != nil {
 		return nil, err
 	}
 	return l, nil
@@ -138,7 +148,11 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 	configureSerialClocks(l.scc)
 	l.cops = newCops(l)
 	l.floppy = newFloppyController(l)
-	l.profile = newProfile(l)
+	l.parallel = newParallelPort(l, l.via2)
+	l.parallel.otherInputs = l.floppyLines
+	l.parallel.resetLine = l.cops.profileReset
+	l.profile = newProfile(l.parallel)
+	l.parallel.device = l.profile
 	l.mm = newMemoryManager(l, rom, config.RamKb)
 	l.cpu = iz68000.NewM68000(l.mm)
 	l.cpu.SetTrace(config.Trace)
@@ -159,6 +173,11 @@ func (l *Lisa) reset() {
 func (l *Lisa) resetDevices() {
 	l.via1.Reset()
 	l.via2.Reset()
+	for _, c := range l.cards {
+		if c != nil {
+			c.reset()
+		}
+	}
 	l.scc.Reset()
 	l.cops.viaReset()
 }
@@ -207,6 +226,11 @@ func (l *Lisa) step() {
 		l.viaCycles -= ticks * viaCycleDivider
 		l.via1.Tick(ticks)
 		l.via2.Tick(ticks)
+		for _, c := range l.cards {
+			if c != nil {
+				c.tickVias(ticks)
+			}
+		}
 	}
 	l.speaker.add(elapsed)
 
@@ -222,8 +246,12 @@ func (l *Lisa) step() {
 func (l *Lisa) nextLine() {
 	l.speaker.endLine()
 	l.floppy.tick()
-	l.profile.tick()
-	l.updateParallelPort()
+	l.parallel.tick()
+	for _, c := range l.cards {
+		if c != nil {
+			c.tick()
+		}
+	}
 	l.cops.tick()
 	l.feedSerialPorts()
 	l.line++
@@ -256,12 +284,24 @@ func (l *Lisa) updateInterrupts() {
 		level = 7
 	case l.scc.InterruptAsserted():
 		level = 6
+	case l.cardInterrupt() != 0:
+		level = l.cardInterrupt()
 	case l.via1.InterruptAsserted():
 		level = 2
 	case l.verticalRTPending || l.via2.InterruptAsserted() || l.floppy.interruptAsserted():
 		level = 1
 	}
 	l.cpu.SetIRQ(level)
+}
+
+// cardInterrupt is the highest level a card in a slot asks for, or zero
+func (l *Lisa) cardInterrupt() uint8 {
+	for _, c := range l.cards {
+		if c != nil && c.interruptAsserted() {
+			return c.interruptLevel()
+		}
+	}
+	return 0
 }
 
 // Summary describes the machine and where its processor is
@@ -281,18 +321,13 @@ func (l *Lisa) Disasm(address uint32, count int) string {
 	return s
 }
 
-/*
-updateParallelPort drives the inputs of the parallel port VIA: DSKDIAG from
-the floppy controller, and OCD and BSY from the ProFile. BSY is also on CA1.
-*/
-func (l *Lisa) updateParallelPort() {
-	input := uint8(0xff)
+// floppyLines puts DSKDIAG, the floppy controller ready, on the port B of the
+// built-in parallel port
+func (l *Lisa) floppyLines(input uint8) uint8 {
 	if !l.floppy.alive() {
 		input &^= via2PortBDiskDiag
 	}
-	input = l.profile.portB(input)
-	l.via2.SetInputB(input)
-	l.via2.SetCA1(input&via2PortBBusy != 0)
+	return input
 }
 
 // InsertDiskette puts a diskette in the drive, if it is empty
@@ -316,7 +351,13 @@ func (l *Lisa) HasDiskette() bool {
 // Flush writes the diskette, the ProFile and the parameter memory back to
 // their files
 func (l *Lisa) Flush() error {
-	return errors.Join(l.floppy.flush(), l.profile.flush(), l.floppy.savePram())
+	errs := []error{l.floppy.flush(), l.parallel.flush(), l.floppy.savePram()}
+	for _, c := range l.cards {
+		if c != nil {
+			errs = append(errs, c.flush())
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Close writes back as Flush does, and lets go of the host side of the

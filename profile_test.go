@@ -15,18 +15,18 @@ const (
 	testPORTA2 = 15
 )
 
-// parallelPort plays the ROM's part of the ProFile handshake, through the
+// profileHost plays the ROM's part of the ProFile handshake, through the
 // I/O space as the processor sees it
-type parallelPort struct {
+type profileHost struct {
 	t *testing.T
 	l *Lisa
 }
 
-func newParallelPort(t *testing.T, blocks int) *parallelPort {
+func newProfileHost(t *testing.T, blocks int) *profileHost {
 	l := testLisa(t)
 	l.profile.image = newBlockImage(blocks, profileTagSize)
-	l.updateParallelPort()
-	p := &parallelPort{t, l}
+	l.parallel.update()
+	p := &profileHost{t, l}
 	// PROINIT: dir=in, cmd=false, enable=true; bits 2, 3 and 4 out
 	p.write(testDDRA2, 0)
 	p.write(testORB2, 0x18)
@@ -34,24 +34,24 @@ func newParallelPort(t *testing.T, blocks int) *parallelPort {
 	return p
 }
 
-func (p *parallelPort) write(reg uint8, value uint8) {
+func (p *profileHost) write(reg uint8, value uint8) {
 	p.l.mm.accessIO(ioVia2Base+uint32(reg)<<3, true, value)
 }
 
-func (p *parallelPort) read(reg uint8) uint8 {
+func (p *profileHost) read(reg uint8) uint8 {
 	return p.l.mm.accessIO(ioVia2Base+uint32(reg)<<3, false, 0)
 }
 
-func (p *parallelPort) portB() uint8 {
+func (p *profileHost) portB() uint8 {
 	return p.read(testORB2)
 }
 
-func (p *parallelPort) setORB(clear uint8, set uint8) {
+func (p *profileHost) setORB(clear uint8, set uint8) {
 	p.write(testORB2, p.l.via2.GetPortB()&^clear|set)
 }
 
 // waitNotBusy lets the time pass until BSY rises
-func (p *parallelPort) waitNotBusy() {
+func (p *profileHost) waitNotBusy() {
 	p.t.Helper()
 	for range 1000 {
 		if p.portB()&via2PortBBusy != 0 {
@@ -64,7 +64,7 @@ func (p *parallelPort) waitNotBusy() {
 }
 
 // handshake is FINDD2: lower CMD, check the reply, answer $55 and wait
-func (p *parallelPort) handshake(expected uint8) {
+func (p *profileHost) handshake(expected uint8) {
 	p.t.Helper()
 	p.setORB(0x10, 0)
 	if p.portB()&via2PortBBusy != 0 {
@@ -82,7 +82,7 @@ func (p *parallelPort) handshake(expected uint8) {
 	p.waitNotBusy()
 }
 
-func (p *parallelPort) send(data ...uint8) {
+func (p *profileHost) send(data ...uint8) {
 	p.setORB(0x08, 0)
 	p.write(testDDRA2, 0xff)
 	for _, b := range data {
@@ -92,7 +92,7 @@ func (p *parallelPort) send(data ...uint8) {
 	p.write(testDDRA2, 0)
 }
 
-func (p *parallelPort) receive(n int) []uint8 {
+func (p *profileHost) receive(n int) []uint8 {
 	out := make([]uint8, n)
 	for i := range out {
 		out[i] = p.read(testIRA2)
@@ -100,14 +100,14 @@ func (p *parallelPort) receive(n int) []uint8 {
 	return out
 }
 
-func (p *parallelPort) command(cmd uint8, block int) {
+func (p *profileHost) command(cmd uint8, block int) {
 	p.t.Helper()
 	p.handshake(profileReplyReady)
 	p.send(cmd, uint8(block>>16), uint8(block>>8), uint8(block), 10, 3)
 	p.handshake(cmd + 2)
 }
 
-func (p *parallelPort) readBlock(block int) (status, tag, data []uint8) {
+func (p *profileHost) readBlock(block int) (status, tag, data []uint8) {
 	p.t.Helper()
 	p.command(profileCmdRead, block)
 	return p.receive(4), p.receive(profileTagSize), p.receive(blockSize)
@@ -115,18 +115,18 @@ func (p *parallelPort) readBlock(block int) (status, tag, data []uint8) {
 
 func TestProfileIsOnTheCable(t *testing.T) {
 	l := testLisa(t)
-	l.updateParallelPort()
+	l.parallel.update()
 	if b := l.mm.accessIO(ioVia2Base, false, 0); b&via2PortBOCD == 0 {
 		t.Error("OCD is low with no drive")
 	}
-	p := newParallelPort(t, profileBlocks)
+	p := newProfileHost(t, profileBlocks)
 	if b := p.portB(); b&via2PortBOCD != 0 || b&via2PortBBusy == 0 {
 		t.Errorf("port B $%02x: the drive should be there and ready", b)
 	}
 }
 
 func TestProfileReadsABlock(t *testing.T) {
-	p := newParallelPort(t, profileBlocks)
+	p := newProfileHost(t, profileBlocks)
 	tag := bytes.Repeat([]uint8{0xaa}, profileTagSize)
 	data := make([]uint8, blockSize)
 	for i := range data {
@@ -150,7 +150,7 @@ func TestProfileReadsABlock(t *testing.T) {
 }
 
 func TestProfileWritesABlock(t *testing.T) {
-	p := newParallelPort(t, profileBlocks)
+	p := newProfileHost(t, profileBlocks)
 	tag := bytes.Repeat([]uint8{0x55}, profileTagSize)
 	data := bytes.Repeat([]uint8{0x12, 0x34}, blockSize/2)
 
@@ -179,7 +179,7 @@ func TestProfileSpareTable(t *testing.T) {
 		{profileBlocks, "PROFILE     \x00", 0x00},
 		{profile10Blocks, "PROFILE 10M \x00", 0x10},
 	} {
-		p := newParallelPort(t, drive.blocks)
+		p := newProfileHost(t, drive.blocks)
 		// The table follows the status: it begins where the tag would be
 		_, tag, rest := p.readBlock(profileSpareTable)
 		data := append(tag, rest...)
@@ -209,7 +209,7 @@ func TestProfileBlankOf10Mb(t *testing.T) {
 }
 
 func TestProfileBlockOutOfRange(t *testing.T) {
-	p := newParallelPort(t, 100)
+	p := newProfileHost(t, 100)
 	status, _, _ := p.readBlock(100)
 	if status[3]&0x40 == 0 {
 		t.Errorf("status % x", status)
@@ -217,7 +217,7 @@ func TestProfileBlockOutOfRange(t *testing.T) {
 }
 
 func TestProfileWithoutTheAck(t *testing.T) {
-	p := newParallelPort(t, profileBlocks)
+	p := newProfileHost(t, profileBlocks)
 	p.setORB(0x10, 0)
 	p.setORB(0x18, 0)
 	p.write(testDDRA2, 0xff)
