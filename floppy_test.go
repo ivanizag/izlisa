@@ -7,9 +7,12 @@ import (
 )
 
 func blankDiskette(sides int) *diskette {
-	d := &diskette{sides: sides, blocks: 800 * sides, dc42: true, name: "test"}
-	d.data = make([]uint8, d.blocks*blockSize)
-	d.tags = make([]uint8, d.blocks*tagSize)
+	image := newBlockImage(800*sides, disketteTagSize)
+	image.name = "test"
+	d, err := newDiskette(image)
+	if err != nil {
+		panic(err)
+	}
 	return d
 }
 
@@ -47,11 +50,11 @@ func TestDC42RoundTrip(t *testing.T) {
 	d.tags[13] = 0x99
 	raw := d.buildDC42()
 
-	e := &diskette{}
+	e := &blockImage{tagSize: disketteTagSize}
 	if err := e.parse(raw); err != nil {
 		t.Fatal(err)
 	}
-	if e.name != "test" || e.data[5] != 0x42 || e.tags[13] != 0x99 || e.sides != 1 {
+	if e.name != "test" || e.data[5] != 0x42 || e.tags[13] != 0x99 || e.blocks != 800 {
 		t.Error("the image did not come back the same")
 	}
 }
@@ -65,7 +68,7 @@ func TestDisketteWritesBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tag := make([]uint8, tagSize)
+	tag := make([]uint8, disketteTagSize)
 	data := make([]uint8, blockSize)
 	tag[0], data[0] = 0xaa, 0x55
 	d.write(3, tag, data)
@@ -101,7 +104,7 @@ func TestFloppyReadsASector(t *testing.T) {
 	l := testLisa(t)
 	d := blankDiskette(1)
 	block := d.blockOf(2, 0, 3)
-	d.tags[block*tagSize+4] = 0xaa
+	d.tags[block*disketteTagSize+4] = 0xaa
 	d.data[block*blockSize+511] = 0x77
 	l.floppy.insert(d)
 	f := l.floppy
@@ -150,5 +153,34 @@ func TestFloppyWithoutADiskette(t *testing.T) {
 	floppyCommand(t, l, fdCmdExecute)
 	if f.shared[fdStatus] != fdErrNoDisk {
 		t.Errorf("status %v, want no disk", f.shared[fdStatus])
+	}
+}
+
+// The driver of the Office System looks at the shared RAM, not only at the
+// interrupts, to know if there is a diskette and what the mask is
+func TestFloppySharedRAMShowsTheDiskette(t *testing.T) {
+	l := testLisa(t)
+	f := l.floppy
+	if f.shared[fdDiskIn] != 0 || f.shared[fdDriveOK] != 0xff {
+		t.Errorf("empty drive: disk in $%02x, drive $%02x",
+			f.shared[fdDiskIn], f.shared[fdDriveOK])
+	}
+	f.insert(blankDiskette(1))
+	if f.shared[fdDiskIn] != 0xff {
+		t.Error("the diskette is not shown in place")
+	}
+
+	f.shared[fdFunction] = 0x80
+	floppyCommand(t, l, fdCmdEnableInts)
+	if f.shared[fdIntMask] != 0x80 || f.shared[fdIntMasked] != 0x80 {
+		t.Errorf("mask $%02x, masked $%02x, want $80 for the diskette going in",
+			f.shared[fdIntMask], f.shared[fdIntMasked])
+	}
+
+	f.shared[fdDrive] = sonyDrive
+	f.shared[fdFunction] = fdFuncUnclamp
+	floppyCommand(t, l, fdCmdExecute)
+	if f.shared[fdDiskIn] != 0 {
+		t.Error("the diskette is still shown after the eject")
 	}
 }

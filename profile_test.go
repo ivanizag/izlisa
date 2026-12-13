@@ -1,0 +1,237 @@
+package izlisa
+
+import (
+	"bytes"
+	"path/filepath"
+	"testing"
+)
+
+// The VIA registers of the parallel port, as the ROM names them
+const (
+	testORB2   = 0
+	testIRA2   = 1
+	testDDRB2  = 2
+	testDDRA2  = 3
+	testPORTA2 = 15
+)
+
+// parallelPort plays the ROM's part of the ProFile handshake, through the
+// I/O space as the processor sees it
+type parallelPort struct {
+	t *testing.T
+	l *Lisa
+}
+
+func newParallelPort(t *testing.T, blocks int) *parallelPort {
+	l := testLisa(t)
+	l.profile.image = newBlockImage(blocks, profileTagSize)
+	l.updateParallelPort()
+	p := &parallelPort{t, l}
+	// PROINIT: dir=in, cmd=false, enable=true; bits 2, 3 and 4 out
+	p.write(testDDRA2, 0)
+	p.write(testORB2, 0x18)
+	p.write(testDDRB2, 0x1c)
+	return p
+}
+
+func (p *parallelPort) write(reg uint8, value uint8) {
+	p.l.mm.accessIO(ioVia2Base+uint32(reg)<<3, true, value)
+}
+
+func (p *parallelPort) read(reg uint8) uint8 {
+	return p.l.mm.accessIO(ioVia2Base+uint32(reg)<<3, false, 0)
+}
+
+func (p *parallelPort) portB() uint8 {
+	return p.read(testORB2)
+}
+
+func (p *parallelPort) setORB(clear uint8, set uint8) {
+	p.write(testORB2, p.l.via2.GetPortB()&^clear|set)
+}
+
+// waitNotBusy lets the time pass until BSY rises
+func (p *parallelPort) waitNotBusy() {
+	p.t.Helper()
+	for range 1000 {
+		if p.portB()&via2PortBBusy != 0 {
+			return
+		}
+		p.l.cycles += cyclesPerLine
+		p.l.nextLine()
+	}
+	p.t.Fatal("the ProFile stays busy")
+}
+
+// handshake is FINDD2: lower CMD, check the reply, answer $55 and wait
+func (p *parallelPort) handshake(expected uint8) {
+	p.t.Helper()
+	p.setORB(0x10, 0)
+	if p.portB()&via2PortBBusy != 0 {
+		p.t.Fatal("the ProFile does not go busy on CMD")
+	}
+	if reply := p.read(testPORTA2); reply != expected {
+		p.t.Fatalf("the ProFile replies $%02x, not $%02x", reply, expected)
+	}
+	p.setORB(0x18, 0) // dir=out, cmd=true
+	p.write(testDDRA2, 0xff)
+	p.write(testPORTA2, profileAck)
+	p.setORB(0, 0x10) // cmd=false
+	p.write(testDDRA2, 0)
+	p.setORB(0, 0x08)
+	p.waitNotBusy()
+}
+
+func (p *parallelPort) send(data ...uint8) {
+	p.setORB(0x08, 0)
+	p.write(testDDRA2, 0xff)
+	for _, b := range data {
+		p.write(testIRA2, b)
+	}
+	p.setORB(0, 0x08)
+	p.write(testDDRA2, 0)
+}
+
+func (p *parallelPort) receive(n int) []uint8 {
+	out := make([]uint8, n)
+	for i := range out {
+		out[i] = p.read(testIRA2)
+	}
+	return out
+}
+
+func (p *parallelPort) command(cmd uint8, block int) {
+	p.t.Helper()
+	p.handshake(profileReplyReady)
+	p.send(cmd, uint8(block>>16), uint8(block>>8), uint8(block), 10, 3)
+	p.handshake(cmd + 2)
+}
+
+func (p *parallelPort) readBlock(block int) (status, tag, data []uint8) {
+	p.t.Helper()
+	p.command(profileCmdRead, block)
+	return p.receive(4), p.receive(profileTagSize), p.receive(blockSize)
+}
+
+func TestProfileIsOnTheCable(t *testing.T) {
+	l := testLisa(t)
+	l.updateParallelPort()
+	if b := l.mm.accessIO(ioVia2Base, false, 0); b&via2PortBOCD == 0 {
+		t.Error("OCD is low with no drive")
+	}
+	p := newParallelPort(t, profileBlocks)
+	if b := p.portB(); b&via2PortBOCD != 0 || b&via2PortBBusy == 0 {
+		t.Errorf("port B $%02x: the drive should be there and ready", b)
+	}
+}
+
+func TestProfileReadsABlock(t *testing.T) {
+	p := newParallelPort(t, profileBlocks)
+	tag := bytes.Repeat([]uint8{0xaa}, profileTagSize)
+	data := make([]uint8, blockSize)
+	for i := range data {
+		data[i] = uint8(i * 7)
+	}
+	p.l.profile.image.write(1234, tag, data)
+
+	status, gotTag, gotData := p.readBlock(1234)
+	if !bytes.Equal(status, []uint8{0, 0, 0, 0}) {
+		t.Errorf("status % x", status)
+	}
+	if !bytes.Equal(gotTag, tag) || !bytes.Equal(gotData, data) {
+		t.Errorf("read tag % x... data % x...", gotTag[:4], gotData[:8])
+	}
+
+	// And again, from the state the read leaves
+	_, _, again := p.readBlock(1234)
+	if !bytes.Equal(again, data) {
+		t.Error("the second read differs")
+	}
+}
+
+func TestProfileWritesABlock(t *testing.T) {
+	p := newParallelPort(t, profileBlocks)
+	tag := bytes.Repeat([]uint8{0x55}, profileTagSize)
+	data := bytes.Repeat([]uint8{0x12, 0x34}, blockSize/2)
+
+	p.command(profileCmdWrite, 77)
+	p.send(append(append([]uint8(nil), tag...), data...)...)
+	p.handshake(profileReplyWrite)
+	if status := p.receive(4); !bytes.Equal(status, []uint8{0, 0, 0, 0}) {
+		t.Errorf("status % x", status)
+	}
+
+	_, gotTag, gotData := p.readBlock(77)
+	if !bytes.Equal(gotTag, tag) || !bytes.Equal(gotData, data) {
+		t.Error("the block read is not the one written")
+	}
+	if !p.l.profile.image.dirty {
+		t.Error("the image is not marked to be written back")
+	}
+}
+
+func TestProfileSpareTable(t *testing.T) {
+	p := newParallelPort(t, profileBlocks)
+	// The table follows the status: it begins where the tag would be
+	_, tag, rest := p.readBlock(profileSpareTable)
+	data := append(tag, rest...)
+	if string(data[:7]) != "PROFILE" {
+		t.Errorf("name %q", data[:13])
+	}
+	if blocks := int(data[18])<<16 | int(data[19])<<8 | int(data[20]); blocks != profileBlocks {
+		t.Errorf("%v blocks", blocks)
+	}
+	if data[21] != 0x02 || data[22] != 0x14 {
+		t.Error("not 532 bytes a block")
+	}
+}
+
+func TestProfileBlockOutOfRange(t *testing.T) {
+	p := newParallelPort(t, 100)
+	status, _, _ := p.readBlock(100)
+	if status[3]&0x40 == 0 {
+		t.Errorf("status % x", status)
+	}
+}
+
+func TestProfileWithoutTheAck(t *testing.T) {
+	p := newParallelPort(t, profileBlocks)
+	p.setORB(0x10, 0)
+	p.setORB(0x18, 0)
+	p.write(testDDRA2, 0xff)
+	p.write(testPORTA2, 0x00) // not $55
+	p.setORB(0, 0x18)
+	p.write(testDDRA2, 0)
+	if p.l.profile.state != profileIdle {
+		t.Error("the drive does not go back to wait")
+	}
+	p.readBlock(0) // and it still works
+}
+
+func TestProfileImageIsMadeAndWrittenBack(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "profile.dc42")
+	image, err := openProfile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if image.blocks != profileBlocks {
+		t.Fatalf("%v blocks", image.blocks)
+	}
+	tag := make([]uint8, profileTagSize)
+	tag[4] = 0xaa
+	image.write(5, tag, bytes.Repeat([]uint8{9}, blockSize))
+	if err := image.flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := openProfile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotTag := make([]uint8, profileTagSize)
+	gotData := make([]uint8, blockSize)
+	again.read(5, gotTag, gotData)
+	if gotTag[4] != 0xaa || gotData[0] != 9 || !again.dc42 {
+		t.Error("the image does not come back as written")
+	}
+}

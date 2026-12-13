@@ -11,3 +11,23 @@ go run ./frontend/headless -frames 120 -png screen.png
 ```
 
 The boot ROM revision H is downloaded from bitsavers the first time.
+
+Diskette images go on the command line, the ProFile with `-profile` (a blank one is
+made if the file is missing). `-script` runs steps after the frames: a number of
+frames, `cmd-N` for Command and a digit, `click=X,Y`, and `disk=FILE` to insert a
+diskette once the drive is empty. Installing the Lisa Office System 3.1 from its
+diskettes:
+
+```
+D=Lisa_Office_System_3.1
+go run ./frontend/headless -profile los.dc42 -frames 1500 -png done.png -script "
+  cmd-3 300 cmd-2 3000 click=600,216 1500 click=607,121 3000 click=600,173 1500
+  click=590,70 disk=$D/2.dc42 disk=$D/3.dc42 disk=$D/4.dc42 disk=$D/5.dc42
+  disk=$D/1.dc42 3000 click=607,118 2000 click=600,70 3000 click=600,70 3000
+  " $D/1.dc42
+go run ./frontend/headless -profile los.dc42 -frames 6000 -png desktop.png
+```
+
+The clicks are Install, OK (use the parallel port disk), Continue (erase it), Don't
+Share, then OK, Finished and Off. Diskettes are written back to their files, so work on
+copies.

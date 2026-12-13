@@ -1,6 +1,7 @@
 package izlisa
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -51,12 +52,13 @@ type Lisa struct {
 	cpu    *iz68000.State
 	mm     *memoryManager
 
-	via1   *izmac.MOS6522 // the keyboard COPS
-	via2   *izmac.MOS6522 // the parallel port
-	scc    *component.SCC8530
-	floppy *floppyController
-	cops   *cops
-	serial *serialNumber
+	via1    *izmac.MOS6522 // the keyboard COPS
+	via2    *izmac.MOS6522 // the parallel port
+	scc     *component.SCC8530
+	floppy  *floppyController
+	profile *profile
+	cops    *cops
+	serial  *serialNumber
 
 	contrast uint8
 
@@ -89,6 +91,14 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		l.floppy.insert(d)
 		break
 	}
+	if config.Profile != "" {
+		image, err := openProfile(config.Profile)
+		if err != nil {
+			return nil, err
+		}
+		l.profile.image = image
+		l.updateParallelPort()
+	}
 	return l, nil
 }
 
@@ -102,6 +112,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 	}
 	l.cops = newCops(l)
 	l.floppy = newFloppyController(l)
+	l.profile = newProfile(l)
 	l.mm = newMemoryManager(l, rom, config.RamKb)
 	l.cpu = iz68000.NewM68000(l.mm)
 	l.cpu.SetTrace(config.Trace)
@@ -159,6 +170,7 @@ func (l *Lisa) step() {
 
 func (l *Lisa) nextLine() {
 	l.floppy.tick()
+	l.profile.tick()
 	l.updateParallelPort()
 	l.cops.tick()
 	l.line++
@@ -204,21 +216,40 @@ func (l *Lisa) Disasm(address uint32, count int) string {
 }
 
 /*
-updateParallelPort drives the inputs of the port B of the parallel port VIA.
-
-TODO: the ProFile lines.
+updateParallelPort drives the inputs of the parallel port VIA: DSKDIAG from
+the floppy controller, and OCD and BSY from the ProFile. BSY is also on CA1.
 */
 func (l *Lisa) updateParallelPort() {
 	input := uint8(0xff)
 	if !l.floppy.alive() {
 		input &^= via2PortBDiskDiag
 	}
+	input = l.profile.portB(input)
 	l.via2.SetInputB(input)
+	l.via2.SetCA1(input&via2PortBBusy != 0)
 }
 
-// Flush writes the diskette back to its file
+// InsertDiskette puts a diskette in the drive, if it is empty
+func (l *Lisa) InsertDiskette(filename string) error {
+	if l.floppy.disk != nil {
+		return fmt.Errorf("there is a diskette in the drive")
+	}
+	d, err := loadDiskette(filename)
+	if err != nil {
+		return err
+	}
+	l.floppy.insert(d)
+	return nil
+}
+
+// HasDiskette tells if there is a diskette in the drive
+func (l *Lisa) HasDiskette() bool {
+	return l.floppy.disk != nil
+}
+
+// Flush writes the diskette and the ProFile back to their files
 func (l *Lisa) Flush() error {
-	return l.floppy.flush()
+	return errors.Join(l.floppy.flush(), l.profile.flush())
 }
 
 // KeyEvent is a key of the Lisa keyboard going down or up, by its keycode

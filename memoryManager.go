@@ -256,9 +256,13 @@ func (mm *memoryManager) accessIO(offset uint32, write bool, value uint8) uint8 
 		reg := uint8(offset>>3) & 0xf
 		if write {
 			l.via2.Write(reg, value)
+			l.profile.viaWrite(reg, value)
 			return 0
 		}
-		return l.via2.Read(reg)
+		l.profile.viaRead(reg, false)
+		value := l.via2.Read(reg)
+		l.profile.viaRead(reg, true)
+		return value
 
 	case offset >= ioVia1Base && offset < ioVia1End:
 		reg := uint8(offset>>1) & 0xf

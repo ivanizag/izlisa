@@ -59,9 +59,14 @@ const (
 	fdDriveType = 0x0a
 	fdSelfTest  = 0x0b
 	fdRomVer    = 0x18
+	fdDiskIn    = 0x20 // $FF while a diskette is clamped
+	fdMotor     = 0x21
+	fdDriveOK   = 0x23 // $FF: the drive is there
+	fdIntMask   = 0x2d // a copy of the interrupt mask
+	fdIntMasked = 0x2e // the interrupt status through the mask
 	fdIntStatus = 0x2f
 	fdBuffer    = 0x1f4
-	fdData      = fdBuffer + tagSize
+	fdData      = fdBuffer + disketteTagSize
 
 	fdCmdExecute      = 0x81
 	fdCmdSeek         = 0x83
@@ -128,13 +133,18 @@ func (f *floppyController) reset() {
 	f.shared[fdDriveType] = driveTypeOneSony
 	f.shared[fdSelfTest] = 0
 	f.shared[fdRomVer] = romVersionLisa2
+	f.shared[fdMotor] = 0xff
+	f.shared[fdDriveOK] = 0xff
+	f.shared[fdDiskIn] = 0
 	f.interruptMask = 0
 	f.interruptBits = 0
 	f.pendingAt = 0
 	f.doneAt = 0
 	if f.disk != nil {
+		f.shared[fdDiskIn] = 0xff
 		f.raise(fdIntDiskIn)
 	}
+	f.updateSummary()
 }
 
 // access is an access to the I/O space of the controller. Only the odd
@@ -187,8 +197,10 @@ func (f *floppyController) command(cmd uint8) {
 		f.updateSummary()
 	case fdCmdEnableInts:
 		f.interruptMask |= mask
+		f.updateSummary()
 	case fdCmdDisableInts:
 		f.interruptMask &^= mask
+		f.updateSummary()
 	case fdCmdSeek, fdCmdCall, fdCmdLoopInRAM, fdCmdLoopInROM:
 		// Nothing to emulate
 	}
@@ -212,6 +224,8 @@ func (f *floppyController) updateSummary() {
 	}
 	f.interruptBits = bits
 	f.shared[fdIntStatus] = bits
+	f.shared[fdIntMask] = f.interruptMask
+	f.shared[fdIntMasked] = bits & f.interruptMask
 }
 
 // execute carries out a function of the drive. Only the Sony is there.
@@ -270,6 +284,7 @@ func (f *floppyController) executeOnDisk(function uint8) uint8 {
 // insert puts a diskette in the drive, which tells the processor
 func (f *floppyController) insert(d *diskette) {
 	f.disk = d
+	f.shared[fdDiskIn] = 0xff
 	f.raise(fdIntDiskIn)
 }
 
@@ -279,6 +294,7 @@ func (f *floppyController) eject() {
 	}
 	f.disk.flush()
 	f.disk = nil
+	f.shared[fdDiskIn] = 0
 }
 
 // flush writes the diskette in the drive back to its file

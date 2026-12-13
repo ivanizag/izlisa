@@ -1,0 +1,362 @@
+package izlisa
+
+import (
+	"fmt"
+	"os"
+)
+
+/*
+The ProFile, the 5Mb hard disk of the Lisa 2/5, on the parallel port: the VIA
+at $FCD901. It is emulated at the level of its handshake, from the boot ROM's
+PROREAD and from LisaEm's profile.c.
+
+The lines, on the port B of the VIA:
+
+	PB0  OCD, in: low when a drive is on the cable
+	PB1  BSY, in: low while the drive is busy; its rise is also on CA1
+	PB2  ENABLE, out: low to enable the drive
+	PB3  DIR, out: high when the data goes to the Lisa
+	PB4  CMD, out: low when the Lisa asks for the drive's attention
+	CA2  the strobe of each byte, pulsed by the VIA on an access to register 1
+
+and the bit 7 of the port B of the keyboard VIA, low to reset the drive. The
+data goes both ways on the port A: register 1 strobes the byte, register 15
+does not.
+
+A conversation:
+
+ 1. The Lisa lowers CMD. The drive goes busy and puts a reply on the bus: $01
+    when it waits for a command.
+ 2. The Lisa answers $55 and raises CMD. Anything else sends the drive back to
+    wait. The drive is busy a moment, then ready.
+ 3. The Lisa sends the six bytes of the command, one per strobe: the command,
+    the block in three bytes, the retry count and the sparing threshold. The
+    commands are 0 read, 1 write and 2 write and verify.
+ 4. The Lisa lowers CMD again; the drive replies the command plus 2, and
+    after the $55 it is busy reading, or ready to take the data to write.
+ 5. A read: the Lisa reads four status bytes, the 20 bytes of the tag and the
+    512 of the data, one per strobe.
+    A write: the Lisa sends the 20 bytes of the tag and the 512 of the data,
+    then lowers CMD; the drive replies $06 and after the $55 it is busy
+    writing, and then the Lisa reads the four status bytes.
+
+The block $FFFFFF is the spare table, which tells the system what the drive
+is: its name, its size and its spares.
+*/
+
+const (
+	profileTagSize = 20
+	profileBlocks  = 0x2600 // 5Mb, 9728 blocks
+
+	profileStatusSize = 4
+	profileBufferSize = profileStatusSize + profileTagSize + blockSize
+	profileCommandLen = 6
+
+	profileSpareTable = 0xffffff
+
+	profileReplyReady = 0x01
+	profileReplyWrite = 0x06
+	profileAck        = 0x55
+
+	profileCmdRead        = 0
+	profileCmdWrite       = 1
+	profileCmdWriteVerify = 2
+
+	// How long the drive is busy after a handshake, and after a read or a
+	// write, as LisaEm has them
+	profileHandshakeCycles = 100 * CPUClockHz / 1_000_000
+	profileBlockCycles     = 1 * CPUClockHz / 1000
+
+	via2PortBOCD    = 1 << 0
+	via2PortBBusy   = 1 << 1
+	via2PortBEnable = 1 << 2
+	via2PortBCmd    = 1 << 4
+	via1PortBReset  = 1 << 7
+)
+
+type profileState int
+
+const (
+	profileIdle       profileState = iota // waiting for CMD
+	profileHandshake                      // replied, waiting for CMD to rise
+	profileBusy                           // busy until busyUntil
+	profileGetCommand                     // taking the six bytes of a command
+	profileGetData                        // taking the tag and data to write
+	profileSendData                       // the Lisa reads status, tag and data
+	profileSendStatus                     // the Lisa reads the status
+	profileStateCount
+)
+
+type profile struct {
+	lisa  *Lisa
+	image *blockImage
+
+	state     profileState
+	reply     uint8
+	busyUntil uint64
+
+	command [profileCommandLen]uint8
+	cmdLen  int
+
+	// buffer is what goes to the Lisa, status first; data what comes from
+	// it to be written, tag first
+	buffer  [profileBufferSize]uint8
+	readAt  int
+	data    [profileTagSize + blockSize]uint8
+	dataLen int
+
+	// What the Lisa has written to the VIA, as far as the drive cares
+	ora, ddra, orb, ddrb uint8
+	cmd                  bool
+	inReset              bool
+}
+
+func newProfile(lisa *Lisa) *profile {
+	return &profile{lisa: lisa}
+}
+
+// openProfile opens a ProFile image, making a blank one if there is no file
+func openProfile(filename string) (*blockImage, error) {
+	if _, err := os.Stat(filename); os.IsNotExist(err) {
+		image := newBlockImage(profileBlocks, profileTagSize)
+		image.filename = filename
+		image.name = "ProFile"
+		image.dirty = true
+		return image, image.flush()
+	}
+	image, err := loadBlockImage(filename, profileTagSize)
+	if err != nil {
+		return nil, err
+	}
+	if image.blocks < 2 || image.blocks > 0xfffff0 {
+		return nil, fmt.Errorf("%v: %v blocks is no ProFile", filename, image.blocks)
+	}
+	return image, nil
+}
+
+func (p *profile) attached() bool {
+	return p.image != nil
+}
+
+func (p *profile) busy() bool {
+	return p.state == profileHandshake || p.state == profileBusy
+}
+
+// portB is what the drive puts on the inputs of the port B
+func (p *profile) portB(input uint8) uint8 {
+	if p.attached() {
+		input &^= via2PortBOCD
+	}
+	if p.attached() && p.busy() {
+		input &^= via2PortBBusy
+	}
+	return input
+}
+
+// viaWrite follows the writes to the parallel port VIA
+func (p *profile) viaWrite(reg uint8, value uint8) {
+	switch reg {
+	case 0:
+		p.orb = value
+	case 1, 15:
+		p.ora = value
+	case 2:
+		p.ddrb = value
+	case 3:
+		p.ddra = value
+	}
+	if !p.attached() {
+		return
+	}
+
+	// A byte strobed in while the drive takes a command or data
+	if reg == 1 {
+		switch p.state {
+		case profileGetCommand:
+			if p.cmdLen < profileCommandLen {
+				p.command[p.cmdLen] = value
+				p.cmdLen++
+			}
+		case profileGetData:
+			if p.dataLen < len(p.data) {
+				p.data[p.dataLen] = value
+				p.dataLen++
+			}
+		}
+	}
+
+	enabled := p.ddrb&via2PortBEnable == 0 || p.orb&via2PortBEnable == 0
+	cmd := enabled && p.ddrb&via2PortBCmd != 0 && p.orb&via2PortBCmd == 0
+	if cmd != p.cmd {
+		p.cmd = cmd
+		if cmd {
+			p.cmdLowered()
+		} else {
+			p.cmdRaised()
+		}
+		p.lisa.updateParallelPort()
+	}
+}
+
+// viaRead puts the drive's byte on the bus before the processor reads the
+// port A, and moves to the next on a strobed read
+func (p *profile) viaRead(reg uint8, after bool) {
+	if !p.attached() || (reg != 1 && reg != 15) {
+		return
+	}
+	if !after {
+		p.lisa.via2.SetInputA(p.busByte())
+		return
+	}
+	if reg == 1 && (p.state == profileSendData || p.state == profileSendStatus) {
+		p.readAt++
+		if p.state == profileSendStatus && p.readAt >= profileStatusSize {
+			p.readAt = 0
+		}
+		if p.readAt >= profileBufferSize {
+			p.readAt = 0
+		}
+	}
+}
+
+func (p *profile) busByte() uint8 {
+	switch p.state {
+	case profileHandshake, profileBusy:
+		return p.reply
+	case profileSendData, profileSendStatus:
+		return p.buffer[p.readAt]
+	}
+	return 0
+}
+
+func (p *profile) cmdLowered() {
+	switch p.state {
+	case profileGetCommand:
+		p.replyWith(p.command[0] + 2)
+	case profileGetData:
+		p.replyWith(profileReplyWrite)
+	case profileIdle, profileSendData, profileSendStatus:
+		p.replyWith(profileReplyReady)
+	}
+}
+
+func (p *profile) replyWith(reply uint8) {
+	p.reply = reply
+	p.state = profileHandshake
+}
+
+func (p *profile) cmdRaised() {
+	if p.state != profileHandshake {
+		return
+	}
+	if p.ora != profileAck {
+		p.state = profileIdle
+		return
+	}
+	p.state = profileBusy
+	delay := uint64(profileHandshakeCycles)
+	if p.reply == profileCmdRead+2 || p.reply == profileReplyWrite {
+		delay = profileBlockCycles
+	}
+	p.busyUntil = p.lisa.cycles + delay
+}
+
+// tick ends the busy times, and follows the reset line
+func (p *profile) tick() {
+	if !p.attached() {
+		return
+	}
+	cops := p.lisa.cops
+	reset := cops.ddrb&via1PortBReset != 0 && cops.orb&via1PortBReset == 0
+	if reset != p.inReset {
+		p.inReset = reset
+		if reset {
+			p.state = profileIdle
+			p.lisa.updateParallelPort()
+		}
+	}
+
+	if p.state == profileBusy && p.lisa.cycles >= p.busyUntil {
+		p.busyDone()
+		p.lisa.updateParallelPort()
+	}
+}
+
+// busyDone does what the reply that was acknowledged called for
+func (p *profile) busyDone() {
+	p.readAt = 0
+	switch p.reply {
+	case profileReplyReady:
+		p.cmdLen = 0
+		p.state = profileGetCommand
+	case profileCmdRead + 2:
+		p.readBlock()
+		p.state = profileSendData
+	case profileCmdWrite + 2, profileCmdWriteVerify + 2:
+		p.dataLen = 0
+		p.state = profileGetData
+	case profileReplyWrite:
+		p.writeBlock()
+		p.state = profileSendStatus
+	default:
+		clear(p.buffer[:profileStatusSize])
+		p.state = profileSendStatus
+	}
+}
+
+func (p *profile) block() int {
+	return int(p.command[1])<<16 | int(p.command[2])<<8 | int(p.command[3])
+}
+
+func (p *profile) readBlock() {
+	clear(p.buffer[:])
+	block := p.block()
+	switch {
+	case block == profileSpareTable:
+		p.spareTable(p.buffer[profileStatusSize:])
+	case block >= p.image.blocks:
+		p.buffer[3] |= 0x40 // the block number is invalid
+	default:
+		p.image.read(block,
+			p.buffer[profileStatusSize:profileStatusSize+profileTagSize],
+			p.buffer[profileStatusSize+profileTagSize:])
+	}
+}
+
+func (p *profile) writeBlock() {
+	clear(p.buffer[:profileStatusSize])
+	block := p.block()
+	if block >= p.image.blocks || p.image.readOnly {
+		p.buffer[3] |= 0x40
+		return
+	}
+	p.image.write(block, p.data[:profileTagSize], p.data[profileTagSize:])
+}
+
+/*
+spareTable is what the drive answers for the block $FFFFFF, from the tag on:
+a 13 byte name, the device number, $000000 for a 5Mb ProFile, the firmware
+revision, the blocks, the bytes in a block, the spares and how many are in
+use, the bad blocks, and the lists of spared and bad blocks, empty, each
+ended by $FFFFFF.
+*/
+func (p *profile) spareTable(out []uint8) {
+	blocks := p.image.blocks
+	table := []uint8{
+		'P', 'R', 'O', 'F', 'I', 'L', 'E', ' ', ' ', ' ', ' ', ' ', 0,
+		0x00, 0x00, 0x00, // device number
+		0x03, 0x98, // firmware 3.98
+		uint8(blocks >> 16), uint8(blocks >> 8), uint8(blocks),
+		0x02, 0x14, // 532 bytes a block
+		32, 0, 0, // spares, spares in use, bad blocks
+		0xff, 0xff, 0xff,
+	}
+	copy(out, table)
+}
+
+func (p *profile) flush() error {
+	if p.image == nil {
+		return nil
+	}
+	return p.image.flush()
+}

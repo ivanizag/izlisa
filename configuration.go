@@ -11,6 +11,7 @@ type Configuration struct {
 	RamKb     int
 	Trace     bool
 	Diskettes []string
+	Profile   string
 }
 
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
@@ -27,6 +28,8 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 		"boot ROM, a 16Kb image; the revision H is downloaded if missing")
 	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
 	fs.BoolVar(&c.Trace, "trace", c.Trace, "trace every instruction")
+	fs.StringVar(&c.Profile, "profile", c.Profile,
+		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
 }
 
 // AddFiles takes the disk images named after the options

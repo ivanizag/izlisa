@@ -27,6 +27,12 @@ what actually runs.
 - *Lisa Boot ROM Asm Listing*, revision H, bitsavers
   `pdf/apple/lisa/firmware/Lisa_Boot_ROM_Asm_Listing.TEXT`. CR line endings.
 - *Lisa Boot ROM Manual* V1.3, February 1984, for revision H.
+- LisaEm (`github.com/arcanebyte/lisaem`), `src/storage/profile.c` and
+  `src/lisa/io_board/floppy.c`, read for protocol facts the ROM doesn't exercise: the
+  ProFile's replies and spare table, and the floppy controller's shared RAM bytes beyond
+  the ROM's. No code was copied.
+- Lisa Office System 3.1, bitsavers `bits/Apple/Lisa/office_3.x/`, a `.7z` with a Disk
+  Copy 4.2 image of each diskette (682-0096-B to 682-0100-B are Office System 1 to 5).
 - The ROM chips, bitsavers `bits/Apple/Lisa/firmware/`: `341-0175-H.BIN` (high bytes)
   and `341-0176-H.BIN` (low bytes). Also there: the I/O board 6504 ROM `341-0290-B`
   (revision A8), the video state ROMs in `video/`, and the ROM H sources as disk images.
@@ -131,6 +137,15 @@ side, sector and track in bytes 2–5. The tag and the data go through the buffe
   Changes are written back on eject and when the emulator exits, with the DC42 checksums
   recomputed. These were checked against a real image: the checksum of the tags leaves out
   the first block's tag.
+- **Shared RAM beyond the ROM's needs**, which the Office System's driver reads: `$20` is
+  `$FF` while a diskette is in place and 0 after the eject; `$21` (motor) and `$23` (drive
+  present) are `$FF`; `$2D` mirrors the interrupt mask and `$2E` holds the status through
+  the mask. Without `$20` the loader stops with **error 10707**, "cannot initialize the
+  file system volume", before reading anything with its own driver.
+- **Command `$80`**, a handshake, is sent by the Office System after a diskette goes in.
+  Taking it and zeroing the go byte is enough.
+- **Inserting too soon after an eject** is missed by the Office System: a diskette that
+  goes in a few frames after the eject is never read. Two seconds later works.
 - **Booting from the diskette:** Command-2 at the boot menu. Keys pressed right after the
   keyboard reset are consumed by the ROM's reset scan, so they can't be "held" from power-on.
 
@@ -168,9 +183,41 @@ Lisa changes is copied here. Its offsets are B ctl +0, A ctl +2, B data +4, A da
 copy adds what the ROM's test needs: local loopback (WR14 bit 4), and WR2 shared by both
 channels, with RR2 of channel A returning it unmodified.
 
-### Still to read up on
+### ProFile (high level, `profile.go`, `image.go`)
 
-- The ProFile handshake on VIA2. The boot ROM's ProFile code is the reference.
+The ProFile hangs off VIA2, the parallel port: data on port A, and on port B OCD (PB0, low
+when a drive is connected), BSY (PB1, low while busy, also on CA1), ENABLE (PB2, low),
+DIR (PB3, high when the data goes to the Lisa) and CMD (PB4, low to call the drive). VIA1
+PB7 low resets it. Bytes go one per strobe through register 1 of the VIA; register 15
+reads the bus without a strobe, which is how the ROM reads replies.
+
+- **A conversation:** the Lisa lowers CMD; the drive goes busy and puts a reply on the bus
+  (`$01` when it waits for a command). The Lisa answers `$55` and raises CMD; anything else
+  sends the drive back to waiting. After a short busy time, the drive takes what the reply
+  announced:
+  - `$01`: the six bytes of a command: command (0 read, 1 write, 2 write and verify), block
+    (3 bytes), retry count, sparing threshold. Lowering CMD again gets the reply
+    command + 2.
+  - `$02`: a read. The Lisa reads 4 status bytes, the 20-byte tag and 512 bytes of data.
+  - `$03`/`$04`: a write. The Lisa sends 20 + 512 bytes; lowering CMD gets `$06`, and after
+    the `$55` the drive writes and the Lisa reads the 4 status bytes.
+- **Busy times** (LisaEm's): 100 µs after a handshake, 1 ms for a read or a write.
+- **Block `$FFFFFF` is the spare table**, starting right after the status: name
+  `PROFILE` padded to 13 bytes, device number 0 (5 MB), firmware `$0398`, the block count
+  (3 bytes, `$2600` for 5 MB), `$0214` (532 bytes a block), 32 spares, 0 in use, 0 bad, and
+  `$FFFFFF` ending the empty lists. The Office System reads it before anything else.
+- **Status bytes:** byte 3 bit 6 is set for a block out of range. Otherwise all zero.
+- **Images:** Disk Copy 4.2 with 20-byte tags, or bare data (`image.go`, shared with the
+  diskettes). A missing file is made as a blank 5 MB image. Written back when the emulator
+  exits.
+- **The ROM's view:** `CHKPROFILE` sends `$00` instead of `$55` on purpose, to reset the
+  drive. With a blank drive the default boot stops with **error 84** (no `$AAAA` boot tag
+  in block 0), as a real Lisa would.
+
+### Office System mouse
+
+The Office System moves the pointer 2 lines for every 3 counts of vertical mouse motion,
+for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land where aimed.
 
 ## Milestones
 
@@ -188,7 +235,12 @@ channels, with RR2 of channel A returning it unmodified.
    boot menu ("STARTUP FROM", the diskette as Command-2). With
    `077-0140_lisa2_sys_dia_3.0.dc42` from bitsavers `bits/Apple/Lisa/diagnostics/`,
    Command-2 boots LisaTest to its menu. Writing is unit-tested only so far.
-4. **ProFile** on VIA2, with block images. Goal: boot Lisa Office System 3.1.
+4. **ProFile — done.** *Result:* the Office System 3.1 installer, booted from diskette 1
+   with a blank ProFile attached, finds the drive, initialises it, copies the five
+   diskettes and makes it the startup disk. A new run with only the ProFile boots Office
+   System 3.1 to its desktop. The install, scripted in the headless frontend, takes about
+   34,500 frames (16 seconds of host time). Getting there also needed the floppy
+   controller's shared RAM bytes above.
 5. **ebiten frontend**: screen with aspect correction, keyboard, mouse.
 6. **Later:** the SCC, sound, the parameter memory saved to a file, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
