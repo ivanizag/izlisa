@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/hajimehoshi/ebiten/v2 v2.9.9
-	github.com/ivanizag/iz68000 v1.1.0
+	github.com/ivanizag/iz68000 v1.1.1
 	github.com/ivanizag/izmac v0.0.0
 )
 
@@ -21,7 +21,5 @@ require (
 	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 )
-
-replace github.com/ivanizag/iz68000 => ../iz68000
 
 replace github.com/ivanizag/izmac => ../izmac
