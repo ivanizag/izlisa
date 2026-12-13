@@ -27,6 +27,7 @@ What is on the host side of a port is chosen with -serial-a and -serial-b:
 	file:PATH       what the Lisa sends is appended to the file, nothing comes in
 	tcp:HOST:PORT   a connection to a server, both ways, as to a terminal server
 	listen:ADDRESS  a server waiting for one connection at a time, both ways
+	imagewriter[:PREFIX]  an ImageWriter, its pages PNG files, see printer.go
 
 A port with something on it raises the carrier detect, the line a terminal
 program waits on, and leaves the clear to send down: the Office System's
@@ -209,6 +210,16 @@ func (l *Lisa) attachSerialPorts() error {
 		if port.spec == "" {
 			continue
 		}
+		if kind, prefix, _ := strings.Cut(port.spec, ":"); kind == "imagewriter" {
+			p := newPrinter(prefix)
+			l.scc.AttachSink(port.channel, p)
+			l.serialPrinters = append(l.serialPrinters, p)
+			// An ImageWriter is always ready: DCD up and CTS down,
+			// as LisaEm has them for its ImageWriter
+			l.scc.SetDcd(port.channel, true)
+			l.scc.SetCts(port.channel, false)
+			continue
+		}
 		p, err := openSerialPort(port.name, port.channel, port.spec)
 		if err != nil {
 			return err
@@ -234,6 +245,11 @@ func (l *Lisa) closeSerialPorts() error {
 			first = err
 		}
 	}
-	l.serialPorts = nil
+	for _, p := range l.serialPrinters {
+		if err := p.close(); err != nil && first == nil {
+			first = err
+		}
+	}
+	l.serialPorts, l.serialPrinters = nil, nil
 	return first
 }

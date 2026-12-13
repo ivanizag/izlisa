@@ -21,6 +21,10 @@ type Configuration struct {
 	SerialA string
 	SerialB string
 
+	// ParallelPrinter puts an ImageWriter on the built-in parallel port, in
+	// place of the ProFile, writing pages named after it
+	ParallelPrinter string
+
 	// Slots are what is in the three expansion slots, see card.go, and
 	// CardRomFile the ROM of the 2-port card
 	Slots       [slotCount]string
@@ -55,15 +59,19 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 			"its disk and puts it back, see doc/plan.md")
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
+	fs.StringVar(&c.ParallelPrinter, "parallel-printer", c.ParallelPrinter,
+		"an ImageWriter on the built-in parallel port in place of the ProFile:\n"+
+			"the prefix of its PNG pages")
 	fs.StringVar(&c.SerialA, "serial-a", c.SerialA,
 		"what is on serial port A: file:PATH for what the Lisa sends,\n"+
-			"tcp:HOST:PORT to connect to a server, listen:ADDRESS to wait for one")
+			"tcp:HOST:PORT to connect to a server, listen:ADDRESS to wait for one,\n"+
+			"imagewriter[:PREFIX] for an ImageWriter printing PNG pages")
 	fs.StringVar(&c.SerialB, "serial-b", c.SerialB,
 		"what is on serial port B, as -serial-a")
 	for i := range c.Slots {
 		fs.StringVar(&c.Slots[i], fmt.Sprintf("slot%v", i+1), c.Slots[i],
 			fmt.Sprintf("the card in the expansion slot %v: parallel, the 2-port card, with\n"+
-				"what is on its connectors, as parallel,lower=profile:FILE,upper=profile:FILE", i+1))
+				"what is on its connectors, as parallel,lower=profile:FILE,upper=imagewriter:PREFIX", i+1))
 	}
 	fs.StringVar(&c.CardRomFile, "cardrom", c.CardRomFile,
 		"ROM of the 2-port parallel card, 341-0193-A; downloaded if missing")

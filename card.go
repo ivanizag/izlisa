@@ -141,7 +141,7 @@ parseSlot reads what a -slot option says is in a slot: nothing, or the
 2-port card with what is on its connectors:
 
 	parallel
-	parallel,lower=profile:FILE,upper=profile:FILE
+	parallel,lower=profile:FILE,upper=imagewriter:PREFIX
 */
 func parseSlot(spec string) (card bool, connectors [2]string, err error) {
 	if spec == "" {
@@ -185,8 +185,12 @@ func (l *Lisa) attachParallelDevice(port *parallelPort, spec string) error {
 		p := newProfile(port)
 		p.image = image
 		port.device = p
+	case "imagewriter":
+		p := newPrinter(target)
+		p.port = port
+		port.device = p
 	default:
-		return fmt.Errorf("%q is not profile:FILE", spec)
+		return fmt.Errorf("%q is not profile:FILE or imagewriter[:PREFIX]", spec)
 	}
 	port.update()
 	return nil
