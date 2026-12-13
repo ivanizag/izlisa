@@ -26,8 +26,10 @@ go run ./frontend/headless -frames 120 -png screen.png -wav sound.wav
 The boot ROM revision H is downloaded from bitsavers the first time.
 
 Diskette images go on the command line, the ProFile with `-profile` (a blank one is
-made if the file is missing). `-pram FILE` keeps the parameter memory between runs;
-it is off by default while the problem in [the plan](doc/plan.md) is open. `-script` runs steps after the frames: a number of
+made if the file is missing). The parameter memory is kept in `izlisa_pram.bin`, or the file `-pram` names.
+The Office System diskettes on Bitsavers carry the settings of the Lisa they were
+made on, which started up from a card in slot 2: after installing, choose the
+ProFile on the parallel connector in Preferences, Select Defaults, Start Up From. `-script` runs steps after the frames: a number of
 frames, `cmd-N` for Command and a digit, `click=X,Y`, and `disk=FILE` to insert a
 diskette once the drive is empty. Installing the Lisa Office System 3.1 from its
 diskettes:

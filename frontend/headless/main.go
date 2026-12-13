@@ -36,8 +36,10 @@ func run(name string, args []string) error {
 	script := fs.String("script", "",
 		"steps to run after the frames, separated by spaces: a number of frames,\n"+
 			"cmd-N to press Command and a digit, click=X,Y to click the mouse on a\n"+
-			"point of the screen, disk=FILE to insert a diskette once the drive is\n"+
-			"empty, or power to press the power switch")
+			"point of the screen, dclick=X,Y to double-click it, drag=X,Y,X2,Y2 to\n"+
+			"press the button on one point and let it go on another, as for a menu,\n"+
+			"disk=FILE to insert a diskette once the drive is empty, png=FILE to\n"+
+			"write the screen, or power to press the power switch")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -88,14 +90,18 @@ func run(name string, args []string) error {
 	}
 
 	if *pngFile != "" {
-		f, err := os.Create(*pngFile)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		return png.Encode(f, l.Screen())
+		return writePNG(l, *pngFile)
 	}
 	return nil
+}
+
+func writePNG(l *izlisa.Lisa, filename string) error {
+	f, err := os.Create(filename)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, l.Screen())
 }
 
 // The keycodes of the digits, as the boot ROM has them, without the bit of
@@ -140,6 +146,34 @@ func runScript(l *izlisa.Lisa, script string) error {
 				return fmt.Errorf("script: %q is not click=X,Y", step)
 			}
 			click(l, x, y)
+		case strings.HasPrefix(step, "dclick="):
+			var x, y int
+			if _, err := fmt.Sscanf(step, "dclick=%d,%d", &x, &y); err != nil {
+				return fmt.Errorf("script: %q is not dclick=X,Y", step)
+			}
+			click(l, x, y)
+			l.MouseButton(true)
+			l.RunFrames(5)
+			l.MouseButton(false)
+			l.RunFrames(10)
+		case strings.HasPrefix(step, "drag="):
+			var x, y, x2, y2 int
+			if _, err := fmt.Sscanf(step, "drag=%d,%d,%d,%d", &x, &y, &x2, &y2); err != nil {
+				return fmt.Errorf("script: %q is not drag=X,Y,X2,Y2", step)
+			}
+			moveMouse(l, -800, -600)
+			moveMouse(l, x, y*3/2)
+			l.RunFrames(5)
+			l.MouseButton(true)
+			l.RunFrames(10)
+			moveMouse(l, x2-x, (y2-y)*3/2)
+			l.RunFrames(10)
+			l.MouseButton(false)
+			l.RunFrames(10)
+		case strings.HasPrefix(step, "png="):
+			if err := writePNG(l, step[4:]); err != nil {
+				return err
+			}
 		case strings.HasPrefix(step, "disk="):
 			waited := 0
 			for l.HasDiskette() {

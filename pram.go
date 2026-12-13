@@ -21,6 +21,9 @@ blank, as with a flat battery: the ROM finds the checksum wrong and the
 Office System asks for the startup disk again.
 */
 
+// DefaultPramFile is where the parameter memory is kept if not told
+const DefaultPramFile = "izlisa_pram.bin"
+
 const (
 	pramStart = 0xb0
 	pramEnd   = 0x100

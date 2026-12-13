@@ -18,8 +18,9 @@ type Configuration struct {
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
 func NewConfiguration() *Configuration {
 	return &Configuration{
-		RomFile: DefaultRomFile,
-		RamKb:   1024,
+		RomFile:  DefaultRomFile,
+		RamKb:    1024,
+		PramFile: DefaultPramFile,
 	}
 }
 
@@ -30,9 +31,9 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
 	fs.BoolVar(&c.Trace, "trace", c.Trace, "trace every instruction")
 	fs.StringVar(&c.PramFile, "pram", c.PramFile,
-		"file to keep the parameter memory in, the startup disk and the preferences.\n"+
-			"Off by default: the Office System's own settings point the boot ROM at an\n"+
-			"empty slot, see doc/plan.md")
+		"file to keep the parameter memory in, the startup disk and the preferences;\n"+
+			"empty for a blank one at each start. The Office System keeps a copy on\n"+
+			"its disk and puts it back, see doc/plan.md")
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
 }

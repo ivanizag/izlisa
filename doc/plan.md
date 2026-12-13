@@ -237,16 +237,27 @@ indexes `$B0`–`$FF`, 80 bytes. `$FCC161`–`$FCC17F` is the boot ROM's own are
 nibble: 0 or 2 the hard disk on a Lisa 2, 1 the Sony, 3–4 slot 1, 5–7 slot 2, 8–10
 slot 3. With a bad checksum the ROM boots the ProFile if one answers, else the floppy.
 
-`-pram FILE` keeps it between runs; it is **off by default** because of an open
-problem. The Office System copies its own image of the memory there with `MOVEP.L`
-(`$FCC181` on, 16 longs). On first start, with the memory blank, it writes defaults
-in which `DVCCODE` is `$71`: boot id 7, slot 2. The installer only changes index `$C3`
-after that. With that memory saved, the next start fails with error 90 (no card in the
-slot). It's the same whether the system starts from the diskette or the ProFile. The
-checksum is valid and iz68000's MOVEP byte order is right, so the value is the
-system's own; why a real Lisa doesn't trip on it is not known yet. The Office
-System's source, released by the Computer History Museum, should say what its
-defaults are.
+It is kept in `izlisa_pram.bin`, or the file `-pram` names; `-pram ""` starts with
+a blank memory each time, as with a flat battery.
+
+**The Office System keeps a copy of the parameter memory on its startup disk** and puts
+it back at every start. The Office System 1 diskette on Bitsavers has the copy of the
+Lisa it was made on (at byte `$3926` of the DC42), and the installer copies it to the
+ProFile. That Lisa had a 2-port parallel card in slot 2 and a Priam card in slot 3,
+and started up from a ProFile on the upper connector of the slot 2 card: `DVCCODE`
+`$71`, boot id 7. So a fresh install, with the memory kept, fails its next start with
+error 90, no card in the slot, as a real Lisa would. Preferences shows the same: it
+first warns twice that it was told of cards in slots 2 and 3 that are not there.
+
+The fix is the one a user of that Lisa would make: in Preferences, Select Defaults,
+Start Up From, choose Profile on the Parallel Connector. That writes `DVCCODE` `$21`
+to the memory and to the copy on the ProFile, so the right setting comes back even
+with a blank memory. Done on `los31-installed.dc42`: the next start, with the memory
+kept, goes to the desktop from the ProFile, and the memory is not written again.
+
+How it was found: a watch on the physical byte the OS copies to `$FCC189` showed it
+was written by the ROM's ProFile read loop (`READIT`, `$FE2032`), called by the OS.
+The headless script has `dclick=`, `drag=` and `png=` steps for this kind of work.
 
 ### Expansion slots
 
@@ -290,5 +301,5 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    cleanly again. Later: the sound through ebiten audio, with izmac's resampling
    stream, and the keyboard drawn under the screen with F9, as izmac's, its layout in
    `frontend/lisalayout` (tested without a display).
-6. **Later:** the SCC, the parameter memory (saved, but see its open problem), the serial number,
+6. **Later:** the SCC, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
