@@ -20,6 +20,10 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
   [`077-0140_lisa2_sys_dia_3.0.dc42`](https://bitsavers.org/bits/Apple/Lisa/diagnostics/077-0140_lisa2_sys_dia_3.0.dc42),
   the diagnostics diskette of the Lisa 2.
 
+- **The Lisa Workshop 3.0**, from
+  [`workshop_3.0`](https://bitsavers.org/bits/Apple/Lisa/workshop_3.0/),
+  the development system, on nine diskettes.
+
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
 
@@ -85,6 +89,15 @@ order, and the dates that LisaProject works out from them.
 
 A small database: its columns named, its rows typed in, and the list shown in
 order.
+
+## Programming
+
+### [Programming in Pascal with the Workshop](workshop.md)
+
+<a href="workshop.md"><img src="images/workshop/run.png" width="320" alt="A Pascal program run in the Workshop"></a>
+
+Apple's development system, on a ProFile of its own: a program written in its
+editor, compiled, linked with the library of Pascal, and run.
 
 ## The machine
 
