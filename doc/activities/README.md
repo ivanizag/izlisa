@@ -20,6 +20,10 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
   [`077-0140_lisa2_sys_dia_3.0.dc42`](https://bitsavers.org/bits/Apple/Lisa/diagnostics/077-0140_lisa2_sys_dia_3.0.dc42),
   the diagnostics diskette of the Lisa 2.
 
+- **Lisa Xenix 3.0**, from
+  [`xenix_3.0_rel1.0`](https://bitsavers.org/bits/Apple/Lisa/xenix_3.0_rel1.0/),
+  a boot diskette and seven of the system.
+
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
 
@@ -85,6 +89,15 @@ order, and the dates that LisaProject works out from them.
 
 A small database: its columns named, its rows typed in, and the list shown in
 order.
+
+## Other systems
+
+### [Xenix, Unix on the Lisa](xenix.md)
+
+<a href="xenix.md"><img src="images/xenix/files.png" width="320" alt="Xenix on the Lisa"></a>
+
+Microsoft's Unix, installed on a ProFile from eight diskettes: the boot
+program, hdinit, the distribution read with tar, and a shell as root.
 
 ## The machine
 
