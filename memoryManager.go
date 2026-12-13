@@ -272,6 +272,9 @@ func (mm *memoryManager) accessIO(offset uint32, write bool, value uint8) uint8 
 			l.cops.viaWrite(reg, value)
 			return 0
 		}
+		if reg == 0 {
+			l.cops.updatePortB()
+		}
 		return l.via1.Read(reg)
 
 	case offset >= ioLatchesBase && offset < ioLatchesEnd:

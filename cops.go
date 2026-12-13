@@ -61,11 +61,15 @@ const (
 
 	/*
 		copsReadyPeriod is how often the COPS looks at the port for a
-		command, in scan lines: CRDY is low for one line of each period.
-		The system's command routine waits for CRDY to go high and then low
-		again, so it has to keep moving. TODO: the real period.
+		command, in processor cycles, and copsReadyLow how long CRDY is low
+		then. The system's command routine waits for CRDY to go high, and
+		gives up and starts again if it doesn't go low within some 16
+		reads, a loop of 448 cycles. The COPS runs on its own crystal, so
+		that the two can't stay in step: the period shares no factor with
+		the 4 cycles every instruction takes. TODO: the real period.
 	*/
-	copsReadyPeriod = 4
+	copsReadyPeriod = 877
+	copsReadyLow    = cyclesPerLine
 
 	// copsBusyCycles is how long CRDY stays high after a command is taken
 	copsBusyCycles = 100 * CPUClockHz / 1_000_000
@@ -203,22 +207,30 @@ func (c *cops) sendClock() {
 	}
 }
 
-// tick hands the queued bytes over and keeps CRDY and the mouse going
-func (c *cops) tick() {
+// updatePortB sets the lines of the port B the COPS and the floppy
+// controller drive. It runs on every read of the port, as CRDY moves faster
+// than the scan lines.
+func (c *cops) updatePortB() {
 	now := c.lisa.cycles
-	via := c.lisa.via1
-
 	input := uint8(0xff) &^ copsPortBFDIR
 	if c.lisa.floppy.interruptAsserted() {
 		input |= copsPortBFDIR
 	}
-	ready := now >= c.busyUntil && (now/cyclesPerLine)%copsReadyPeriod == 0
+	ready := now >= c.busyUntil && now%copsReadyPeriod < copsReadyLow
 	if ready {
 		input &^= copsPortBCRDY
 	} else {
 		input |= copsPortBCRDY
 	}
-	via.SetInputB(input)
+	c.lisa.via1.SetInputB(input)
+}
+
+// tick hands the queued bytes over and keeps CRDY and the mouse going
+func (c *cops) tick() {
+	now := c.lisa.cycles
+	via := c.lisa.via1
+
+	c.updatePortB()
 
 	if c.mouseEnabled && now >= c.nextMouseAt {
 		c.nextMouseAt = now + c.mouseInterval

@@ -37,9 +37,13 @@ const (
 	visibleLines   = ScreenHeight
 	cyclesPerFrame = cyclesPerLine * linesPerFrame
 
-	// viaCycleDivider is how many processor cycles make one of the VIAs.
-	// TODO: verify, the manual of the parallel card says the VIAs of the
-	// board run at 500kHz.
+	// machineCycle is the 800ns of a CPU and a video access to the memory,
+	// in CPU cycles
+	machineCycle = 4
+
+	// viaCycleDivider is how many processor cycles make one of the VIAs:
+	// they run on the E clock of the 68000, 500kHz (Hardware Manual,
+	// signal E; the parallel card's manual says the same of the Lisa's).
 	viaCycleDivider = 10
 
 	// via2PortBDiskDiag is DSKDIAG, the floppy controller ready
@@ -153,7 +157,22 @@ func (l *Lisa) RunFrames(frames uint64) {
 func (l *Lisa) step() {
 	before := l.cpu.GetCycles()
 	l.cpu.ExecuteInstruction()
-	elapsed := l.cpu.GetCycles() - before
+	if l.cpu.IsHalted() {
+		// A double bus fault resets the Lisa, as the reset button does
+		// (Boot ROM Manual, 2.1). The Office System restarts it so.
+		l.reset()
+	}
+	// iz68000 can take its count back for the fetch from an odd address it
+	// got from a vector: it charges the address error from the start of
+	// the instruction before
+	elapsed := uint64(0)
+	if after := l.cpu.GetCycles(); after > before {
+		elapsed = after - before
+	}
+	// The CPU and the video take turns on the memory, 400ns each: an
+	// instruction takes a whole number of 800ns machine cycles, with wait
+	// states if needed (Hardware Manual, 1.3), and at least one.
+	elapsed = max(machineCycle, (elapsed+machineCycle-1)/machineCycle*machineCycle)
 	l.cycles += elapsed
 	l.scc.Tick(elapsed)
 

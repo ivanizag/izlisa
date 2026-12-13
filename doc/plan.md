@@ -49,8 +49,25 @@ what actually runs.
 | Frame | **379 lines**, 364 visible, 15 of vertical retrace |
 | Frame rate | 60.0 Hz (84896 cycles) |
 
-The VIAs' clock is not confirmed yet. The parallel card manual says the board's VIAs run at
-500 kHz, so the emulator uses CPU/10 for now.
+The VIAs run on the 68000's E clock, CPU/10, about 500 kHz (Hardware Manual, signal E; the
+parallel card's manual says the same of the Lisa's own port).
+
+**Wait states.** The CPU and the video take turns on the memory, 400 ns each, and "all
+instructions execute in multiples of 800 nsecs" (Hardware Manual, 1.3): every instruction's
+cycles are rounded up to a multiple of 4. With it the ROM's TONE delay loop takes 2,532
+cycles a count, 0.497 ms, its comment's "about .5 msec", and the boot menu's beep lasts the
+125 ms the ROM counts on (104 ms without).
+
+**Double bus fault.** A halted 68000 resets the Lisa, as the reset button does (Boot ROM
+Manual, 2.1): the MMU registers survive, setup mode comes back, the ROM runs. The Office
+System restarts the Lisa this way ("Start Up" after installing): it puts `$FFFFFFFF` in the
+address error vector and clears a long at an odd address.
+
+iz68000 doesn't halt when the address error vector itself is odd: it jumps there, takes
+another address error on the fetch, and charges it from the start of the instruction before,
+so its cycle count can go back. The machine counts at least one machine cycle a step, and
+nothing for a count that goes back. The loop ends when the frames, pushed again and again,
+leave mapped memory: a bus error while stacking, a double fault. To fix in iz68000.
 
 ### MMU
 
@@ -149,8 +166,13 @@ side, sector and track in bytes 2–5. The tag and the data go through the buffe
 - **Booting from the diskette:** Command-2 at the boot menu. Keys pressed right after the
   keyboard reset are consumed by the ROM's reset scan, so they can't be "held" from power-on.
 
-**CRDY** has to pulse: the system's own COPS command routine waits for CRDY to go high and
-then low, with no timeout. It's low (ready) for one scan line in four.
+**CRDY** has to pulse: the system's own COPS command routine waits for CRDY to go high, then
+for it to go low within some 16 reads, and starts over if it doesn't; there's no timeout.
+CRDY is worked out on every read of the port: low for 224 cycles of every 877. The period
+must not be in step with the CPU. With the wait states the routine's retry loop is exactly
+448 cycles, two scan lines, and a CRDY low one scan line in four, as it was first, was never
+seen falling: the Office System hung booting from its diskette. The real COPS runs on its
+own crystal. LisaEm instead turns CRDY low every fourth read.
 
 ### Keyboard COPS (high level, `cops.go`)
 
@@ -223,10 +245,9 @@ into a 3-bit DAC. Any other shift mode is silence, which is how the ROM's
 TONE ends a beep. One sample a scan line (22,740 Hz), the average of the
 speaker over the line.
 
-The boot menu's beep (SQUAWK: `$20`, 250 counts, volume 4) records at 931 Hz,
-as the timer gives. It lasts 104 ms where the ROM counts on 125: its delay
-loop runs about 20% fast, which suggests memory wait states or video cycle
-stealing the emulation doesn't have. Not looked into yet.
+The boot menu's beep (SQUAWK: `$20`, 250 counts, volume 4) records at 933 Hz,
+as the timer gives, and lasts 125 ms, as the ROM counts on (see Clocks, wait
+states).
 
 ### Parameter memory (`pram.go`)
 
@@ -301,5 +322,9 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    cleanly again. Later: the sound through ebiten audio, with izmac's resampling
    stream, and the keyboard drawn under the screen with F9, as izmac's, its layout in
    `frontend/lisalayout` (tested without a display).
-6. **Later:** the SCC, the serial number,
+6. **Timing.** The wait states of the shared memory, CRDY off the scan lines, and the
+   reset on a double bus fault. Checked: the full install from the five diskettes, then
+   "Start Up", which restarts the Lisa and boots it from the ProFile to the desktop;
+   LisaTest from its diskette; the beep's 125 ms.
+7. **Later:** the SCC, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).

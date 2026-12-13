@@ -31,9 +31,21 @@ func runLines(l *Lisa, lines int) {
 	}
 }
 
+// idleLisa runs a ROM that waits in a loop, for the tests where only the time
+// passing matters
+func idleLisa(t *testing.T) *Lisa {
+	t.Helper()
+	rom := make([]uint8, romSize)
+	copy(rom, []uint8{
+		0x00, 0x00, 0x08, 0x00, // the stack at $800
+		0x00, 0xfe, 0x00, 0x08, // the program at $FE0008
+		0x60, 0xfe, // BRA.S *
+	})
+	return newLisa(NewConfiguration(), rom)
+}
+
 func TestSpeakerPlaysTheTone(t *testing.T) {
-	l := testLisa(t)
-	// Whatever the processor runs, only the time passing matters here
+	l := idleLisa(t)
 	var samples sampleRecorder
 	l.SetAudioSink(&samples)
 

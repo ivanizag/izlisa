@@ -169,3 +169,27 @@ func TestEmptySlotsAreBusErrors(t *testing.T) {
 		t.Error("the floppy controller does not answer")
 	}
 }
+
+// A double bus fault resets the machine, as the reset button does: here an
+// address error whose frame can't be stacked, as the stack is on a segment not
+// present
+func TestDoubleBusFaultResets(t *testing.T) {
+	l := testLisa(t)
+	l.mm.setup = false
+	l.mm.mmu.limit[0][0] = 0x700
+	l.mm.mmu.origin[0][0] = 0x400 // $80000
+	l.mm.mmu.limit[0][1] = 0xc00  // $20000 on, not present
+	program := []uint16{
+		0x2e7c, 0x0002, 0x0100, // MOVEA.L #$20100,A7
+		0x42b9, 0x00ff, 0xffff, // CLR.L $FFFFFF
+	}
+	for i, word := range program {
+		writeWord(l.mm, 0x1000+uint32(i)*2, word)
+	}
+	l.cpu.SetPC(0x1000)
+	l.step()
+	l.step()
+	if l.cpu.IsHalted() || !l.mm.setup {
+		t.Errorf("not reset: halted %v, setup %v", l.cpu.IsHalted(), l.mm.setup)
+	}
+}
