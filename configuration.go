@@ -7,9 +7,10 @@ import (
 
 // Configuration is what the machine is built from
 type Configuration struct {
-	RomFile string
-	RamKb   int
-	Trace   bool
+	RomFile   string
+	RamKb     int
+	Trace     bool
+	Diskettes []string
 }
 
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
@@ -26,6 +27,11 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 		"boot ROM, a 16Kb image; the revision H is downloaded if missing")
 	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
 	fs.BoolVar(&c.Trace, "trace", c.Trace, "trace every instruction")
+}
+
+// AddFiles takes the disk images named after the options
+func (c *Configuration) AddFiles(files []string) {
+	c.Diskettes = append(c.Diskettes, files...)
 }
 
 // Validate checks the options

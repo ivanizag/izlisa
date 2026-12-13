@@ -40,6 +40,9 @@ const (
 	// TODO: verify, the manual of the parallel card says the VIAs of the
 	// board run at 500kHz.
 	viaCycleDivider = 10
+
+	// via2PortBDiskDiag is DSKDIAG, the floppy controller ready
+	via2PortBDiskDiag = 1 << 6
 )
 
 // Lisa is the emulated machine
@@ -76,7 +79,17 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newLisa(config, rom), nil
+	l := newLisa(config, rom)
+	for _, filename := range config.Diskettes {
+		d, err := loadDiskette(filename)
+		if err != nil {
+			return nil, err
+		}
+		// One drive: the first diskette goes in it
+		l.floppy.insert(d)
+		break
+	}
+	return l, nil
 }
 
 func newLisa(config *Configuration, rom []uint8) *Lisa {
@@ -85,10 +98,10 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 		via1:   &izmac.MOS6522{},
 		via2:   &izmac.MOS6522{},
 		scc:    component.NewSCC8530(CPUClockHz),
-		floppy: &floppyController{},
 		serial: defaultSerialNumber(),
 	}
 	l.cops = newCops(l)
+	l.floppy = newFloppyController(l)
 	l.mm = newMemoryManager(l, rom, config.RamKb)
 	l.cpu = iz68000.NewM68000(l.mm)
 	l.cpu.SetTrace(config.Trace)
@@ -99,6 +112,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 // reset is the reset button, or the power coming on
 func (l *Lisa) reset() {
 	l.mm.reset()
+	l.floppy.reset()
 	l.resetDevices()
 	l.verticalRTPending = false
 	l.cpu.Reset()
@@ -144,6 +158,8 @@ func (l *Lisa) step() {
 }
 
 func (l *Lisa) nextLine() {
+	l.floppy.tick()
+	l.updateParallelPort()
 	l.cops.tick()
 	l.line++
 	if l.line == visibleLines && l.mm.verticalRTIntEnabled {
@@ -164,7 +180,7 @@ func (l *Lisa) updateInterrupts() {
 		level = 6
 	case l.via1.InterruptAsserted():
 		level = 2
-	case l.verticalRTPending || l.via2.InterruptAsserted():
+	case l.verticalRTPending || l.via2.InterruptAsserted() || l.floppy.interruptAsserted():
 		level = 1
 	}
 	l.cpu.SetIRQ(level)
@@ -185,6 +201,24 @@ func (l *Lisa) Disasm(address uint32, count int) string {
 		address = next
 	}
 	return s
+}
+
+/*
+updateParallelPort drives the inputs of the port B of the parallel port VIA.
+
+TODO: the ProFile lines.
+*/
+func (l *Lisa) updateParallelPort() {
+	input := uint8(0xff)
+	if !l.floppy.alive() {
+		input &^= via2PortBDiskDiag
+	}
+	l.via2.SetInputB(input)
+}
+
+// Flush writes the diskette back to its file
+func (l *Lisa) Flush() error {
+	return l.floppy.flush()
 }
 
 // KeyEvent is a key of the Lisa keyboard going down or up, by its keycode

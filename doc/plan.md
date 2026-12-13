@@ -109,29 +109,33 @@ low while it is pending.
 $2F, the top 32 KB of 1 MB. The pixels are not square, so a frontend should stretch the
 image.
 
-### Floppy controller (high level)
+### Floppy controller (high level, `floppy.go`, `diskette.go`)
 
-The CPU and the 6504 talk through the shared RAM. Indexes below are byte indexes into the
-1 KB (address = $FCC001 + 2×index):
+The CPU and the 6504 talk through the shared RAM. The byte layout and the commands are in
+`floppy.go`. The CPU writes a command to byte 0, the go byte, and the controller zeroes it
+when it takes the command. Function `$81` reads, writes, formats or ejects with the drive,
+side, sector and track in bytes 2–5. The tag and the data go through the buffer at
+`$1F4` (12 + 512 bytes).
 
-| Index | Contents |
-|---|---|
-| $00 | Go byte: $81 execute, $83 seek, $85 clear status, $86/$87 enable/disable interrupt, $88 loop in RAM, $89 loop in ROM |
-| $01 | Function for $81: 0 read, 1 write, 2 unclamp (eject), 3 format, 4 verify, 9 clamp |
-| $02 | Drive ($00 / $80) |
-| $03–$05 | Side, sector, track |
-| $06 | Speed |
-| $07 | Format confirmation ($FF) |
-| $08 | Error status |
-| $09 | Interleave |
-| $0A | Drive type (Twiggy 0, Sony 1, …) |
-| $0B | Self-test result |
-| $18 | ROM version |
-| $2F | Interrupt status |
-| $1F4 | Buffer: 12-byte tag, then 512 bytes of data |
+- **The Lisa 2's Sony is drive `$80`**, the "lower" drive (boot device 1, Command-2). The
+  manual's names for the drives are the other way round from the ROM's.
+- **Interrupt status** is at byte `$2F` per ROM H; the manual says `$FCC07F`. It has one
+  nibble per drive, the high nibble for `$80`: disk in place, button, function done, and
+  bit 3 set when any of the others is. The mask has bit 3 of each nibble. While an enabled
+  nibble has bit 3 set, FDIR is high: VIA1 PB4 and interrupt level 1.
+- **Self-test results** left in the shared RAM: ROM version `$A8` (Lisa 2; `$88` is the
+  2/10), drive type 1 (one Sony), self-test result 0. **DSKDIAG** (VIA2 PB6) is high while
+  the controller can take a command.
+- **Images:** Disk Copy 4.2 with tags, or bare 400K/800K data. 400K is 80 tracks with 12,
+  11, 10, 9 and 8 sectors per zone of 16 tracks; 800K has both sides of each track in turn.
+  Changes are written back on eject and when the emulator exits, with the DC42 checksums
+  recomputed. These were checked against a real image: the checksum of the tags leaves out
+  the first block's tag.
+- **Booting from the diskette:** Command-2 at the boot menu. Keys pressed right after the
+  keyboard reset are consumed by the ROM's reset scan, so they can't be "held" from power-on.
 
-The controller's interrupt reaches the CPU through the FDIR line (parallel VIA port B bit
-4). The disk images are DC42 with tags.
+**CRDY** has to pulse: the system's own COPS command routine waits for CRDY to go high and
+then low, with no timeout. It's low (ready) for one scan line in four.
 
 ### Keyboard COPS (high level, `cops.go`)
 
@@ -167,7 +171,6 @@ channels, with RR2 of channel A returning it unmodified.
 ### Still to read up on
 
 - The ProFile handshake on VIA2. The boot ROM's ProFile code is the reference.
-- VIA2 port B: bit 6 is DSKDIAG, the floppy controller's "alive" line, which the ROM waits for.
 
 ## Milestones
 
@@ -181,8 +184,10 @@ channels, with RR2 of channel A returning it unmodified.
    starts. The ROM shows `H/00` and waits for the floppy controller (`DSKTST`, $FE114A):
    VIA2 PB6 high, then the self-test result at index $0B, the ROM version at $18 and the
    drive type at $0A.
-3. **Floppy**: the go-byte commands, a Sony drive, DC42 images with tags, the FDIR
-   interrupt. Goal: boot a floppy (Office System diagnostics or the LOS installer).
+3. **Floppy — done.** *Result:* with no disk the self-test passes and the ROM shows the
+   boot menu ("STARTUP FROM", the diskette as Command-2). With
+   `077-0140_lisa2_sys_dia_3.0.dc42` from bitsavers `bits/Apple/Lisa/diagnostics/`,
+   Command-2 boots LisaTest to its menu. Writing is unit-tested only so far.
 4. **ProFile** on VIA2, with block images. Goal: boot Lisa Office System 3.1.
 5. **ebiten frontend**: screen with aspect correction, keyboard, mouse.
 6. **Later:** the SCC, sound, the parameter memory saved to a file, the serial number,

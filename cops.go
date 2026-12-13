@@ -59,6 +59,14 @@ const (
 	copsPortBFDIR  = 1 << 4
 	copsPortBCRDY  = 1 << 6
 
+	/*
+		copsReadyPeriod is how often the COPS looks at the port for a
+		command, in scan lines: CRDY is low for one line of each period.
+		The system's command routine waits for CRDY to go high and then low
+		again, so it has to keep moving. TODO: the real period.
+	*/
+	copsReadyPeriod = 4
+
 	// copsBusyCycles is how long CRDY stays high after a command is taken
 	copsBusyCycles = 100 * CPUClockHz / 1_000_000
 
@@ -201,10 +209,14 @@ func (c *cops) tick() {
 	via := c.lisa.via1
 
 	input := uint8(0xff) &^ copsPortBFDIR
-	if now < c.busyUntil {
-		input |= copsPortBCRDY
-	} else {
+	if c.lisa.floppy.interruptAsserted() {
+		input |= copsPortBFDIR
+	}
+	ready := now >= c.busyUntil && (now/cyclesPerLine)%copsReadyPeriod == 0
+	if ready {
 		input &^= copsPortBCRDY
+	} else {
+		input |= copsPortBCRDY
 	}
 	via.SetInputB(input)
 
