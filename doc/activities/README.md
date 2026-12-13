@@ -1,0 +1,96 @@
+# Things to do with a Lisa
+
+[Back to the README](../../README.md)
+
+izlisa runs the real boot ROM and the real software of the Lisa 2, so it is a
+way of finding out first hand what using one was like in 1984: a desktop of
+documents rather than programs, stationery pads to tear sheets off, and seven
+tools that worked together on one screen. These pages each take one thing a
+Lisa user did and walk through it, step by step, with what you will see on the
+way.
+
+Each page says what you need. izlisa downloads the boot ROM by itself; the
+disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
+
+- **The Lisa Office System 3.1**,
+  [`Lisa_Office_System_3.1.7z`](https://bitsavers.org/bits/Apple/Lisa/office_3.x/Lisa_Office_System_3.1.7z),
+  the five diskettes of the system and one or two for each tool. It is a 7-Zip
+  archive: 7-Zip, `7z x` or The Unarchiver open it.
+- **LisaTest**,
+  [`077-0140_lisa2_sys_dia_3.0.dc42`](https://bitsavers.org/bits/Apple/Lisa/diagnostics/077-0140_lisa2_sys_dia_3.0.dc42),
+  the diagnostics diskette of the Lisa 2.
+
+The pictures of these pages are made by izlisa itself, by a test that goes
+through each page as written:
+
+```bash
+IZLISA_ACTIVITY_SCREENSHOTS=1 go test ./activities
+```
+
+It downloads the disks above into `build/cache` and writes the pictures to
+`build/activities/images`, to be copied to `doc/activities/images`.
+
+## Getting started
+
+### [Installing the Office System](installing.md)
+
+<a href="installing.md"><img src="images/installing/installer.png" width="320" alt="The installer of the Office System"></a>
+
+A Lisa came with a blank ProFile and five diskettes. Start from the diskette,
+erase the ProFile, feed the installer its diskettes, and tell the Lisa to start
+up from the ProFile from then on.
+
+### [First steps on the desktop](first-steps.md)
+
+<a href="first-steps.md"><img src="images/first-steps/calculator.png" width="320" alt="The Calculator on the desktop"></a>
+
+The Disk, the Clock and the Calculator; stationery pads, and a folder torn off
+one; Set Aside; and switching off, after which the Lisa puts everything back
+where it was.
+
+## The Office System
+
+### [A letter in LisaWrite](lisawrite.md)
+
+<a href="lisawrite.md"><img src="images/lisawrite/letter.png" width="320" alt="A letter in LisaWrite"></a>
+
+Install a tool from its diskette, then write a letter on a sheet torn off the
+LisaWrite pad, with its heading large, bold and centred.
+
+### [A budget in LisaCalc, drawn by LisaGraph](lisacalc.md)
+
+<a href="lisacalc.md"><img src="images/lisacalc/pie.png" width="320" alt="A budget as a pie in LisaGraph"></a>
+
+A budget with its total by a formula, its figures copied and pasted into
+LisaGraph, which draws them as bars and then as a pie. And the copy
+protection: the first copy of a tool ties it to one Lisa.
+
+### [A diagram in LisaDraw](lisadraw.md)
+
+<a href="lisadraw.md"><img src="images/lisadraw/diagram.png" width="320" alt="A diagram in LisaDraw"></a>
+
+Boxes, an oval and lines from the palette, a pattern to fill with, and labels:
+a diagram of the Lisa, its ProFile and its mouse.
+
+### [A schedule in LisaProject](lisaproject.md)
+
+<a href="lisaproject.md"><img src="images/lisaproject/tasks.png" width="320" alt="A schedule in LisaProject"></a>
+
+Tasks drawn as boxes between the start and the end of a project, linked in
+order, and the dates that LisaProject works out from them.
+
+### [A list in LisaList](lisalist.md)
+
+<a href="lisalist.md"><img src="images/lisalist/in-order.png" width="320" alt="A list in LisaList"></a>
+
+A small database: its columns named, its rows typed in, and the list shown in
+order.
+
+## The machine
+
+### [Diagnosing the Lisa with LisaTest](lisatest.md)
+
+<a href="lisatest.md"><img src="images/lisatest/passed.png" width="320" alt="LisaTest passed"></a>
+
+Apple's diagnostics diskette: the short test of every board, and the service
+level that checks one board at a time.

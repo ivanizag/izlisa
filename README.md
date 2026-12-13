@@ -1,10 +1,12 @@
 # izlisa
 
 An Apple Lisa 2 emulator written in Go, built on
-[iz68000](https://github.com/ivanizag/iz68000) and sharing components with
+[iz68000](https://github.com/ivanizag/iz68000), with components copied from
 [izmac](https://github.com/ivanizag/izmac).
 
-Work in progress: see [the plan](doc/plan.md).
+Work in progress: see [the plan](doc/plan.md). [Things to do with a
+Lisa](doc/activities/README.md) walks through installing the Office System, its
+tools and LisaTest, step by step.
 
 ```
 go run ./frontend/lisaebiten -profile los.dc42 [diskette.dc42]
@@ -30,8 +32,10 @@ made if the file is missing, of 10 MB, or of 5 MB with `-profilesize 5`). The pa
 The Office System diskettes on Bitsavers carry the settings of the Lisa they were
 made on, which started up from a card in slot 2: after installing, choose the
 ProFile on the parallel connector in Preferences, Select Defaults, Start Up From. `-script` runs steps after the frames: a number of
-frames, `cmd-N` for Command and a digit, `click=X,Y`, and `disk=FILE` to insert a
-diskette once the drive is empty. Installing the Lisa Office System 3.1 from its
+frames, `cmd-N` for Command and a digit, `click=X,Y`, `dclick=X,Y`, `drag=X,Y,X2,Y2`,
+`key=Apple+S`, `type=TEXT` (`_` a space, `|` a Return), `menu=X` and `close`, `png=FILE`,
+`power`, and `disk=FILE` to insert a diskette once the drive is empty; the steps are
+those of the `operator` package. Installing the Lisa Office System 3.1 from its
 diskettes:
 
 ```

@@ -3,6 +3,7 @@ package izlisa
 import (
 	"flag"
 	"fmt"
+	"time"
 )
 
 // Configuration is what the machine is built from
@@ -14,6 +15,10 @@ type Configuration struct {
 	Profile   string
 	ProfileMb int
 	PramFile  string
+
+	// ClockStart is the time the clock of the Lisa starts at; the zero time
+	// is the host's time when the machine is made
+	ClockStart time.Time
 }
 
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb

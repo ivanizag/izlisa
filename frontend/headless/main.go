@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/operator"
 )
 
 func main() {
@@ -42,7 +42,9 @@ func run(name string, args []string) error {
 			"button, dclick=X,Y to double-click it, drag=X,Y,X2,Y2 to\n"+
 			"press the button on one point and let it go on another, as for a menu,\n"+
 			"disk=FILE to insert a diskette once the drive is empty, png=FILE to\n"+
-			"write the screen, or power to press the power switch")
+			"write the screen, power to press the power switch, or forget to find\n"+
+			"the pointer again from the corner, as the system puts it back in the\n"+
+			"middle when it starts")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -125,147 +127,18 @@ func pressCommand(l *izlisa.Lisa, digit rune) {
 	l.KeyEvent(commandKey, false)
 }
 
-// pressKeys presses keys together, named as on lisalayout.Codes and joined
-// by +, as Apple+Shift+S, and lets them go in the reverse order
-func pressKeys(l *izlisa.Lisa, keys string) error {
-	var codes []uint8
-	for _, name := range strings.Split(keys, "+") {
-		code, ok := lisalayout.Codes[name]
-		if !ok {
-			return fmt.Errorf("script: no key %q", name)
-		}
-		codes = append(codes, code)
-	}
-	for _, code := range codes {
-		l.KeyEvent(code, true)
-		l.RunFrames(2)
-	}
-	l.RunFrames(10)
-	for i := len(codes) - 1; i >= 0; i-- {
-		l.KeyEvent(codes[i], false)
-		l.RunFrames(2)
-	}
-	return nil
-}
-
-// The longest the script waits for the drive to be empty, and the time it
-// takes then to insert the diskette
-const (
-	diskWaitFrames    = 60 * 60 * 30
-	insertDelayFrames = 120
-)
-
+// runScript runs the steps of -script, see operator.RunScript
 func runScript(l *izlisa.Lisa, script string) error {
-	for _, step := range strings.Fields(script) {
-		switch {
-		case strings.HasPrefix(step, "cmd-") && len(step) == 5:
+	return operator.New(l).RunScript(script, func(name string) error {
+		return writePNG(l, name)
+	}, func(step string) bool {
+		if strings.HasPrefix(step, "cmd-") && len(step) == 5 {
 			digit := rune(step[4])
-			if _, ok := digitKeys[digit]; !ok {
-				return fmt.Errorf("script: no digit in %q", step)
+			if _, ok := digitKeys[digit]; ok {
+				pressCommand(l, digit)
+				return true
 			}
-			pressCommand(l, digit)
-		case strings.HasPrefix(step, "key="):
-			if err := pressKeys(l, step[4:]); err != nil {
-				return err
-			}
-		case step == "power":
-			l.PowerKey()
-		case strings.HasPrefix(step, "click="):
-			var x, y int
-			if _, err := fmt.Sscanf(step, "click=%d,%d", &x, &y); err != nil {
-				return fmt.Errorf("script: %q is not click=X,Y", step)
-			}
-			click(l, x, y)
-		case strings.HasPrefix(step, "dclick="):
-			var x, y int
-			if _, err := fmt.Sscanf(step, "dclick=%d,%d", &x, &y); err != nil {
-				return fmt.Errorf("script: %q is not dclick=X,Y", step)
-			}
-			click(l, x, y)
-			l.MouseButton(true)
-			l.RunFrames(5)
-			l.MouseButton(false)
-			l.RunFrames(10)
-		case strings.HasPrefix(step, "drag="):
-			var x, y, x2, y2 int
-			if _, err := fmt.Sscanf(step, "drag=%d,%d,%d,%d", &x, &y, &x2, &y2); err != nil {
-				return fmt.Errorf("script: %q is not drag=X,Y,X2,Y2", step)
-			}
-			moveMouse(l, -800, -600)
-			moveMouse(l, x, y*3/2)
-			l.RunFrames(5)
-			l.MouseButton(true)
-			l.RunFrames(10)
-			moveMouse(l, x2-x, (y2-y)*3/2)
-			l.RunFrames(10)
-			l.MouseButton(false)
-			l.RunFrames(10)
-		case strings.HasPrefix(step, "down="), strings.HasPrefix(step, "up="):
-			var x, y int
-			name, at, _ := strings.Cut(step, "=")
-			if _, err := fmt.Sscanf(at, "%d,%d", &x, &y); err != nil {
-				return fmt.Errorf("script: %q is not %v=X,Y", step, name)
-			}
-			moveMouse(l, -800, -600)
-			moveMouse(l, x, y*3/2)
-			l.RunFrames(5)
-			l.MouseButton(name == "down")
-			l.RunFrames(10)
-		case strings.HasPrefix(step, "png="):
-			if err := writePNG(l, step[4:]); err != nil {
-				return err
-			}
-		case strings.HasPrefix(step, "disk="):
-			waited := 0
-			for l.HasDiskette() {
-				if waited >= diskWaitFrames {
-					return fmt.Errorf("script: the diskette is never ejected for %q", step)
-				}
-				l.RunFrames(60)
-				waited += 60
-			}
-			// As a person would, and the Office System needs: a diskette
-			// that goes in at once after the eject is missed
-			l.RunFrames(insertDelayFrames)
-			fmt.Printf("frame +%v: inserting %v\n", waited, step[5:])
-			if err := l.InsertDiskette(step[5:]); err != nil {
-				return err
-			}
-		default:
-			n, err := strconv.ParseUint(step, 10, 64)
-			if err != nil {
-				return fmt.Errorf("script: %q is not a step", step)
-			}
-			l.RunFrames(n)
 		}
-	}
-	return nil
-}
-
-// mouseStep is the most the mouse moves in a frame, small to keep clear of
-// the acceleration of the pointer
-const mouseStep = 3
-
-// click takes the pointer to the corner, as only moves reach the Lisa, then
-// to the point, and clicks there. The Lisa's pixels are taller than wide, and
-// the Office System moves the pointer 2 lines for 3 counts of the mouse.
-func click(l *izlisa.Lisa, x int, y int) {
-	moveMouse(l, -800, -600)
-	moveMouse(l, x, y*3/2)
-	l.RunFrames(5)
-	l.MouseButton(true)
-	l.RunFrames(10)
-	l.MouseButton(false)
-	l.RunFrames(10)
-}
-
-func moveMouse(l *izlisa.Lisa, dx int, dy int) {
-	for dx != 0 || dy != 0 {
-		sx := max(-mouseStep, min(mouseStep, dx))
-		sy := max(-mouseStep, min(mouseStep, dy))
-		l.MouseMove(sx, sy)
-		l.RunFrames(1)
-		dx -= sx
-		dy -= sy
-	}
+		return false
+	})
 }

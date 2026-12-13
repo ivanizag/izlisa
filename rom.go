@@ -79,6 +79,12 @@ func ensureRom(filename string, out io.Writer) error {
 	if filename != DefaultRomFile {
 		return nil
 	}
+	return DownloadRom(filename, out)
+}
+
+// DownloadRom downloads the boot ROM revision H to a file, if it is not there
+// yet, telling so on out
+func DownloadRom(filename string, out io.Writer) error {
 	if _, err := os.Stat(filename); err == nil {
 		return nil
 	}

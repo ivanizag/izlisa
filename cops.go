@@ -113,10 +113,14 @@ type cops struct {
 }
 
 func newCops(lisa *Lisa) *cops {
+	start := lisa.config.ClockStart
+	if start.IsZero() {
+		start = time.Now()
+	}
 	return &cops{
 		lisa:       lisa,
 		keyboardId: keyboardIdUS,
-		clock:      newCopsClock(time.Now()),
+		clock:      newCopsClock(start),
 	}
 }
 
@@ -218,12 +222,7 @@ func (c *cops) tick() {
 
 	if c.mouseEnabled && now >= c.nextMouseAt {
 		c.nextMouseAt = now + c.mouseInterval
-		if c.mouseDx != 0 || c.mouseDy != 0 {
-			dx, dy := clampMouse(c.mouseDx), clampMouse(c.mouseDy)
-			c.mouseDx -= dx
-			c.mouseDy -= dy
-			c.queue = append(c.queue, copsMouse, uint8(int8(dx)), uint8(int8(dy)))
-		}
+		c.reportMouse()
 	}
 
 	// A byte is handed over when the last one has been read: reading the
@@ -238,6 +237,16 @@ func (c *cops) tick() {
 	via.SetCA1(!active)
 	via.SetCA1(active)
 	c.nextByteAt = now + copsByteGap
+}
+
+// reportMouse queues the movement of the mouse not reported yet
+func (c *cops) reportMouse() {
+	for c.mouseDx != 0 || c.mouseDy != 0 {
+		dx, dy := clampMouse(c.mouseDx), clampMouse(c.mouseDy)
+		c.mouseDx -= dx
+		c.mouseDy -= dy
+		c.queue = append(c.queue, copsMouse, uint8(int8(dx)), uint8(int8(dy)))
+	}
 }
 
 func clampMouse(d int) int {
@@ -265,7 +274,13 @@ func (c *cops) mouseMove(dx int, dy int) {
 	c.mouseDy += dy
 }
 
+// mouseButton is the button going down or up. The mouse moved before, and
+// that goes first: the movement is only reported every few milliseconds, and
+// a click going ahead of it would land short of where it was aimed.
 func (c *cops) mouseButton(down bool) {
+	if c.mouseEnabled {
+		c.reportMouse()
+	}
 	c.keyEvent(0x06, down)
 }
 

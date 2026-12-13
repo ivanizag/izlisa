@@ -2,3 +2,5 @@
 *.png
 !doc/*.png
 /izlisa-headless
+/build/
+!doc/activities/images/**

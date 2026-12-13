@@ -350,7 +350,40 @@ tells a missing card (error 90) from a card with a bad ID (91) by it.
 ### Office System mouse
 
 The Office System moves the pointer 2 lines for every 3 counts of vertical mouse motion,
-for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land where aimed.
+for the Lisa's tall pixels. The operator scales by 3/2 to land where aimed.
+
+The COPS reports mouse motion every few milliseconds, as the system asks. Motion not
+reported yet goes first when the button changes: otherwise a click right after a long
+move lands short, where the pointer was when it was pressed.
+
+### The operator and the activities
+
+`operator` drives a Lisa as a person does: the pointer, found first in the top left
+corner by pushing it there and then counted from (the system puts it in the middle when
+it starts, and `Forget` finds it again), clicks, double clicks, drags, menus, keys by the
+names of the layout, typing, and diskettes fed once the drive is empty. The headless
+`-script` steps are its `RunScript`.
+
+`activities` has a test for each page of `doc/activities`, run with
+`IZLISA_ACTIVITY_SCREENSHOTS=1 go test ./activities`. It downloads the ROM, the Office
+System 3.1 and LisaTest from Bitsavers into `build/cache` (checked by SHA-256; the 7z is
+read by `github.com/bodgit/sevenzip`), and writes framed pictures and GIFs to
+`build/activities/images`. The clock starts at `Configuration.ClockStart`, 1 April 1985,
+and the parameter memory is blank, so the runs come out the same. Two ProFiles are kept
+in the cache: the Office System installed as the installing page leaves it, and the
+same with the six tools installed.
+
+Facts of the Office System found on the way:
+
+- The installer marks diskette 1 and wants the same copy back at the end.
+- A tool on its diskette is a master copy that can't be moved: it is duplicated there
+  and the duplicate dragged to the Disk. LisaCalc, LisaGraph, LisaDraw, LisaList and
+  LisaProject then ask to make the first copy, tied to this Lisa; LisaWrite 3.1 doesn't.
+- Double-clicking a stationery pad tears a sheet off, to its left; it is opened by a
+  double click of its own.
+- The Calculator takes `*` and Enter from the keypad, not Shift-8 and Return.
+- LisaProject connects tasks dragged centre to centre, and takes a task's duration on
+  Tab. LisaList sorts by the Row Order menu; a typed sort order is "not recognizable".
 
 ## Milestones
 
@@ -394,5 +427,8 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    number decoded as LisaTest does, the forced soft and hard errors and the error latch's
    format, the bus timeout, the I/O and E clock wait states, composite sync and the video
    bit, the COPS clock, and the floppy controller's `$88`, `$84` and even byte writes.
-8. **Later:** the SCC, the serial number,
+8. **Activities — done.** Eight pages in `doc/activities`, each with a test that makes
+   its pictures: installing the Office System, first steps, LisaWrite, LisaCalc with
+   LisaGraph, LisaDraw, LisaProject, LisaList and LisaTest.
+9. **Later:** the SCC, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
