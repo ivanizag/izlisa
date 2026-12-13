@@ -39,3 +39,20 @@ func (l *Lisa) Screen() *image.Gray {
 	}
 	return img
 }
+
+// DrawScreen writes the screen as RGBA pixels, 4 bytes each, into pix
+func (l *Lisa) DrawScreen(pix []uint8) {
+	base := uint32(l.mm.videoLatch&videoPageMask) * videoPageSize
+	screen := l.mm.ram[base : base+ScreenHeight*bytesPerLine]
+	i := 0
+	for _, b := range screen {
+		for bit := 0; bit < 8; bit++ {
+			v := uint8(0xff)
+			if b&(0x80>>bit) != 0 {
+				v = 0
+			}
+			pix[i], pix[i+1], pix[i+2], pix[i+3] = v, v, v, 0xff
+			i += 4
+		}
+	}
+}

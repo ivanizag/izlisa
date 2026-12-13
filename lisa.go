@@ -267,6 +267,11 @@ func (l *Lisa) MouseButton(down bool) {
 	l.cops.mouseButton(down)
 }
 
+// Reset is the reset button on the back of the Lisa
+func (l *Lisa) Reset() {
+	l.reset()
+}
+
 // PowerKey presses the soft power switch
 func (l *Lisa) PowerKey() {
 	l.cops.powerKey()

@@ -1,0 +1,324 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"image"
+	"image/png"
+	"io/fs"
+	"os"
+	"time"
+
+	"github.com/ivanizag/izlisa"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+)
+
+/*
+The Lisa in a window.
+
+The pixels of the Lisa are taller than wide, 2 to 3: each is drawn as 2 by 3
+pixels of the window, which keeps them sharp and the screen in proportion.
+The Office System moves its pointer the same 2 to 3, so the movement of the
+host's pointer is halved both ways to come out right on the screen.
+
+The emulation runs a Lisa frame each ebiten update, and both are 60 a second.
+Full speed runs as many frames as fit in the time of one.
+*/
+
+const (
+	pixelWidth  = 2
+	pixelHeight = 3
+
+	layoutWidth  = izlisa.ScreenWidth * pixelWidth
+	layoutHeight = izlisa.ScreenHeight * pixelHeight
+
+	// fullSpeedBudget is the time an update has for frames at full speed
+	fullSpeedBudget = 14 * time.Millisecond
+
+	// switchOffDelay is how long the window stays once the Lisa is off
+	switchOffDelay = 2 * time.Second
+
+	// closingTimeout is how long the system has to shut down after the
+	// window is closed, before the window goes anyway
+	closingTimeout = 30 * time.Second
+)
+
+type game struct {
+	l        *izlisa.Lisa
+	pix      []uint8
+	screen   *ebiten.Image
+	keyboard *ebitenKeyboard
+	mouse    *ebitenMouse
+
+	fullSpeed bool
+	paused    bool
+
+	// offAt is when the Lisa was seen switched off; closingAt when the
+	// window was closed and the power switch pressed for it
+	offAt     time.Time
+	closingAt time.Time
+
+	frames      uint64
+	speedFrames uint64
+	speedSince  time.Time
+	speed       float64
+}
+
+func (g *game) Update() error {
+	if g.done() {
+		return ebiten.Termination
+	}
+
+	g.functionKeys()
+	g.keyboard.update()
+	g.mouse.update()
+
+	g.dropped()
+
+	if !g.paused {
+		g.run()
+	}
+	g.l.DrawScreen(g.pix)
+	g.screen.WritePixels(g.pix)
+	ebiten.SetWindowTitle(g.title())
+	return nil
+}
+
+func (g *game) run() {
+	if !g.fullSpeed {
+		g.l.RunFrames(1)
+		g.frames++
+	} else {
+		start := time.Now()
+		for time.Since(start) < fullSpeedBudget {
+			g.l.RunFrames(1)
+			g.frames++
+		}
+	}
+
+	if g.speedSince.IsZero() {
+		g.speedSince = time.Now()
+	}
+	if elapsed := time.Since(g.speedSince); elapsed >= time.Second {
+		g.speed = float64(g.frames-g.speedFrames) / elapsed.Seconds() / 60
+		g.speedFrames = g.frames
+		g.speedSince = time.Now()
+	}
+}
+
+/*
+done tells when to close. Closing the window presses the power switch, as
+turning off a Lisa is done, and waits for the system to save its work and
+switch off; a second close, or too long a wait, closes at once. A Lisa that
+has switched itself off closes the window after a moment.
+*/
+func (g *game) done() bool {
+	if ebiten.IsWindowBeingClosed() {
+		if !g.closingAt.IsZero() || g.l.IsPoweredOff() {
+			return true
+		}
+		g.closingAt = time.Now()
+		g.paused = false
+		g.l.PowerKey()
+	}
+	if !g.closingAt.IsZero() && time.Since(g.closingAt) > closingTimeout {
+		return true
+	}
+
+	if !g.l.IsPoweredOff() {
+		g.offAt = time.Time{}
+		return false
+	}
+	if g.offAt.IsZero() {
+		g.offAt = time.Now()
+	}
+	return time.Since(g.offAt) >= switchOffDelay
+}
+
+func (g *game) functionKeys() {
+	ctrl := ebiten.IsKeyPressed(ebiten.KeyControl)
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyF1):
+		g.l.PowerKey()
+	case inpututil.IsKeyJustPressed(ebiten.KeyF2) && ctrl:
+		g.l.Reset()
+	case inpututil.IsKeyJustPressed(ebiten.KeyF5):
+		g.fullSpeed = !g.fullSpeed
+	case inpututil.IsKeyJustPressed(ebiten.KeyPause):
+		g.paused = !g.paused
+	case inpututil.IsKeyJustPressed(ebiten.KeyF12):
+		g.saveScreen()
+	}
+}
+
+// dropped puts a diskette image dropped on the window in the drive
+func (g *game) dropped() {
+	filename, ok := pathOfDropped(ebiten.DroppedFiles())
+	if !ok {
+		return
+	}
+	if g.l.HasDiskette() {
+		fmt.Printf("%v not inserted: there is a diskette in the drive\n", filename)
+		return
+	}
+	if err := g.l.InsertDiskette(filename); err != nil {
+		fmt.Printf("%v not inserted: %v\n", filename, err)
+		return
+	}
+	fmt.Printf("%v inserted\n", filename)
+}
+
+func (g *game) saveScreen() {
+	filename := fmt.Sprintf("izlisa-%v.png", time.Now().Format("20060102-150405"))
+	img := &image.RGBA{
+		Pix:    g.pix,
+		Stride: izlisa.ScreenWidth * 4,
+		Rect:   image.Rect(0, 0, izlisa.ScreenWidth, izlisa.ScreenHeight),
+	}
+	f, err := os.Create(filename)
+	if err == nil {
+		err = png.Encode(f, img)
+		f.Close()
+	}
+	if err != nil {
+		fmt.Printf("The screen was not saved: %v\n", err)
+		return
+	}
+	fmt.Printf("The screen is in %v (720x364, not stretched)\n", filename)
+}
+
+func (g *game) title() string {
+	title := "izlisa - Lisa 2/5"
+	switch {
+	case g.paused:
+		return title + " - PAUSED"
+	case !g.closingAt.IsZero():
+		return title + " - shutting down"
+	}
+	title += fmt.Sprintf(" - %.0f%%", g.speed*100)
+	if g.fullSpeed {
+		title += " full speed"
+	}
+	if hint := g.mouse.hint(); hint != "" {
+		title += " - " + hint
+	}
+	return title
+}
+
+func (g *game) Draw(dst *ebiten.Image) {
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Scale(pixelWidth, pixelHeight)
+	dst.DrawImage(g.screen, op)
+}
+
+func (g *game) Layout(int, int) (int, int) {
+	return layoutWidth, layoutHeight
+}
+
+const help = `
+      F1: The power switch: on the Office System, shuts down
+ Ctrl-F2: Reset
+      F5: Full speed on and off
+     F12: Save the screen to a PNG file
+   Pause: Stop the Lisa and let it go again
+
+Click on the window to use the mouse, right click to get the pointer back.
+Alt and the Windows/Super key are the Apple key, Control is Option.
+Drop a diskette image on the window to insert it.
+Closing the window turns the Lisa off as the power switch does: the Office
+System saves its work first. Close it again to stop at once.
+`
+
+func main() {
+	if err := run(); err != nil {
+		if err == flag.ErrHelp {
+			os.Exit(0)
+		}
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	config := izlisa.NewConfiguration()
+	fs := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+	config.AddFlags(fs)
+	if err := fs.Parse(os.Args[1:]); err != nil {
+		return err
+	}
+	config.AddFiles(fs.Args())
+	if err := config.Validate(); err != nil {
+		return err
+	}
+
+	l, err := izlisa.NewLisa(config)
+	if err != nil {
+		return err
+	}
+	fmt.Print(help)
+
+	g := &game{
+		l:        l,
+		pix:      make([]uint8, izlisa.ScreenWidth*izlisa.ScreenHeight*4),
+		screen:   ebiten.NewImage(izlisa.ScreenWidth, izlisa.ScreenHeight),
+		keyboard: newEbitenKeyboard(l),
+		mouse:    newEbitenMouse(l, pixelWidth, pixelHeight),
+	}
+
+	width, height := windowSize()
+	ebiten.SetWindowSize(width, height)
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	ebiten.SetWindowClosingHandled(true)
+	ebiten.SetWindowTitle(g.title())
+
+	runErr := ebiten.RunGame(g)
+	if err := l.Flush(); err != nil {
+		return err
+	}
+	return runErr
+}
+
+// windowSize is the layout, made smaller to fit the monitor if needed
+func windowSize() (int, int) {
+	width, height := layoutWidth, layoutHeight
+	mw, mh := ebiten.Monitor().Size()
+	if mw == 0 || mh == 0 {
+		return width, height
+	}
+	scale := min(1, 0.9*float64(mw)/float64(width), 0.85*float64(mh)/float64(height))
+	return int(float64(width) * scale), int(float64(height) * scale)
+}
+
+/*
+pathOfDropped finds the path of a file dropped on the window. Ebiten hands the
+files over as a file system, and the diskette needs its path to be written
+back: it is what the file was opened as. Nil, nothing dropped, is the case on
+almost every frame.
+*/
+func pathOfDropped(dropped fs.FS) (string, bool) {
+	if dropped == nil {
+		return "", false
+	}
+	entries, err := fs.ReadDir(dropped, ".")
+	if err != nil {
+		return "", false
+	}
+	for _, entry := range entries {
+		file, err := dropped.Open(entry.Name())
+		if err != nil {
+			continue
+		}
+		real, ok := file.(*os.File)
+		name := ""
+		if ok {
+			name = real.Name()
+		}
+		file.Close()
+		if ok {
+			return name, true
+		}
+	}
+	return "", false
+}

@@ -7,6 +7,19 @@ An Apple Lisa 2 emulator written in Go, built on
 Work in progress: see [the plan](doc/plan.md).
 
 ```
+go run ./frontend/lisaebiten -profile los.dc42 [diskette.dc42]
+```
+
+The window draws each pixel of the Lisa as 2 by 3, which is how it looked. F1 is the
+power switch, Ctrl-F2 resets, F5 runs at full speed, F12 saves the screen and Pause
+stops it; click the window to use the mouse and right click to give it back. Alt or
+Super is the Apple key and Control is Option. Drop a diskette image on the window to
+insert it. Closing the window presses the power switch so the Office System can save
+and switch off; closing it again stops it at once.
+
+The headless frontend runs without a window, for tests and scripts:
+
+```
 go run ./frontend/headless -frames 120 -png screen.png
 ```
 

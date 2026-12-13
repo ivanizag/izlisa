@@ -241,6 +241,13 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    System 3.1 to its desktop. The install, scripted in the headless frontend, takes about
    34,500 frames (16 seconds of host time). Getting there also needed the floppy
    controller's shared RAM bytes above.
-5. **ebiten frontend**: screen with aspect correction, keyboard, mouse.
+5. **ebiten frontend — written, not yet run on a display.** `frontend/lisaebiten`: a
+   Lisa frame per ebiten update (both 60 Hz), each pixel drawn 2×3, the mouse captured
+   and its movement halved both ways (the Office System moves 1 pixel across and 2/3 of
+   a line down per count), keys mapped by position from the ROM's AsciiTable, Alpha
+   Lock on caps lock as a locking key, diskettes by drag and drop, and closing the
+   window pressing the power switch. Checked headless: the power switch at the desktop
+   shuts the Office System down and powers off in under 1200 frames, and it then boots
+   cleanly again.
 6. **Later:** the SCC, sound, the parameter memory saved to a file, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).

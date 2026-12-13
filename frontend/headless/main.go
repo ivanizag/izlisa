@@ -35,8 +35,8 @@ func run(name string, args []string) error {
 	script := fs.String("script", "",
 		"steps to run after the frames, separated by spaces: a number of frames,\n"+
 			"cmd-N to press Command and a digit, click=X,Y to click the mouse on a\n"+
-			"point of the screen, or disk=FILE to insert a diskette once the drive is\n"+
-			"empty")
+			"point of the screen, disk=FILE to insert a diskette once the drive is\n"+
+			"empty, or power to press the power switch")
 
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -60,6 +60,9 @@ func run(name string, args []string) error {
 		return err
 	}
 	fmt.Println(l.Summary())
+	if l.IsPoweredOff() {
+		fmt.Println("The Lisa is off")
+	}
 	if err := l.Flush(); err != nil {
 		return err
 	}
@@ -117,6 +120,8 @@ func runScript(l *izlisa.Lisa, script string) error {
 				return fmt.Errorf("script: no digit in %q", step)
 			}
 			pressCommand(l, digit)
+		case step == "power":
+			l.PowerKey()
 		case strings.HasPrefix(step, "click="):
 			var x, y int
 			if _, err := fmt.Sscanf(step, "click=%d,%d", &x, &y); err != nil {
