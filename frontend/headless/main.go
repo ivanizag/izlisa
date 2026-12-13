@@ -82,7 +82,7 @@ func run(name string, args []string) error {
 	if l.IsPoweredOff() {
 		fmt.Println("The Lisa is off")
 	}
-	if err := l.Flush(); err != nil {
+	if err := l.Close(); err != nil {
 		return err
 	}
 

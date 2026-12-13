@@ -123,7 +123,7 @@ $080000–$17FFFF.
 |---|---|
 | $0000–$BFFF | Expansion slots 1–3, 16 KB each |
 | $C001–$C7FF | 6504 floppy controller shared RAM, 1 KB on odd bytes; battery-backed parameter memory at $C181–$C1FF |
-| $D000–$D3FF | SCC, channel B control at $D241 (A ctl +2, data +4) |
+| $D200–$D3FF | SCC, channel B control at $D241 (A ctl +2, data +4); A11–A9 = 001 select it, see SCC |
 | $D01C | Contrast latch |
 | $D901 | Parallel port VIA, registers every 8 bytes |
 | $DD81 | Keyboard COPS VIA, registers every 2 bytes |
@@ -260,6 +260,36 @@ memory cycle.
 A copy of izmac's SCC in `component/`. Its offsets are B ctl +0, A ctl +2, B data +4, A data +6. The
 copy adds what the ROM's test needs: local loopback (WR14 bit 4), and WR2 shared by both
 channels, with RR2 of channel A returning it unmodified.
+
+**Decoding.** The chapter 2 map gives the SCC $D000–$D3FF, but 6.4.1 says A11–A9 = 001
+select it: $D200–$D3FF, as LisaEm has it. It matters: the Office System writes the
+contrast latch at $D01C with a MOVE.L, and from $D000 its last byte, at $D01F, landed in
+the data register of channel A. The chip is on the low byte of the bus, so the even byte
+of a word access reaches nothing.
+
+**Clocks.** PCLK is the I/O board's 4MHz, and the RTxC of channel B a 3.6864MHz
+oscillator (6.4.1, 6.4.3), as the manual's time constants say: TC(A) = 4,000,000/(2 ×
+baud) − 2 and TC(B) = 3,686,400/(2 × baud) − 2. The Office System sets channel B from
+PCLK all the same (WR14 = 3, TC 11 for 9600 baud), and the chip counts whichever WR14 asks.
+
+**The asynchronous receiver** (`component/scc8530Async.go`). Bytes from the host wait on
+the wire and come into a FIFO of three at the baud rate; a fourth while it is full is an
+overrun (RR1 bit 5, cleared by Error Reset). It interrupts as WR1 says, on the first
+character (rearmed by Enable Int on Next Rx Char) or on all, and comes before the
+transmitter of its channel in RR2 and RR3. CTS is in RR0 bit 5, its transitions an
+external status interrupt when WR15 bit 5 asks. In local loopback the bytes sent come back
+and don't leave, so a printer doesn't print the boot ROM's 256 test bytes.
+
+**The host side** (`serialPorts.go`). `-serial-a` and `-serial-b` take `file:PATH`
+(what the Lisa sends, appended), `tcp:HOST:PORT` or `listen:ADDRESS`; with something
+there, DCD and CTS are up. Bytes from the host go on the wire once the chip has taken the
+ones before.
+
+**The Office System.** A port is used only once Preferences, Connect Devices, says what is
+on it: LisaTerminal on a port with "Nothing" doesn't touch the chip. With a Serial Cable
+on Serial B, LisaTerminal (Setup, Computer Compatibility: Serial B, 9600, On-Line) sends
+what is typed and shows what comes in; its driver enables the receive interrupt on all
+characters (WR1 $17).
 
 ### ProFile (high level, `profile.go`, `image.go`)
 
@@ -430,5 +460,7 @@ Facts of the Office System found on the way:
 8. **Activities — done.** Eight pages in `doc/activities`, each with a test that makes
    its pictures: installing the Office System, first steps, LisaWrite, LisaCalc with
    LisaGraph, LisaDraw, LisaProject, LisaList and LisaTest.
-9. **Later:** the SCC, the serial number,
-   ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
+9. **Serial ports — done.** The asynchronous receiver with its FIFO, interrupts and baud
+   rate, the Lisa's clocks, the decoding at $D200, and the host side; LisaTerminal talks
+   to a TCP server both ways.
+10. **Later:** the ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).

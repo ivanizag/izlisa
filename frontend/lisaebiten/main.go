@@ -290,7 +290,7 @@ func run() error {
 	ebiten.SetWindowTitle(g.title())
 
 	runErr := ebiten.RunGame(g)
-	if err := l.Flush(); err != nil {
+	if err := l.Close(); err != nil {
 		return err
 	}
 	return runErr

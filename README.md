@@ -29,6 +29,10 @@ The boot ROM revision H is downloaded from bitsavers the first time.
 
 Diskette images go on the command line, the ProFile with `-profile` (a blank one is
 made if the file is missing, of 10 MB, or of 5 MB with `-profilesize 5`). The parameter memory is kept in `izlisa_pram.bin`, or the file `-pram` names.
+`-serial-a` and `-serial-b` say what is on the serial ports: `file:PATH` keeps what the
+Lisa sends, `tcp:HOST:PORT` connects to a server and `listen:ADDRESS` waits for one, both
+ways. The Office System uses a port once Preferences, Connect Devices, has a Serial Cable
+on it; LisaTerminal then talks through it.
 The Office System diskettes on Bitsavers carry the settings of the Lisa they were
 made on, which started up from a card in slot 2: after installing, choose the
 ProFile on the parallel connector in Preferences, Select Defaults, Start Up From. `-script` runs steps after the frames: a number of
