@@ -282,7 +282,8 @@ and don't leave, so a printer doesn't print the boot ROM's 256 test bytes.
 
 **The host side** (`serialPorts.go`). `-serial-a` and `-serial-b` take `file:PATH`
 (what the Lisa sends, appended), `tcp:HOST:PORT` or `listen:ADDRESS`; with something
-there, DCD and CTS are up. Bytes from the host go on the wire once the chip has taken the
+there, DCD is up. CTS stays down: the Office System's printer driver takes it up as the
+printer asking to wait and sends nothing. Bytes from the host go on the wire once the chip has taken the
 ones before.
 
 **The Office System.** A port is used only once Preferences, Connect Devices, says what is

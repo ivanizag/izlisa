@@ -28,8 +28,10 @@ What is on the host side of a port is chosen with -serial-a and -serial-b:
 	tcp:HOST:PORT   a connection to a server, both ways, as to a terminal server
 	listen:ADDRESS  a server waiting for one connection at a time, both ways
 
-A port with something on it raises the carrier detect and the clear to send,
-the lines a terminal program waits on. Bytes from the host wait on the wire
+A port with something on it raises the carrier detect, the line a terminal
+program waits on, and leaves the clear to send down: the Office System's
+printer driver takes it up as the printer asking it to wait, and sends
+nothing. Bytes from the host wait on the wire
 until the receiver of the chip has taken the ones before them, as a cable with
 hardware flow control would hold them, and come in at the baud rate.
 */
@@ -164,9 +166,7 @@ func (p *serialPort) online() bool {
 // feed puts what came from the host on the wire, once the chip has taken
 // what was there before
 func (p *serialPort) feed(scc *component.SCC8530) {
-	online := p.online()
-	scc.SetDcd(p.channel, online)
-	scc.SetCts(p.channel, online)
+	scc.SetDcd(p.channel, p.online())
 	if scc.Waiting(p.channel) != 0 {
 		return
 	}
