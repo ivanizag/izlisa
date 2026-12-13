@@ -63,11 +63,9 @@ Manual, 2.1): the MMU registers survive, setup mode comes back, the ROM runs. Th
 System restarts the Lisa this way ("Start Up" after installing): it puts `$FFFFFFFF` in the
 address error vector and clears a long at an odd address.
 
-iz68000 doesn't halt when the address error vector itself is odd: it jumps there, takes
-another address error on the fetch, and charges it from the start of the instruction before,
-so its cycle count can go back. The machine counts at least one machine cycle a step, and
-nothing for a count that goes back. The loop ends when the frames, pushed again and again,
-leave mapped memory: a bus error while stacking, a double fault. To fix in iz68000.
+The odd vector is a double fault of its own: the 68000 fetches from the handler as part of
+the exception. iz68000 does so since its PR #3; before, it jumped to the odd address, and the
+Office System only halted once the frames it pushed again and again left mapped memory.
 
 ### MMU
 

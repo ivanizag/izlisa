@@ -162,17 +162,11 @@ func (l *Lisa) step() {
 		// (Boot ROM Manual, 2.1). The Office System restarts it so.
 		l.reset()
 	}
-	// iz68000 can take its count back for the fetch from an odd address it
-	// got from a vector: it charges the address error from the start of
-	// the instruction before
-	elapsed := uint64(0)
-	if after := l.cpu.GetCycles(); after > before {
-		elapsed = after - before
-	}
+	elapsed := l.cpu.GetCycles() - before
 	// The CPU and the video take turns on the memory, 400ns each: an
 	// instruction takes a whole number of 800ns machine cycles, with wait
-	// states if needed (Hardware Manual, 1.3), and at least one.
-	elapsed = max(machineCycle, (elapsed+machineCycle-1)/machineCycle*machineCycle)
+	// states if needed (Hardware Manual, 1.3).
+	elapsed = (elapsed + machineCycle - 1) / machineCycle * machineCycle
 	l.cycles += elapsed
 	l.scc.Tick(elapsed)
 
