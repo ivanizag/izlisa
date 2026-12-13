@@ -80,10 +80,13 @@ func (s *serialNumber) nextBit() bool {
 }
 
 // defaultSerialNumber is an arbitrary serial number with no run of eight
-// bits set outside the syncs
+// bits set outside the syncs, and none next to them: each block starts and
+// ends with a bit clear. LisaTest finds the sync after skipping the bits set
+// it starts on, reading the block as a circle, so a bit set at the end of a
+// block would join the sync and move it.
 func defaultSerialNumber() *serialNumber {
 	return newSerialNumber(
 		[12]uint8{0x0, 0x2, 0x1, 0x0, 0x8, 0x3, 0x0, 0x4, 0x1, 0x9, 0x8, 0x4},
 		[8]uint8{0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8},
-		0x9)
+		0x8)
 }

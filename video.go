@@ -40,6 +40,28 @@ func (l *Lisa) Screen() *image.Gray {
 	return img
 }
 
+/*
+videoData is the pixel the video circuit is sending, as the status register
+shows it. Through the blanking it holds the last pixel of the line until the
+horizontal sync, and after the sync it has the first one of the next line:
+LisaTest wants the same value from a sync to the next on a screen of lines all
+black or all white.
+*/
+func (l *Lisa) videoData() bool {
+	row, x := l.line, int(l.lineCycles)*4
+	if l.lineCycles >= hsyncEnd {
+		row, x = (row+1)%linesPerFrame, 0
+	} else if l.lineCycles >= visibleCycles {
+		x = ScreenWidth - 1
+	}
+	if row >= ScreenHeight {
+		return false
+	}
+	base := uint32(l.mm.videoLatch&videoPageMask) * videoPageSize
+	b := l.mm.ram[base+uint32(row*bytesPerLine+x/8)]
+	return b&(0x80>>(x%8)) != 0
+}
+
 // DrawScreen writes the screen as RGBA pixels, 4 bytes each, into pix
 func (l *Lisa) DrawScreen(pix []uint8) {
 	base := uint32(l.mm.videoLatch&videoPageMask) * videoPageSize

@@ -54,6 +54,20 @@ what actually runs.
 The VIAs run on the 68000's E clock, CPU/10, about 500 kHz (Hardware Manual, signal E; the
 parallel card's manual says the same of the Lisa's own port).
 
+**E clock.** The VIAs are 6800 peripherals: the 68000 accesses them in step with the E
+clock, so an instruction that touches one ends on an E clock edge, a multiple of 10
+cycles, and then at the next machine cycle. LisaTest's VIA check times each timer with a
+loop that reads the VIA, and wants 80 cycles a time round it, in a narrow window; without
+the wait it is 76.
+
+**I/O cycles** take one machine cycle more than a memory cycle, counted once for a word: an
+odd byte right after its even byte in the same instruction is the same bus cycle. LisaTest
+times a frame with a loop that reads the status register, and wants 2121–2125 times round.
+
+**Bus timeout.** An access that nothing answers stalls the processor for 64 µs (326 cycles)
+before the bus error, and sets status bit 3 until the memory error latch is read. LisaTest
+checks both.
+
 **Wait states.** The CPU and the video take turns on the memory, 400 ns each, and "all
 instructions execute in multiples of 800 nsecs" (Hardware Manual, 1.3): every instruction's
 cycles are rounded up to a multiple of 4. With it the ROM's TONE delay loop takes 2,532
@@ -116,7 +130,17 @@ $080000–$17FFFF.
 | $E000–$E01E | Control latch, see below |
 | $E800 | Video address latch: bits 5–0 select the 32 KB page; bit 7 is the LED |
 | $F000 | Memory error address latch |
-| $F801 | Status register, active low: bit 0 soft error, 1 parity, 2 vertical retrace, 4 video bit, 5 csync, 6 inverse video |
+| $F801 | Status register, active low: bit 0 soft error, 1 hard (parity) error, 2 vertical retrace, 3 bus timeout, 4 video bit, 5 csync, 6 inverse video |
+
+**Video bits of the status register,** which LisaTest's CPU board check samples:
+- **Composite sync** (bit 5) is horizontal sync XOR vertical sync. Horizontal sync is cycles
+  184–204 of each line, vertical sync lines 364–367 (the first 4 of the retrace).
+  LisaTest samples it every 16 cycles and counts 380 rising edges a frame; a gap shorter
+  than 16 cycles on either side of the pulse loses edges.
+- **Video data** (bit 4) is the pixel being drawn: pixel 4×c of the line before cycle 180,
+  the last pixel of the line until the end of horizontal sync, then the first pixel of the
+  next row. Row 0 is the 16th line after the retrace starts. LisaTest draws stripes and
+  reads them back.
 
 **Control latch:** any access, read or write, sets or resets a bit. Bit 1 of the address is
 the value and bits 4–2 select the bit: DIAG1 $E000/2, DIAG2 $E004/6, SEG1 $E008/A, SEG2
@@ -163,6 +187,19 @@ side, sector and track in bytes 2–5. The tag and the data go through the buffe
   Taking it and zeroing the go byte is enough.
 - **Inserting too soon after an eject** is missed by the Office System: a diskette that
   goes in a few frames after the eject is never read. Two seconds later works.
+- **What LisaTest uses besides** (its "Diskette Controller Logic" check):
+  - `$88` takes the go byte and leaves the controller in its ROM, deaf to the go byte
+    while the processor tests the shared RAM. Writing `$69` then `$96` starts it from
+    cold: its self test, with DSKDIAG low, and its results in the RAM again. `$89` loops
+    until a reset (Hardware Manual, figures 6-6p and 6-6q).
+  - `$84` calls 6504 code at the address in bytes 1–2, which is in the shared RAM. Its
+    one routine stores to `$0419`, waits 255 × 5 6504 cycles and stores to `$0418`: it
+    takes the shared RAM from the processor for that time, and LisaTest waits for the
+    bus error of its next access. The 6504 is not run: a call to code that starts with
+    `STA $0419` takes the RAM away for that long (the 6504 runs at CPU/2.5).
+  - The go byte written at the **even** address `$FCC000`: the RAM is on the low half of
+    the data bus whatever half the processor asks for, and a byte write is on both. A
+    word write has its even byte first, and its odd byte overwrites it.
 - **Booting from the diskette:** Command-2 at the boot menu. Keys pressed right after the
   keyboard reset are consumed by the ROM's reset scan, so they can't be "held" from power-on.
 
@@ -183,20 +220,40 @@ CRDY high, set DDRA=0. When the reset line is released, the COPS sends $80 and t
 ID: $BF is the final US keyboard, and the ROM masks it with $3F. Commands, reset codes,
 mouse (`00 dx dy`) and clock (`80 Ey dd dh hm ms st`) are documented in `cops.go`.
 
+### Clock (`clock.go`)
+
+The COPS keeps the date: a year nibble (0–15 from 1980), the day of the year, hours,
+minutes, seconds and tenths, BCD. It starts from the host's time, and then counts
+emulated cycles, so stopping and setting it and its rollovers are exact. Command `0010
+spmm` sets the modes, and while `s` is on, `0001 nnnn` commands write the nibbles of
+`aaaaa y ddd hh mm ss t` in order, as many as are sent (Hardware Manual, figure 2-9).
+`mm` 00 stops clock and timer, 01 runs the clock alone, 10 runs the timer too, which
+counts down the 5 alarm nibbles in seconds and then sends the reset code `$FC`. Past the
+last day of the year it goes to day 1 of the next, even from a day the year has not got:
+LisaTest checks from day 366 of year 15. Command `02` reads it: `80 Ey dd dh hm ms st`.
+
 ### Serial number (`serial.go`)
 
 `RDSERN` reads bit 15 of 112 words at $FE8000 (special I/O, address bit 15 set, setup off).
 The video state PROM supplies the bits as the screen scans. That's emulated as a stream
 built from a serial number that passes the ROM's checksum, restarted whenever the
 vertical retrace interrupt latch is touched. `serial_test.go` decodes the stream the way
-the ROM does. LOS also reads the serial number and may do it differently.
+the ROM does. LisaTest decodes it otherwise: it skips the set bits it starts on, and
+finds the sync from there, so a set bit just before a sync moves it. The serial number
+ends each block in a clear bit for it, and `serial_test.go` decodes it both ways.
 
-### Parity
+### Parity and forced errors
 
 With DIAG2 set, writes store the wrong parity. Reading such a byte with hard error
-detection enabled latches the error: NMI (level 7), status bit 1 low, and the physical
-address >> 5 in the memory error latch. Turning detection off clears it. Nothing else
-about parity is emulated.
+detection enabled latches the error: NMI (level 7), status bit 1 low, and the address in
+the memory error latch. Turning detection off clears it. Nothing else about parity is
+emulated.
+
+LisaTest's error logic check also wants a CPU write cycle, to memory or I/O, to raise a
+soft error with DIAG1 set (status bit 0) and a hard error with DIAG2 set, each if its
+detection is enabled; both are NMIs. The **error latch** holds address bits 6–20 in its
+bits 1–15; bit 0 tells a video cycle (1) from a CPU one. The address is that of the last
+memory cycle.
 
 ### SCC
 
@@ -325,5 +382,11 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    reset on a double bus fault. Checked: the full install from the five diskettes, then
    "Start Up", which restarts the Lisa and boots it from the ProFile to the desktop;
    LisaTest from its diskette; the beep's 125 ms.
-7. **Later:** the SCC, the serial number,
+7. **LisaTest — done.** Its short test, which runs the CPU board, memory, I/O board and
+   diskette checks, reports "LISATEST HAS VERIFIED THAT THIS SYSTEM IS WORKING PROPERLY"
+   (with the ProFile check skipped, none attached). Getting there needed: the serial
+   number decoded as LisaTest does, the forced soft and hard errors and the error latch's
+   format, the bus timeout, the I/O and E clock wait states, composite sync and the video
+   bit, the COPS clock, and the floppy controller's `$88`, `$84` and even byte writes.
+8. **Later:** the SCC, the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).

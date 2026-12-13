@@ -76,3 +76,64 @@ func TestSerialNumberRestarts(t *testing.T) {
 		t.Fatal("not decoded after a restart")
 	}
 }
+
+/*
+decodeLikeLisaTest is the check of LisaTest 3.0's CPU board test. It reads
+the blocks the same way, but finds the sync differently: on each block, as a
+circle, it skips the bits set it starts on, then looks for eight set in a
+row. A bit set right before a sync makes that a run of nine, found one bit
+early. Then it takes twelve nibbles after the sync of each block, and the
+nibbles 20 to 22, as decimal digits, are the sum of the nibbles 0 to 19 and
+23.
+*/
+func decodeLikeLisaTest(t *testing.T, s *serialNumber) ([]uint8, bool) {
+	t.Helper()
+	var bits [2 * serialBlockBits]bool
+	for i := range bits {
+		bits[i] = s.nextBit()
+	}
+
+	nibbles := []uint8{}
+	for block := 0; block < 2; block++ {
+		circle := bits[block*serialBlockBits : (block+1)*serialBlockBits]
+		at := 0
+		next := func() uint8 {
+			b := circle[at%serialBlockBits]
+			at++
+			if b {
+				return 1
+			}
+			return 0
+		}
+
+		for next() == 1 {
+		}
+		d0 := uint8(0)
+		for d0 != 0xff {
+			if at > 2*serialBlockBits {
+				return nil, false
+			}
+			d0 = d0<<1 | next()
+		}
+		for i := 0; i < 12; i++ {
+			n := uint8(0)
+			for j := 0; j < 4; j++ {
+				n = n<<1 | next()
+			}
+			nibbles = append(nibbles, n)
+		}
+	}
+
+	expected := int(nibbles[20])*100 + int(nibbles[21])*10 + int(nibbles[22])
+	sum := int(nibbles[23])
+	for _, n := range nibbles[:20] {
+		sum += int(n)
+	}
+	return nibbles, sum == expected
+}
+
+func TestSerialNumberPassesTheLisaTestCheck(t *testing.T) {
+	if nibbles, ok := decodeLikeLisaTest(t, defaultSerialNumber()); !ok {
+		t.Fatalf("LisaTest would reject %x", nibbles)
+	}
+}

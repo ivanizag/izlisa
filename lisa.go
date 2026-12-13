@@ -36,6 +36,18 @@ const (
 	visibleLines   = ScreenHeight
 	cyclesPerFrame = cyclesPerLine * linesPerFrame
 
+	// The syncs, see compositeSync. A line shows 720 pixels in 180 cycles,
+	// and the horizontal sync is in the 44 after them, with time after it
+	// before the next line: LisaTest samples the sync every 16 cycles, and
+	// must see it go up before the vertical sync ends and a new frame starts.
+	// The vertical retrace starts after the last line shown, with its sync,
+	// and the 15 lines from there to the first one are all blank: LisaTest
+	// finds the first line shown as the 16th after the retrace starts.
+	visibleCycles = ScreenWidth / 4
+	hsyncStart    = 184
+	hsyncEnd      = 204
+	vsyncLines    = 4
+
 	// machineCycle is the 800ns of a CPU and a video access to the memory,
 	// in CPU cycles
 	machineCycle = 4
@@ -155,6 +167,8 @@ func (l *Lisa) RunFrames(frames uint64) {
 
 func (l *Lisa) step() {
 	before := l.cpu.GetCycles()
+	l.mm.lastIO = noIO
+	l.mm.viaCycle = false
 	l.cpu.ExecuteInstruction()
 	if l.cpu.IsHalted() {
 		// A double bus fault resets the Lisa, as the reset button does
@@ -166,6 +180,19 @@ func (l *Lisa) step() {
 	// instruction takes a whole number of 800ns machine cycles, with wait
 	// states if needed (Hardware Manual, 1.3).
 	elapsed = (elapsed + machineCycle - 1) / machineCycle * machineCycle
+	elapsed += l.mm.stall
+	l.mm.stall = 0
+	if l.mm.viaCycle {
+		// The VIAs are 6800 peripherals: the 68000 accesses them in step with
+		// the E clock, and the access ends on one of its edges, every 10
+		// cycles. The memory goes on at the next machine cycle. LisaTest
+		// times the VIA's timers with a loop that reads one, and wants 80
+		// cycles from it, which would be 76 out of step.
+		end := l.cycles + elapsed
+		end = (end + viaCycleDivider - 1) / viaCycleDivider * viaCycleDivider
+		end = (end + machineCycle - 1) / machineCycle * machineCycle
+		elapsed = end - l.cycles
+	}
 	l.cycles += elapsed
 	l.scc.Tick(elapsed)
 
@@ -202,10 +229,23 @@ func (l *Lisa) nextLine() {
 	}
 }
 
+/*
+compositeSync is the CSYNC/ of the video state machine, which the status
+register shows: the horizontal sync, inverted during the vertical one, as
+composite syncs are. LisaTest counts its rising edges from a vertical retrace
+to the next one, and wants one per line and one more where the vertical sync
+ends: 380. The manual gives no widths: these fit in the blanking.
+*/
+func (l *Lisa) compositeSync() bool {
+	horizontal := l.lineCycles >= hsyncStart && l.lineCycles < hsyncEnd
+	vertical := l.line >= visibleLines && l.line < visibleLines+vsyncLines
+	return horizontal != vertical
+}
+
 func (l *Lisa) updateInterrupts() {
 	level := uint8(0)
 	switch {
-	case l.mm.parityError:
+	case l.mm.parityError || l.mm.softError:
 		level = 7
 	case l.scc.InterruptAsserted():
 		level = 6

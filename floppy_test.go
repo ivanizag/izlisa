@@ -184,3 +184,79 @@ func TestFloppySharedRAMShowsTheDiskette(t *testing.T) {
 		t.Error("the diskette is still shown after the eject")
 	}
 }
+
+// LisaTest sends $88 so the controller leaves the shared RAM alone while it
+// tests it, and then $69 and $96 to start it again from cold
+func TestFloppyWaitsInROMUntilTheColdStart(t *testing.T) {
+	l := testLisa(t)
+	f := l.floppy
+	floppyCommand(t, l, fdCmdWaitInROM)
+	if f.alive() {
+		t.Error("DSKDIAG high while waiting in ROM")
+	}
+	f.access(1, true, fdCmdExecute)
+	for range 100 {
+		l.cycles += cyclesPerLine
+		f.tick()
+	}
+	if f.shared[fdGoByte] != fdCmdExecute {
+		t.Error("the go byte was taken while waiting in ROM")
+	}
+
+	f.shared[fdRomVer] = 0x55
+	f.access(1, true, fdColdStart1)
+	f.access(1, true, fdColdStart2)
+	for i := 0; i < 1000 && !f.alive(); i++ {
+		l.cycles += cyclesPerLine
+		f.tick()
+	}
+	if !f.alive() {
+		t.Fatal("DSKDIAG still low after the cold start")
+	}
+	if f.shared[fdRomVer] != romVersionLisa2 {
+		t.Error("the self test results are not there again")
+	}
+	f.shared[fdFunction] = 0x80
+	floppyCommand(t, l, fdCmdEnableInts)
+}
+
+// LisaTest has the 6504 run a routine that takes the shared RAM away from the
+// processor, and waits for the bus error
+func TestFloppyTakesItsRAMAway(t *testing.T) {
+	l := testLisa(t)
+	mm := l.mm
+	mm.setup = false
+	mm.mmu.limit[0][126] = 0x900
+	f := l.floppy
+	copy(f.shared[0x1f4:], []uint8{0x8d, 0x19, 0x04, 0xa2, 0xff, 0xca, 0xd0, 0xfd, 0x8d, 0x18, 0x04, 0x60})
+	f.shared[fdFunction] = 0xf4
+	f.shared[fdDrive] = 0x01
+	f.access(1, true, fdCmdCall)
+	for i := 0; i < 1000 && !f.away(); i++ {
+		l.cycles += cyclesPerLine
+		f.tick()
+	}
+	if _, ok := mm.ReadBus(supervisorData, 0xfc_c001); ok {
+		t.Fatal("the shared RAM answers while the 6504 has it")
+	}
+	l.cycles += fdTakeRAMCycles
+	if _, ok := mm.ReadBus(supervisorData, 0xfc_c001); !ok {
+		t.Error("the shared RAM does not come back")
+	}
+}
+
+// A byte written at the even address of a byte of the shared RAM is on both
+// halves of the bus, and the RAM takes it
+func TestFloppyTakesEvenByteWrites(t *testing.T) {
+	l := testLisa(t)
+	l.mm.setup = false
+	l.mm.mmu.limit[0][126] = 0x900
+	l.mm.WriteBus(supervisorData, 0xfc_c006, 0x42)
+	if l.floppy.shared[fdSide] != 0x42 {
+		t.Error("the byte written at the even address is not there")
+	}
+	writeWord(l.mm, 0xfc_c006, 0x1234)
+	if l.floppy.shared[fdSide] != 0x34 {
+		t.Errorf("a word write left $%02x, want its low byte", l.floppy.shared[fdSide])
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/ivanizag/izlisa"
+	"github.com/ivanizag/izlisa/frontend/lisalayout"
 )
 
 func main() {
@@ -36,7 +37,9 @@ func run(name string, args []string) error {
 	script := fs.String("script", "",
 		"steps to run after the frames, separated by spaces: a number of frames,\n"+
 			"cmd-N to press Command and a digit, click=X,Y to click the mouse on a\n"+
-			"point of the screen, dclick=X,Y to double-click it, drag=X,Y,X2,Y2 to\n"+
+			"point of the screen, key=K+K to press keys together, named as on the\n"+
+			"layout (Apple+Shift+S), down=X,Y and up=X,Y to press and let go the\n"+
+			"button, dclick=X,Y to double-click it, drag=X,Y,X2,Y2 to\n"+
 			"press the button on one point and let it go on another, as for a menu,\n"+
 			"disk=FILE to insert a diskette once the drive is empty, png=FILE to\n"+
 			"write the screen, or power to press the power switch")
@@ -122,6 +125,29 @@ func pressCommand(l *izlisa.Lisa, digit rune) {
 	l.KeyEvent(commandKey, false)
 }
 
+// pressKeys presses keys together, named as on lisalayout.Codes and joined
+// by +, as Apple+Shift+S, and lets them go in the reverse order
+func pressKeys(l *izlisa.Lisa, keys string) error {
+	var codes []uint8
+	for _, name := range strings.Split(keys, "+") {
+		code, ok := lisalayout.Codes[name]
+		if !ok {
+			return fmt.Errorf("script: no key %q", name)
+		}
+		codes = append(codes, code)
+	}
+	for _, code := range codes {
+		l.KeyEvent(code, true)
+		l.RunFrames(2)
+	}
+	l.RunFrames(10)
+	for i := len(codes) - 1; i >= 0; i-- {
+		l.KeyEvent(codes[i], false)
+		l.RunFrames(2)
+	}
+	return nil
+}
+
 // The longest the script waits for the drive to be empty, and the time it
 // takes then to insert the diskette
 const (
@@ -138,6 +164,10 @@ func runScript(l *izlisa.Lisa, script string) error {
 				return fmt.Errorf("script: no digit in %q", step)
 			}
 			pressCommand(l, digit)
+		case strings.HasPrefix(step, "key="):
+			if err := pressKeys(l, step[4:]); err != nil {
+				return err
+			}
 		case step == "power":
 			l.PowerKey()
 		case strings.HasPrefix(step, "click="):
@@ -169,6 +199,17 @@ func runScript(l *izlisa.Lisa, script string) error {
 			moveMouse(l, x2-x, (y2-y)*3/2)
 			l.RunFrames(10)
 			l.MouseButton(false)
+			l.RunFrames(10)
+		case strings.HasPrefix(step, "down="), strings.HasPrefix(step, "up="):
+			var x, y int
+			name, at, _ := strings.Cut(step, "=")
+			if _, err := fmt.Sscanf(at, "%d,%d", &x, &y); err != nil {
+				return fmt.Errorf("script: %q is not %v=X,Y", step, name)
+			}
+			moveMouse(l, -800, -600)
+			moveMouse(l, x, y*3/2)
+			l.RunFrames(5)
+			l.MouseButton(name == "down")
 			l.RunFrames(10)
 		case strings.HasPrefix(step, "png="):
 			if err := writePNG(l, step[4:]); err != nil {

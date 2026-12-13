@@ -43,6 +43,21 @@ the keyboard VIA and to the interrupt level 1.
 
 The controller says it is alive with DSKDIAG, the bit 6 of the port B of the
 parallel port VIA, high when it is ready to take a command.
+
+LisaTest checks the controller with the commands the system doesn't use:
+
+  - $88 takes the go byte and leaves the controller waiting in its ROM, deaf
+    to the go byte, so the processor can test the shared RAM. Writing $69
+    and then $96 to the go byte makes it start again from cold: its self
+    test, with DSKDIAG low, and its results in the RAM. $89 loops for good,
+    until a reset.
+  - $84 has the 6504 call the code at the address in $01-$02, which is in
+    the shared RAM. Its code is not run: the one routine LisaTest sends
+    takes the shared RAM from the processor, with a store to $0419, waits
+    and gives it back, with $0418. An access of the processor while it is
+    away times out with a bus error, which is what LisaTest waits for. So a
+    call to a routine that starts with STA $0419 takes the RAM away for
+    the time of that wait.
 */
 
 const (
@@ -74,7 +89,7 @@ const (
 	fdCmdClearStatus  = 0x85
 	fdCmdEnableInts   = 0x86
 	fdCmdDisableInts  = 0x87
-	fdCmdLoopInRAM    = 0x88
+	fdCmdWaitInROM    = 0x88
 	fdCmdLoopInROM    = 0x89
 	fdFuncRead        = 0
 	fdFuncWrite       = 1
@@ -106,6 +121,18 @@ const (
 	// it is less, but still not at once.
 	fdCommandCycles  = 50 * CPUClockHz / 1_000_000
 	fdFunctionCycles = 1 * CPUClockHz / 1000
+
+	// The cold start sequence, written to the go byte one after the other
+	fdColdStart1 = 0x69
+	fdColdStart2 = 0x96
+	// How long the self test of a cold start keeps DSKDIAG low
+	fdSelfTestCycles = 10 * CPUClockHz / 1000
+
+	// The routine that takes the shared RAM from the processor starts with
+	// STA $0419. The 6504 runs at the CPU clock divided by 2.5; the routine
+	// waits in a loop of 255 times 5 of its cycles, and then some.
+	fdTakeRAM0, fdTakeRAM1, fdTakeRAM2 = 0x8d, 0x19, 0x04
+	fdTakeRAMCycles                    = (255*5 + 10) * 5 / 2
 )
 
 type floppyController struct {
@@ -121,6 +148,17 @@ type floppyController struct {
 	// there is none; doneAt when the function it started finishes
 	pendingAt uint64
 	doneAt    uint64
+
+	// waiting is the controller in its ROM after $88, deaf to the go byte
+	// but for the cold start sequence; coldStart1 is the first byte of it
+	// written; looping is after $89. selfTestAt is when the self test of a
+	// cold start ends, zero when there is none. awayUntil is when the
+	// processor gets the shared RAM back.
+	waiting    bool
+	coldStart1 bool
+	looping    bool
+	selfTestAt uint64
+	awayUntil  uint64
 
 	pram parameterMemory
 }
@@ -142,6 +180,11 @@ func (f *floppyController) reset() {
 	f.interruptBits = 0
 	f.pendingAt = 0
 	f.doneAt = 0
+	f.waiting = false
+	f.coldStart1 = false
+	f.looping = false
+	f.selfTestAt = 0
+	f.awayUntil = 0
 	if f.disk != nil {
 		f.shared[fdDiskIn] = 0xff
 		f.raise(fdIntDiskIn)
@@ -149,10 +192,14 @@ func (f *floppyController) reset() {
 	f.updateSummary()
 }
 
-// access is an access to the I/O space of the controller. Only the odd
-// bytes are wired.
+// access is an access to the I/O space of the controller. The RAM is on the
+// low half of the data bus, and doesn't look at which half the processor
+// wants: a read of an even byte gets nothing, but a write of one is a write,
+// as the 68000 puts a byte on both halves. A word write has its even byte
+// first, and its odd byte, the one that is on the low half, then overwrites
+// it. LisaTest writes the go byte at the even address.
 func (f *floppyController) access(offset uint32, write bool, value uint8) uint8 {
-	if offset&1 == 0 {
+	if offset&1 == 0 && !write {
 		return unmappedValue
 	}
 	index := (offset >> 1) & (floppySharedSize - 1)
@@ -160,15 +207,38 @@ func (f *floppyController) access(offset uint32, write bool, value uint8) uint8 
 		return f.shared[index]
 	}
 	f.shared[index] = value
-	if index == fdGoByte && value != 0 {
+	if index != fdGoByte {
+		return 0
+	}
+	switch {
+	case f.looping:
+	case f.waiting:
+		if f.coldStart1 && value == fdColdStart2 {
+			f.startCold()
+		}
+		f.coldStart1 = value == fdColdStart1
+	case value != 0:
 		f.pendingAt = f.lisa.cycles + fdCommandCycles
 	}
 	return 0
 }
 
+// startCold is the controller starting again, as from a reset, after the
+// cold start sequence. The parameter memory stays.
+func (f *floppyController) startCold() {
+	f.reset()
+	f.selfTestAt = f.lisa.cycles + fdSelfTestCycles
+}
+
+// away is when the 6504 has the shared RAM, and an access of the processor
+// to it times out
+func (f *floppyController) away() bool {
+	return f.awayUntil != 0 && f.lisa.cycles < f.awayUntil
+}
+
 // alive is DSKDIAG, the controller ready for a command
 func (f *floppyController) alive() bool {
-	return f.pendingAt == 0
+	return f.pendingAt == 0 && f.selfTestAt == 0 && !f.waiting && !f.looping
 }
 
 // interruptAsserted is FDIR
@@ -178,6 +248,9 @@ func (f *floppyController) interruptAsserted() bool {
 
 func (f *floppyController) tick() {
 	now := f.lisa.cycles
+	if f.selfTestAt != 0 && now >= f.selfTestAt {
+		f.selfTestAt = 0
+	}
 	if f.pendingAt != 0 && now >= f.pendingAt {
 		f.pendingAt = 0
 		f.command(f.shared[fdGoByte])
@@ -203,7 +276,18 @@ func (f *floppyController) command(cmd uint8) {
 	case fdCmdDisableInts:
 		f.interruptMask &^= mask
 		f.updateSummary()
-	case fdCmdSeek, fdCmdCall, fdCmdLoopInRAM, fdCmdLoopInROM:
+	case fdCmdWaitInROM:
+		f.waiting = true
+		f.coldStart1 = false
+	case fdCmdLoopInROM:
+		f.looping = true
+	case fdCmdCall:
+		at := (uint16(f.shared[fdFunction]) | uint16(f.shared[fdDrive])<<8) & (floppySharedSize - 1)
+		code := f.shared[at:min(int(at)+3, floppySharedSize)]
+		if len(code) == 3 && code[0] == fdTakeRAM0 && code[1] == fdTakeRAM1 && code[2] == fdTakeRAM2 {
+			f.awayUntil = f.lisa.cycles + fdTakeRAMCycles
+		}
+	case fdCmdSeek:
 		// Nothing to emulate
 	}
 	f.lisa.updateInterrupts()

@@ -82,3 +82,27 @@ func TestSpeakerPlaysTheTone(t *testing.T) {
 		}
 	}
 }
+
+// The VIAs answer in step with the E clock, every 10 cycles, and the memory
+// goes on at the next machine cycle: an instruction that reads one ends on
+// both
+func TestViaAccessesWaitForTheEClock(t *testing.T) {
+	rom := make([]uint8, romSize)
+	copy(rom, []uint8{
+		0x00, 0x00, 0x08, 0x00, // the stack at $800
+		0x00, 0xfe, 0x00, 0x08, // the program at $FE0008
+		0x10, 0x39, 0x00, 0xfc, 0xdd, 0x81, // MOVE.B $FCDD81,D0
+		0x4e, 0x71, // NOP
+		0x60, 0xf6, // BRA.S to the MOVE
+	})
+	l := newLisa(NewConfiguration(), rom)
+	l.mm.mmu.limit[0][126] = 0x900 // the I/O space, the ROM is there in setup mode
+	for range 50 {
+		l.step() // the MOVE
+		if l.cycles%(viaCycleDivider*machineCycle/2) != 0 {
+			t.Fatalf("the access ended at cycle %v", l.cycles)
+		}
+		l.step()
+		l.step()
+	}
+}

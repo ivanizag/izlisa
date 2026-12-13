@@ -106,8 +106,7 @@ type cops struct {
 	mouseDx       int
 	mouseDy       int
 
-	// clockOffset is how far the Lisa's clock is from the host's
-	clockOffset time.Duration
+	clock copsClock
 
 	// poweredOff is set when the system asks the COPS to switch it off
 	poweredOff bool
@@ -117,6 +116,7 @@ func newCops(lisa *Lisa) *cops {
 	return &cops{
 		lisa:       lisa,
 		keyboardId: keyboardIdUS,
+		clock:      newCopsClock(time.Now()),
 	}
 }
 
@@ -168,12 +168,15 @@ func (c *cops) update() {
 func (c *cops) command(cmd uint8) {
 	switch {
 	case cmd == 0x02:
-		c.sendClock()
+		c.queue = append(c.queue, c.clock.read(c.lisa.cycles)...)
+	case cmd&0xf0 == 0x10:
+		c.clock.nibble(cmd)
 	case cmd&0xf0 == 0x20:
 		// The p bit clear powers the system off
 		if cmd&0x04 == 0 {
 			c.poweredOff = true
 		}
+		c.clock.modes(cmd, c.lisa.cycles)
 	case cmd&0xf0 == 0x70:
 		c.mouseEnabled = cmd&0x08 != 0
 		c.mouseInterval = uint64(cmd&0x07) * copsMouseTick
@@ -181,30 +184,7 @@ func (c *cops) command(cmd uint8) {
 			c.mouseInterval = copsMouseTick
 		}
 	}
-	// TODO: setting the clock and its timer, the NMI key
-}
-
-/*
-sendClock queues the clock as reset codes: 80 Ey dd dh hm ms st. The day is
-of the year, 1 to 366, and every nibble but the year is decimal.
-
-TODO: which year the 0 of the y nibble is. 1980 for now.
-*/
-func (c *cops) sendClock() {
-	now := time.Now().Add(c.clockOffset)
-	year := (now.Year() - 1980) & 0xf
-	day := now.YearDay()
-	digits := []int{
-		day / 100, day / 10 % 10, day % 10,
-		now.Hour() / 10, now.Hour() % 10,
-		now.Minute() / 10, now.Minute() % 10,
-		now.Second() / 10, now.Second() % 10,
-		now.Nanosecond() / 100_000_000,
-	}
-	c.queue = append(c.queue, copsReset, 0xe0|uint8(year))
-	for i := 0; i < len(digits); i += 2 {
-		c.queue = append(c.queue, uint8(digits[i]<<4|digits[i+1]))
-	}
+	// TODO: the NMI key
 }
 
 // updatePortB sets the lines of the port B the COPS and the floppy
@@ -231,6 +211,10 @@ func (c *cops) tick() {
 	via := c.lisa.via1
 
 	c.updatePortB()
+
+	if c.clock.timerRanOut(now) {
+		c.queue = append(c.queue, copsReset, copsTimer)
+	}
 
 	if c.mouseEnabled && now >= c.nextMouseAt {
 		c.nextMouseAt = now + c.mouseInterval

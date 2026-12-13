@@ -68,6 +68,17 @@ const (
 	statusSoftError  = 1 << 0
 	statusHardError  = 1 << 1
 	statusVerticalRT = 1 << 2
+	statusBusTimeout = 1 << 3
+	statusVideo      = 1 << 4
+	statusCSync      = 1 << 5
+
+	// A bus timeout comes after 30 to 300 microseconds with no answer
+	// (Hardware Manual, 4.7.5), and LisaTest measures it to be in that
+	// window. 64 microseconds of the CPU clock.
+	busTimeoutCycles = 326
+
+	// noIO is no access to the I/O space yet in the instruction
+	noIO = 0xffff_ffff
 )
 
 // memoryManager decodes the address space. It implements iz68000.Memory and
@@ -90,18 +101,36 @@ type memoryManager struct {
 	// videoLatch selects the 32Kb page of the physical space shown
 	videoLatch uint8
 
-	// The bits of the control latch. DIAG2 writes the wrong parity, which
-	// the boot ROM uses to test the parity logic. The soft errors are not
-	// emulated.
+	// The bits of the control latch. DIAG1 and DIAG2 force a soft and a hard
+	// error on a write, and DIAG2 also writes the wrong parity: the boot ROM
+	// and LisaTest test the error logic with them. A soft error comes only
+	// from them, as the memory has parity and no ECC.
 	diag1, diag2         bool
 	softErrorsEnabled    bool
 	hardErrorsEnabled    bool
 	verticalRTIntEnabled bool
 
 	// badParity are the physical bytes written with the wrong parity, and
-	// parityError and errorAddress the hard error latched by reading one
-	badParity    map[uint32]bool
-	parityError  bool
+	// parityError and errorAddress the hard error latched by reading one.
+	// lastRAM is the address of the last memory cycle, which the error
+	// latch follows until an error stops it.
+	badParity   map[uint32]bool
+	parityError bool
+	softError   bool
+	lastRAM     uint32
+
+	// busTimeout is the bit of the status register, until the error latch
+	// is read. stall are the cycles the processor waited on the bus,
+	// which the machine counts after the instruction. lastIO is the last
+	// byte of the I/O space the instruction accessed, to tell the second
+	// byte of a word from a new bus cycle.
+	busTimeout bool
+	stall      uint64
+	lastIO     uint32
+
+	// viaCycle is set when the instruction accesses a VIA, which the
+	// processor does in step with the E clock, see Lisa.step
+	viaCycle     bool
 	errorAddress uint32
 }
 
@@ -153,6 +182,9 @@ func (mm *memoryManager) ReadBus(fc iz68000.FunctionCode, address uint32) (uint8
 // WriteBus is how the processor writes, see iz68000.Bus
 func (mm *memoryManager) WriteBus(fc iz68000.FunctionCode, address uint32, value uint8) bool {
 	_, ok := mm.access(fc, address&0xff_ffff, true, value)
+	if ok && (mm.diag1 || mm.diag2) {
+		mm.forceErrors()
+	}
 	return ok
 }
 
@@ -171,6 +203,7 @@ func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write b
 			// Nothing drives the bus. TODO: does the hardware time out?
 			return unmappedValue, true
 		}
+		mm.lastRAM = at
 		if write {
 			mm.ram[at] = value
 			mm.writeParity(at)
@@ -183,9 +216,28 @@ func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write b
 		if at&0xffff < ioSlotsEnd {
 			// Empty slots: no card answers, and the bus times out. The
 			// ROM finds the cards by the bus error, as does the system.
+			mm.busTimeout = true
+			mm.stall += busTimeoutCycles
 			return 0, false
 		}
-		return mm.accessIO(at&0xffff, write, value), true
+		// An I/O cycle takes a whole machine cycle more than one to the
+		// memory. LisaTest times a frame with a loop that reads the
+		// status register, and wants it so.
+		if address&1 == 0 || mm.lastIO != address-1 {
+			mm.stall += machineCycle
+		}
+		mm.lastIO = address
+		offset := at & 0xffff
+		if offset >= ioFloppyBase && offset < ioFloppyEnd && mm.lisa.floppy.away() {
+			// The 6504 has its RAM: nothing answers
+			mm.busTimeout = true
+			mm.stall += busTimeoutCycles
+			return 0, false
+		}
+		if offset >= ioVia2Base && offset < ioVia1End {
+			mm.viaCycle = true
+		}
+		return mm.accessIO(offset, write, value), true
 
 	case targetSpecial:
 		if address&setupRegisters == 0 {
@@ -288,8 +340,11 @@ func (mm *memoryManager) accessIO(offset uint32, write bool, value uint8) uint8 
 		return mm.videoLatch
 
 	case offset&0xf800 == ioMemoryError:
-		// The physical address of the error, shifted right 5 bits
-		latch := uint16(mm.errorAddress >> 5)
+		// The bits 6 to 20 of the physical address of the error, on the bits
+		// 1 to 15. The bit 0 is clear for an error on a processor cycle,
+		// and set for one on a video cycle, which are not emulated.
+		latch := uint16(mm.errorAddress>>5) &^ 1
+		mm.busTimeout = false
 		if offset&1 == 0 {
 			return uint8(latch >> 8)
 		}
@@ -330,6 +385,10 @@ func (mm *memoryManager) controlLatch(offset uint32) {
 		mm.setup = !set
 	case 5:
 		mm.softErrorsEnabled = set
+		if !set {
+			mm.softError = false
+			mm.lisa.updateInterrupts()
+		}
 	case 6:
 		mm.lisa.serial.restart()
 		mm.verticalRTIntEnabled = set
@@ -365,9 +424,35 @@ func (mm *memoryManager) checkParity(at uint32) {
 	if len(mm.badParity) == 0 || !mm.badParity[at] || !mm.hardErrorsEnabled || mm.parityError {
 		return
 	}
+	mm.latchError()
 	mm.parityError = true
-	mm.errorAddress = at
 	mm.lisa.updateInterrupts()
+}
+
+/*
+forceErrors is DIAG1 and DIAG2 on a write cycle, to memory or not: each forces
+its error when its detection is on (Hardware Manual, 4.7.2). LisaTest tests
+the error logic so: CLR.B on the address that turns the detection on reads it
+first, which turns it on, and then writes, which raises the error.
+*/
+func (mm *memoryManager) forceErrors() {
+	soft := mm.diag1 && mm.softErrorsEnabled && !mm.softError
+	hard := mm.diag2 && mm.hardErrorsEnabled && !mm.parityError
+	if !soft && !hard {
+		return
+	}
+	mm.latchError()
+	mm.softError = mm.softError || soft
+	mm.parityError = mm.parityError || hard
+	mm.lisa.updateInterrupts()
+}
+
+// latchError stops the error latch on the last memory cycle, unless an
+// error stopped it before
+func (mm *memoryManager) latchError() {
+	if !mm.softError && !mm.parityError {
+		mm.errorAddress = mm.lastRAM
+	}
 }
 
 /*
@@ -376,17 +461,27 @@ status is the status register. Its bits are active low:
 	0  soft memory error
 	1  hard memory error, parity
 	2  vertical retrace interrupt pending
-	4  the video bit, the serial number is read from it
-	5  composite sync
+	3  bus timeout, until the memory error latch is read
+	4  the video data, a black pixel, see videoData
+	5  composite sync, see compositeSync
 	6  inverse video
-
-TODO: the bits 4 and 5, which the boot ROM reads the serial number of the
-machine with, from the video state machine PROM.
 */
 func (mm *memoryManager) status() uint8 {
 	value := uint8(0xff)
+	if mm.softError {
+		value &^= statusSoftError
+	}
 	if mm.parityError {
 		value &^= statusHardError
+	}
+	if mm.busTimeout {
+		value &^= statusBusTimeout
+	}
+	if mm.lisa.videoData() {
+		value &^= statusVideo
+	}
+	if mm.lisa.compositeSync() {
+		value &^= statusCSync
 	}
 	if mm.lisa.verticalRTPending {
 		value &^= statusVerticalRT
