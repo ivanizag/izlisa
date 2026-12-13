@@ -13,9 +13,11 @@ following the structure and conventions of izmac.
 - **Floppy, keyboard and serial number**: emulated at the level of their protocols, not by running the
   6504 and COPS firmware.
 - **Timing**: instruction level, driven by the scan line, as in izmac.
-- **Pure Go**, headless frontend first, then ebiten. The 6522 is imported from izmac
-  unchanged; a component that needs changes for the Lisa (the 8530) is copied into
-  `component/`, and izmac is never modified.
+- **Pure Go**, headless frontend first, then ebiten. Nothing is imported from izmac, a
+  separate project that is never modified: what izlisa takes from it is copied in. The
+  6522 (`component/mos6522.go`) and the audio stream (`audio/`) unchanged, the 8530
+  (`component/scc8530*.go`) with changes for the Lisa, and the key layout types
+  (`frontend/lisalayout/keys.go`).
 
 ## Sources
 
@@ -198,8 +200,7 @@ about parity is emulated.
 
 ### SCC
 
-A copy of izmac's SCC in `component/`. izmac itself is not changed: a component that needs
-Lisa changes is copied here. Its offsets are B ctl +0, A ctl +2, B data +4, A data +6. The
+A copy of izmac's SCC in `component/`. Its offsets are B ctl +0, A ctl +2, B data +4, A data +6. The
 copy adds what the ROM's test needs: local loopback (WR14 bit 4), and WR2 shared by both
 channels, with RR2 of channel A returning it unmodified.
 
@@ -318,7 +319,7 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    window pressing the power switch. Checked headless: the power switch at the desktop
    shuts the Office System down and powers off in under 1200 frames, and it then boots
    cleanly again. Later: the sound through ebiten audio, with izmac's resampling
-   stream, and the keyboard drawn under the screen with F9, as izmac's, its layout in
+   stream (copied), and the keyboard drawn under the screen with F9, as izmac's, its layout in
    `frontend/lisalayout` (tested without a display).
 6. **Timing.** The wait states of the shared memory, CRDY off the scan lines, and the
    reset on a double bus fault. Checked: the full install from the five diskettes, then

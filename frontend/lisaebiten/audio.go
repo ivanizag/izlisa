@@ -6,12 +6,12 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/audio"
 
 	"github.com/ivanizag/izlisa"
-	izaudio "github.com/ivanizag/izmac/audio"
+	izaudio "github.com/ivanizag/izlisa/audio"
 )
 
 /*
 The sound of the Lisa handed to the ebiten player. The Lisa makes a sample
-each scan line and the player wants its own rate, so izmac's stream sits
+each scan line and the player wants its own rate, so the audio stream sits
 between the two: it resamples, and takes samples from the emulation as the
 player's goroutine reads them.
 */

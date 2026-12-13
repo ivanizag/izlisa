@@ -1,9 +1,9 @@
 /*
 Package lisalayout is where the keys of the Lisa's US keyboard are, for a
 frontend to draw them and to tell which one was clicked on. It is apart from
-the frontend so that it can be tested without a display, and it uses the
-types of izmac's keylayout: positions and sizes in key units, a unit the
-width of a letter key, from the top left of the main block.
+the frontend so that it can be tested without a display. Positions and sizes
+are in key units, a unit the width of a letter key, from the top left of the
+main block.
 
 The keyboard has a main block of 15 units and a keypad of 4 to its right, in
 five rows. The bottom row is shorter than the others and centred under them:
@@ -12,8 +12,6 @@ ROM H $38BC); the ROM leaves out the four keys it has no use for: Enter $46,
 the right Option $4E, backslash $42 and backquote $7C.
 */
 package lisalayout
-
-import "github.com/ivanizag/izmac/frontend/keylayout"
 
 const (
 	// MainWidth is the width of the main block
@@ -69,13 +67,13 @@ func wide(name string, label string, width float64) spec {
 }
 
 // row lays keys out left to right from a point
-func row(x float64, y float64, specs ...spec) []keylayout.Key {
-	keys := make([]keylayout.Key, 0, len(specs))
+func row(x float64, y float64, specs ...spec) []Key {
+	keys := make([]Key, 0, len(specs))
 	for _, s := range specs {
-		keys = append(keys, keylayout.Key{
+		keys = append(keys, Key{
 			Name:  s.name,
 			Label: s.label,
-			Parts: []keylayout.Rect{{X: x, Y: y, W: s.width, H: 1}},
+			Parts: []Rect{{X: x, Y: y, W: s.width, H: 1}},
 		})
 		x += s.width
 	}
@@ -87,9 +85,9 @@ func pad(name string, label string) spec {
 }
 
 // Lisa is the US keyboard of the Lisa 2
-func Lisa() []keylayout.Key {
-	var keys []keylayout.Key
-	add := func(k []keylayout.Key) { keys = append(keys, k...) }
+func Lisa() []Key {
+	var keys []Key
+	add := func(k []Key) { keys = append(keys, k...) }
 
 	add(row(0, 0, k("`"), k("1"), k("2"), k("3"), k("4"), k("5"), k("6"),
 		k("7"), k("8"), k("9"), k("0"), k("-"), k("="),
@@ -116,10 +114,10 @@ func Lisa() []keylayout.Key {
 		pad("Pad,", ",")))
 	add(row(x, 3, pad("Pad1", "1"), pad("Pad2", "2"), pad("Pad3", "3")))
 	add(row(x, 4, wide("Pad0", "0", 2), pad("Pad.", ".")))
-	keys = append(keys, keylayout.Key{
+	keys = append(keys, Key{
 		Name:  "PadEnter",
 		Label: "Enter",
-		Parts: []keylayout.Rect{{X: x + 3, Y: 3, W: 1, H: 2}},
+		Parts: []Rect{{X: x + 3, Y: 3, W: 1, H: 2}},
 	})
 	return keys
 }

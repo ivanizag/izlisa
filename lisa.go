@@ -7,7 +7,6 @@ import (
 
 	"github.com/ivanizag/iz68000"
 	"github.com/ivanizag/izlisa/component"
-	izmac "github.com/ivanizag/izmac/component"
 )
 
 /*
@@ -56,8 +55,8 @@ type Lisa struct {
 	cpu    *iz68000.State
 	mm     *memoryManager
 
-	via1    *izmac.MOS6522 // the keyboard COPS
-	via2    *izmac.MOS6522 // the parallel port
+	via1    *component.MOS6522 // the keyboard COPS
+	via2    *component.MOS6522 // the parallel port
 	scc     *component.SCC8530
 	floppy  *floppyController
 	profile *profile
@@ -113,8 +112,8 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 func newLisa(config *Configuration, rom []uint8) *Lisa {
 	l := &Lisa{
 		config: config,
-		via1:   &izmac.MOS6522{},
-		via2:   &izmac.MOS6522{},
+		via1:   &component.MOS6522{},
+		via2:   &component.MOS6522{},
 		scc:    component.NewSCC8530(CPUClockHz),
 		serial: defaultSerialNumber(),
 	}

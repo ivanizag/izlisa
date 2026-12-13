@@ -1,10 +1,6 @@
 package lisalayout
 
-import (
-	"testing"
-
-	"github.com/ivanizag/izmac/frontend/keylayout"
-)
+import "testing"
 
 func TestEveryKeyHasACode(t *testing.T) {
 	for _, key := range Lisa() {
@@ -47,13 +43,13 @@ func TestTheRowsAreFull(t *testing.T) {
 				(x > BottomRowEnd && x < MainWidth)) {
 				inGap = true
 			}
-			i := keylayout.At(keys, x, y)
+			i := At(keys, x, y)
 			if inGap != (i < 0) {
 				t.Errorf("at %v,%v: key %v", x, y, i)
 			}
 		}
 	}
-	if w := keylayout.Width(keys); w != FullWidth {
+	if w := Width(keys); w != FullWidth {
 		t.Errorf("the keyboard is %v wide, want %v", w, FullWidth)
 	}
 }
@@ -66,6 +62,56 @@ func TestCodesFromTheRom(t *testing.T) {
 	} {
 		if Codes[name] != code {
 			t.Errorf("%q is $%02x, want $%02x", name, Codes[name], code)
+		}
+	}
+}
+
+func TestTheKeysDoNotOverlap(t *testing.T) {
+	owner := make(map[[2]int]string)
+	for _, key := range Lisa() {
+		for _, p := range key.Parts {
+			// Quarter units, which every width and position is made of
+			for x := int(p.X * 4); x < int((p.X+p.W)*4); x++ {
+				for y := int(p.Y * 4); y < int((p.Y+p.H)*4); y++ {
+					cell := [2]int{x, y}
+					if other, taken := owner[cell]; taken && other != key.Name {
+						t.Fatalf("%v and %v overlap at %v,%v",
+							key.Name, other, float64(x)/4, float64(y)/4)
+					}
+					owner[cell] = key.Name
+				}
+			}
+		}
+	}
+}
+
+func TestAtFindsTheKeyUnderThePoint(t *testing.T) {
+	keys := Lisa()
+	for _, c := range []struct {
+		x, y float64
+		name string
+	}{
+		{BottomRowStart + 0.1, 4.5, "Option"},
+		{MainWidth/2.0 + 0.5, 4.5, "Space"},
+		// Both rows of the keypad's Enter
+		{MainWidth + KeypadGap + 3.5, 3.5, "PadEnter"},
+		{MainWidth + KeypadGap + 3.5, 4.5, "PadEnter"},
+	} {
+		i := At(keys, c.x, c.y)
+		if i < 0 || keys[i].Name != c.name {
+			got := "nothing"
+			if i >= 0 {
+				got = keys[i].Name
+			}
+			t.Errorf("at %v,%v found %v, wanted %v", c.x, c.y, got, c.name)
+		}
+	}
+
+	// The gap between the main block and the keypad, and the ends of the
+	// short bottom row, are no key
+	for _, p := range [][2]float64{{MainWidth + 0.25, 0.5}, {0.5, 4.5}, {MainWidth - 0.5, 4.5}} {
+		if i := At(keys, p[0], p[1]); i >= 0 {
+			t.Errorf("%v,%v is %v", p[0], p[1], keys[i].Name)
 		}
 	}
 }

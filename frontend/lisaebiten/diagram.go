@@ -7,7 +7,6 @@ import (
 
 	"github.com/ivanizag/izlisa"
 	"github.com/ivanizag/izlisa/frontend/lisalayout"
-	"github.com/ivanizag/izmac/frontend/keylayout"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/examples/resources/fonts"
@@ -34,7 +33,7 @@ type keyboardDiagram struct {
 	l        *izlisa.Lisa
 	keyboard *ebitenKeyboard
 	face     *text.GoTextFace
-	keys     []keylayout.Key
+	keys     []lisalayout.Key
 
 	shown bool
 
@@ -198,11 +197,11 @@ func (d *keyboardDiagram) releaseAll() {
 
 // keyAt is the key under a point of the window, or -1
 func (d *keyboardDiagram) keyAt(x float64, y float64) int {
-	return keylayout.At(d.keys, (x-d.originX)/d.unit, (y-d.originY)/d.unit)
+	return lisalayout.At(d.keys, (x-d.originX)/d.unit, (y-d.originY)/d.unit)
 }
 
 // place is where a part of a key goes in the window, gap included
-func (d *keyboardDiagram) place(p keylayout.Rect) (float64, float64, float64, float64) {
+func (d *keyboardDiagram) place(p lisalayout.Rect) (float64, float64, float64, float64) {
 	return d.originX + p.X*d.unit, d.originY + p.Y*d.unit, p.W * d.unit, p.H * d.unit
 }
 
@@ -220,7 +219,7 @@ func (d *keyboardDiagram) draw(dst *ebiten.Image) {
 	}
 }
 
-func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key keylayout.Key, down bool) {
+func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, down bool) {
 	fill, ink := diagramKeyColor, diagramLabelColor
 	if down {
 		fill, ink = diagramDownColor, diagramDownLabel
