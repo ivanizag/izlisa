@@ -86,6 +86,13 @@ order, and the dates that LisaProject works out from them.
 A small database: its columns named, its rows typed in, and the list shown in
 order.
 
+### [Printing on an ImageWriter](printing.md)
+
+<a href="printing.md"><img src="images/printing/page.png" width="240" alt="A page printed on the ImageWriter"></a>
+
+The printer connected in Preferences, a letter printed from LisaWrite, and the
+page that comes out of the ImageWriter, which izlisa writes as a picture.
+
 ## The machine
 
 ### [Diagnosing the Lisa with LisaTest](lisatest.md)
