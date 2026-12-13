@@ -20,6 +20,10 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
   [`077-0140_lisa2_sys_dia_3.0.dc42`](https://bitsavers.org/bits/Apple/Lisa/diagnostics/077-0140_lisa2_sys_dia_3.0.dc42),
   the diagnostics diskette of the Lisa 2.
 
+- **BASIC-Plus 2.0**, from
+  [`basic-plus_2.0`](https://bitsavers.org/bits/Apple/Lisa/basic-plus_2.0/),
+  on four diskettes.
+
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
 
@@ -85,6 +89,15 @@ order, and the dates that LisaProject works out from them.
 
 A small database: its columns named, its rows typed in, and the list shown in
 order.
+
+## Programming
+
+### [BASIC on the Lisa](basic.md)
+
+<a href="basic.md"><img src="images/basic/run.png" width="320" alt="A BASIC program run on the Lisa"></a>
+
+BASIC-Plus and the Workshop it comes with, installed on a ProFile: a program
+of numbered lines typed in, run, and saved.
 
 ## The machine
 
