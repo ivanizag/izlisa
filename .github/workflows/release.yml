@@ -38,7 +38,7 @@ jobs:
         run: CGO_ENABLED=1 go build -ldflags "-s -w" -o izlisa .
 
       - name: Package
-        run: tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md
+        run: tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -67,7 +67,7 @@ jobs:
 
       - name: Package
         run: |
-          zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe README.md
+          zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -103,7 +103,7 @@ jobs:
           lipo -info izlisa
 
       - name: Package
-        run: tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md
+        run: tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
