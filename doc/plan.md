@@ -228,6 +228,31 @@ as the timer gives. It lasts 104 ms where the ROM counts on 125: its delay
 loop runs about 20% fast, which suggests memory wait states or video cycle
 stealing the emulation doesn't have. Not looked into yet.
 
+### Parameter memory (`pram.go`)
+
+The battery-backed top of the floppy controller's shared RAM: `$FCC161`–`$FCC1FF`,
+indexes `$B0`–`$FF`, 80 bytes. `$FCC161`–`$FCC17F` is the boot ROM's own area;
+`$FCC181`–`$FCC1FF` is the system's, 32 words whose checksum (add, rotate left, total
+0) the ROM checks with `CHKPM`. `DVCCODE`, `$FCC189`, has the startup device in its high
+nibble: 0 or 2 the hard disk on a Lisa 2, 1 the Sony, 3–4 slot 1, 5–7 slot 2, 8–10
+slot 3. With a bad checksum the ROM boots the ProFile if one answers, else the floppy.
+
+`-pram FILE` keeps it between runs; it is **off by default** because of an open
+problem. The Office System copies its own image of the memory there with `MOVEP.L`
+(`$FCC181` on, 16 longs). On first start, with the memory blank, it writes defaults
+in which `DVCCODE` is `$71`: boot id 7, slot 2. The installer only changes index `$C3`
+after that. With that memory saved, the next start fails with error 90 (no card in the
+slot). It's the same whether the system starts from the diskette or the ProFile. The
+checksum is valid and iz68000's MOVEP byte order is right, so the value is the
+system's own; why a real Lisa doesn't trip on it is not known yet. The Office
+System's source, released by the Computer History Museum, should say what its
+defaults are.
+
+### Expansion slots
+
+Empty: an access to `$FC0000`–`$FCBFFF` is a bus error, as nothing answers. The ROM
+tells a missing card (error 90) from a card with a bad ID (91) by it.
+
 ### Office System mouse
 
 The Office System moves the pointer 2 lines for every 3 counts of vertical mouse motion,
@@ -265,5 +290,5 @@ for the Lisa's tall pixels. The headless `click=` step scales by 3/2 to land whe
    cleanly again. Later: the sound through ebiten audio, with izmac's resampling
    stream, and the keyboard drawn under the screen with F9, as izmac's, its layout in
    `frontend/lisalayout` (tested without a display).
-6. **Later:** the SCC, the parameter memory saved to a file, the serial number,
+6. **Later:** the SCC, the parameter memory (saved, but see its open problem), the serial number,
    ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).

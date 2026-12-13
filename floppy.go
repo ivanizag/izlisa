@@ -121,6 +121,8 @@ type floppyController struct {
 	// there is none; doneAt when the function it started finishes
 	pendingAt uint64
 	doneAt    uint64
+
+	pram parameterMemory
 }
 
 func newFloppyController(lisa *Lisa) *floppyController {

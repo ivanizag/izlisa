@@ -180,6 +180,11 @@ func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write b
 		return mm.ram[at], true
 
 	case targetIO:
+		if at&0xffff < ioSlotsEnd {
+			// Empty slots: no card answers, and the bus times out. The
+			// ROM finds the cards by the bus error, as does the system.
+			return 0, false
+		}
 		return mm.accessIO(at&0xffff, write, value), true
 
 	case targetSpecial:
@@ -226,10 +231,6 @@ func (mm *memoryManager) accessRegister(address uint32, write bool, value uint8)
 func (mm *memoryManager) accessIO(offset uint32, write bool, value uint8) uint8 {
 	l := mm.lisa
 	switch {
-	case offset < ioSlotsEnd:
-		// TODO: the expansion slots, empty for now
-		return unmappedValue
-
 	case offset >= ioFloppyBase && offset < ioFloppyEnd:
 		return l.floppy.access(offset-ioFloppyBase, write, value)
 

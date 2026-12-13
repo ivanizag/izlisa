@@ -92,6 +92,9 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		l.floppy.insert(d)
 		break
 	}
+	if err := l.floppy.loadPram(config.PramFile); err != nil {
+		return nil, err
+	}
 	if config.Profile != "" {
 		image, err := openProfile(config.Profile)
 		if err != nil {
@@ -251,9 +254,10 @@ func (l *Lisa) HasDiskette() bool {
 	return l.floppy.disk != nil
 }
 
-// Flush writes the diskette and the ProFile back to their files
+// Flush writes the diskette, the ProFile and the parameter memory back to
+// their files
 func (l *Lisa) Flush() error {
-	return errors.Join(l.floppy.flush(), l.profile.flush())
+	return errors.Join(l.floppy.flush(), l.profile.flush(), l.floppy.savePram())
 }
 
 // KeyEvent is a key of the Lisa keyboard going down or up, by its keycode

@@ -150,3 +150,22 @@ func TestWrongParityRaisesAnNmi(t *testing.T) {
 		t.Error("disabling the detection did not clear the error")
 	}
 }
+
+// Nothing answers in an empty slot: the bus times out, and the ROM and the
+// system find the cards by the bus error
+func TestEmptySlotsAreBusErrors(t *testing.T) {
+	mm := testLisa(t).mm
+	mm.setup = false
+	mm.mmu.limit[0][126] = 0x900
+	for _, address := range []uint32{0xfc_0001, 0xfc_4001, 0xfc_8001, 0xfc_bfff} {
+		if _, ok := mm.ReadBus(supervisorData, address); ok {
+			t.Errorf("reading $%06x answers", address)
+		}
+		if mm.WriteBus(supervisorData, address, 0) {
+			t.Errorf("writing $%06x answers", address)
+		}
+	}
+	if _, ok := mm.ReadBus(supervisorData, 0xfc_c001); !ok {
+		t.Error("the floppy controller does not answer")
+	}
+}

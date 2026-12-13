@@ -12,6 +12,7 @@ type Configuration struct {
 	Trace     bool
 	Diskettes []string
 	Profile   string
+	PramFile  string
 }
 
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
@@ -28,6 +29,10 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 		"boot ROM, a 16Kb image; the revision H is downloaded if missing")
 	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
 	fs.BoolVar(&c.Trace, "trace", c.Trace, "trace every instruction")
+	fs.StringVar(&c.PramFile, "pram", c.PramFile,
+		"file to keep the parameter memory in, the startup disk and the preferences.\n"+
+			"Off by default: the Office System's own settings point the boot ROM at an\n"+
+			"empty slot, see doc/plan.md")
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
 }
