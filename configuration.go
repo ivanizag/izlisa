@@ -1,0 +1,38 @@
+package izlisa
+
+import (
+	"flag"
+	"fmt"
+)
+
+// Configuration is what the machine is built from
+type Configuration struct {
+	RomFile string
+	RamKb   int
+	Trace   bool
+}
+
+// NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
+func NewConfiguration() *Configuration {
+	return &Configuration{
+		RomFile: DefaultRomFile,
+		RamKb:   1024,
+	}
+}
+
+// AddFlags adds the options common to every frontend
+func (c *Configuration) AddFlags(fs *flag.FlagSet) {
+	fs.StringVar(&c.RomFile, "rom", c.RomFile,
+		"boot ROM, a 16Kb image; the revision H is downloaded if missing")
+	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
+	fs.BoolVar(&c.Trace, "trace", c.Trace, "trace every instruction")
+}
+
+// Validate checks the options
+func (c *Configuration) Validate() error {
+	switch c.RamKb {
+	case 512, 1024, 1536, 2048:
+		return nil
+	}
+	return fmt.Errorf("the Lisa takes 512, 1024, 1536 or 2048 Kb of RAM, not %v", c.RamKb)
+}

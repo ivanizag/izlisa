@@ -1,0 +1,89 @@
+package izlisa
+
+/*
+The serial number of the Lisa is in the video state machine PROM, and the
+processor reads it one bit at a time as the video scans: the bit 15 of a word
+read at $FE8000, the special I/O space with the bit 15 of the address set,
+outside the setup mode. The boot ROM routine RDSERN syncs to the vertical
+retrace and reads two blocks of 56 words, evenly spaced in time.
+
+Each block is a circle of 56 bits: a sync byte, eight bits set, and six bytes
+after it. The ROM finds the sync and keeps it and the six bytes after it as
+fourteen nibbles, so the 28 nibbles of both blocks are: the sync, twelve of
+the first block, the sync, twelve of the second. They are checked: the
+nibbles 24, 25 and 26, as three decimal digits, are the sum of the nibbles 0
+to 23 and 27, less the 60 of the two syncs.
+
+The PROM and the timing are not emulated: the reads walk through a stream
+built from a serial number, restarted whenever the vertical retrace interrupt
+is touched, which RDSERN does right before reading.
+
+TODO: the Office System reads the serial number too, maybe differently.
+*/
+
+const (
+	serialBlockBits = 56
+	serialSync      = 0xff
+)
+
+type serialNumber struct {
+	stream [2 * serialBlockBits]bool
+	read   int
+}
+
+/*
+newSerialNumber builds the stream from the 12 nibbles of the first block, and
+the first 8 and the last of the second. The three check digits between them
+are worked out here.
+*/
+func newSerialNumber(first [12]uint8, second [8]uint8, last uint8) *serialNumber {
+	sum := int(last)
+	for _, n := range first {
+		sum += int(n)
+	}
+	for _, n := range second {
+		sum += int(n)
+	}
+
+	block2 := make([]uint8, 0, 12)
+	block2 = append(block2, second[:]...)
+	block2 = append(block2, uint8(sum/100%10), uint8(sum/10%10), uint8(sum%10), last)
+
+	s := &serialNumber{}
+	s.fillBlock(0, first[:])
+	s.fillBlock(serialBlockBits, block2)
+	return s
+}
+
+func (s *serialNumber) fillBlock(at int, nibbles []uint8) {
+	bytes := []uint8{serialSync}
+	for i := 0; i < len(nibbles); i += 2 {
+		bytes = append(bytes, nibbles[i]<<4|nibbles[i+1])
+	}
+	for i, b := range bytes {
+		for bit := 0; bit < 8; bit++ {
+			s.stream[at+i*8+bit] = b&(0x80>>bit) != 0
+		}
+	}
+}
+
+// restart is the vertical retrace interrupt being enabled or disabled
+func (s *serialNumber) restart() {
+	s.read = 0
+}
+
+// nextBit is a read of the high byte of the word
+func (s *serialNumber) nextBit() bool {
+	bit := s.stream[s.read%len(s.stream)]
+	s.read++
+	return bit
+}
+
+// defaultSerialNumber is an arbitrary serial number with no run of eight
+// bits set outside the syncs
+func defaultSerialNumber() *serialNumber {
+	return newSerialNumber(
+		[12]uint8{0x0, 0x2, 0x1, 0x0, 0x8, 0x3, 0x0, 0x4, 0x1, 0x9, 0x8, 0x4},
+		[8]uint8{0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8},
+		0x9)
+}
