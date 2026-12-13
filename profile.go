@@ -6,7 +6,8 @@ import (
 )
 
 /*
-The ProFile, the 5Mb hard disk of the Lisa 2/5, on the parallel port: the VIA
+The ProFile, the 5Mb hard disk of the Lisa 2/5, or the 10Mb one, on the
+parallel port: the VIA
 at $FCD901. It is emulated at the level of its handshake, from the boot ROM's
 PROREAD and from LisaEm's profile.c.
 
@@ -45,8 +46,9 @@ is: its name, its size and its spares.
 */
 
 const (
-	profileTagSize = 20
-	profileBlocks  = 0x2600 // 5Mb, 9728 blocks
+	profileTagSize  = 20
+	profileBlocks   = 0x2600 // 5Mb, 9728 blocks
+	profile10Blocks = 0x4c00 // 10Mb, 19456 blocks
 
 	profileStatusSize = 4
 	profileBufferSize = profileStatusSize + profileTagSize + blockSize
@@ -115,10 +117,15 @@ func newProfile(lisa *Lisa) *profile {
 	return &profile{lisa: lisa}
 }
 
-// openProfile opens a ProFile image, making a blank one if there is no file
-func openProfile(filename string) (*blockImage, error) {
+// openProfile opens a ProFile image, making a blank one of 5 or 10Mb if there
+// is no file
+func openProfile(filename string, mb int) (*blockImage, error) {
 	if _, err := os.Stat(filename); os.IsNotExist(err) {
-		image := newBlockImage(profileBlocks, profileTagSize)
+		blocks := profileBlocks
+		if mb == 10 {
+			blocks = profile10Blocks
+		}
+		image := newBlockImage(blocks, profileTagSize)
 		image.filename = filename
 		image.name = "ProFile"
 		image.dirty = true
@@ -335,22 +342,29 @@ func (p *profile) writeBlock() {
 
 /*
 spareTable is what the drive answers for the block $FFFFFF, from the tag on:
-a 13 byte name, the device number, $000000 for a 5Mb ProFile, the firmware
-revision, the blocks, the bytes in a block, the spares and how many are in
-use, the bad blocks, and the lists of spared and bad blocks, empty, each
-ended by $FFFFFF.
+a 13 byte name, the device number, the firmware revision, the blocks, the
+bytes in a block, the spares and how many are in use, the bad blocks, and the
+lists of spared and bad blocks, empty, each ended by $FFFFFF.
+
+The 5Mb ProFile is "PROFILE" and the device $000000, the 10Mb one "PROFILE
+10M" and $000010 (from LisaEm). An image larger than 5Mb answers as a 10Mb
+one, with its own number of blocks.
 */
 func (p *profile) spareTable(out []uint8) {
 	blocks := p.image.blocks
-	table := []uint8{
-		'P', 'R', 'O', 'F', 'I', 'L', 'E', ' ', ' ', ' ', ' ', ' ', 0,
-		0x00, 0x00, 0x00, // device number
+	name, device := "PROFILE     ", uint8(0x00)
+	if blocks > profileBlocks {
+		name, device = "PROFILE 10M ", 0x10
+	}
+	table := append([]uint8(name), 0,
+		0x00, 0x00, device, // device number
+
 		0x03, 0x98, // firmware 3.98
-		uint8(blocks >> 16), uint8(blocks >> 8), uint8(blocks),
+		uint8(blocks>>16), uint8(blocks>>8), uint8(blocks),
 		0x02, 0x14, // 532 bytes a block
 		32, 0, 0, // spares, spares in use, bad blocks
 		0xff, 0xff, 0xff,
-	}
+	)
 	copy(out, table)
 }
 

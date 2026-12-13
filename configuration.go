@@ -12,15 +12,17 @@ type Configuration struct {
 	Trace     bool
 	Diskettes []string
 	Profile   string
+	ProfileMb int
 	PramFile  string
 }
 
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
 func NewConfiguration() *Configuration {
 	return &Configuration{
-		RomFile:  DefaultRomFile,
-		RamKb:    1024,
-		PramFile: DefaultPramFile,
+		RomFile:   DefaultRomFile,
+		RamKb:     1024,
+		ProfileMb: 10,
+		PramFile:  DefaultPramFile,
 	}
 }
 
@@ -36,6 +38,9 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 			"its disk and puts it back, see doc/plan.md")
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
+	fs.IntVar(&c.ProfileMb, "profilesize", c.ProfileMb,
+		"size in Mb of the blank ProFile made when its file is missing: 5 or 10;\n"+
+			"an image there already keeps its size")
 }
 
 // AddFiles takes the disk images named after the options
@@ -45,6 +50,9 @@ func (c *Configuration) AddFiles(files []string) {
 
 // Validate checks the options
 func (c *Configuration) Validate() error {
+	if c.ProfileMb != 5 && c.ProfileMb != 10 {
+		return fmt.Errorf("the ProFile is 5 or 10 Mb, not %v", c.ProfileMb)
+	}
 	switch c.RamKb {
 	case 512, 1024, 1536, 2048:
 		return nil

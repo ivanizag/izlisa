@@ -284,9 +284,15 @@ reads the bus without a strobe, which is how the ROM reads replies.
   `PROFILE` padded to 13 bytes, device number 0 (5 MB), firmware `$0398`, the block count
   (3 bytes, `$2600` for 5 MB), `$0214` (532 bytes a block), 32 spares, 0 in use, 0 bad, and
   `$FFFFFF` ending the empty lists. The Office System reads it before anything else.
+- **The 10 MB ProFile** has the same protocol, 19,456 blocks (`$4C00`), the name
+  `PROFILE 10M` and device number `$000010` (LisaEm's `profile.c`). Any image larger than
+  5 MB answers as one, with its own block count. A blank ProFile is made as a 10 MB one
+  unless `-profilesize 5`.
+  Checked: the Office System 3.1 installer initialises a blank 10 MB ProFile, writing every
+  one of its blocks, installs onto it, and it boots to the desktop.
 - **Status bytes:** byte 3 bit 6 is set for a block out of range. Otherwise all zero.
 - **Images:** Disk Copy 4.2 with 20-byte tags, or bare data (`image.go`, shared with the
-  diskettes). A missing file is made as a blank 5 MB image. Written back when the emulator
+  diskettes). A missing file is made as a blank 10 MB image, or 5 MB. Written back when the emulator
   exits.
 - **The ROM's view:** `CHKPROFILE` sends `$00` instead of `$55` on purpose, to reset the
   drive. With a blank drive the default boot stops with **error 84** (no `$AAAA` boot tag

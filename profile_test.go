@@ -171,18 +171,40 @@ func TestProfileWritesABlock(t *testing.T) {
 }
 
 func TestProfileSpareTable(t *testing.T) {
-	p := newParallelPort(t, profileBlocks)
-	// The table follows the status: it begins where the tag would be
-	_, tag, rest := p.readBlock(profileSpareTable)
-	data := append(tag, rest...)
-	if string(data[:7]) != "PROFILE" {
-		t.Errorf("name %q", data[:13])
+	for _, drive := range []struct {
+		blocks int
+		name   string
+		device uint8
+	}{
+		{profileBlocks, "PROFILE     \x00", 0x00},
+		{profile10Blocks, "PROFILE 10M \x00", 0x10},
+	} {
+		p := newParallelPort(t, drive.blocks)
+		// The table follows the status: it begins where the tag would be
+		_, tag, rest := p.readBlock(profileSpareTable)
+		data := append(tag, rest...)
+		if string(data[:13]) != drive.name {
+			t.Errorf("name %q, want %q", data[:13], drive.name)
+		}
+		if data[13] != 0 || data[14] != 0 || data[15] != drive.device {
+			t.Errorf("device % x, want 00 00 %02x", data[13:16], drive.device)
+		}
+		if blocks := int(data[18])<<16 | int(data[19])<<8 | int(data[20]); blocks != drive.blocks {
+			t.Errorf("%v blocks, want %v", blocks, drive.blocks)
+		}
+		if data[21] != 0x02 || data[22] != 0x14 {
+			t.Error("not 532 bytes a block")
+		}
 	}
-	if blocks := int(data[18])<<16 | int(data[19])<<8 | int(data[20]); blocks != profileBlocks {
-		t.Errorf("%v blocks", blocks)
+}
+
+func TestProfileBlankOf10Mb(t *testing.T) {
+	image, err := openProfile(filepath.Join(t.TempDir(), "profile.dc42"), 10)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if data[21] != 0x02 || data[22] != 0x14 {
-		t.Error("not 532 bytes a block")
+	if image.blocks != profile10Blocks {
+		t.Errorf("%v blocks", image.blocks)
 	}
 }
 
@@ -210,7 +232,7 @@ func TestProfileWithoutTheAck(t *testing.T) {
 
 func TestProfileImageIsMadeAndWrittenBack(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "profile.dc42")
-	image, err := openProfile(filename)
+	image, err := openProfile(filename, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +246,7 @@ func TestProfileImageIsMadeAndWrittenBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	again, err := openProfile(filename)
+	again, err := openProfile(filename, 10) // the size of the file stays
 	if err != nil {
 		t.Fatal(err)
 	}

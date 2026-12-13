@@ -111,7 +111,7 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		return nil, err
 	}
 	if config.Profile != "" {
-		image, err := openProfile(config.Profile)
+		image, err := openProfile(config.Profile, config.ProfileMb)
 		if err != nil {
 			return nil, err
 		}
