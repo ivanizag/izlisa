@@ -1,0 +1,132 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+
+  build-linux:
+    name: Build Linux (amd64)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Build on ubuntu 22.04 so the binary works on any distro with glibc 2.35+
+    container: ubuntu:22.04
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential ca-certificates git \
+            libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxcursor-dev \
+            libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev \
+            libasound2-dev pkg-config
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # The workspace is owned by a different user than the container's root
+      - name: Allow git to read the workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build
+        working-directory: frontend/lisaebiten
+        run: CGO_ENABLED=1 go build -ldflags "-s -w" -o izlisa .
+
+      - name: Package
+        run: tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: izlisa-linux-amd64
+          path: izlisa-linux-amd64.tar.gz
+
+  build-windows:
+    name: Build Windows (amd64)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Ebitengine reaches the Windows APIs without cgo, so this is a plain
+      # cross compile with no toolchain to install
+      - name: Build
+        working-directory: frontend/lisaebiten
+        run: |
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+            go build -ldflags "-s -w" -o izlisa.exe .
+
+      - name: Package
+        run: |
+          zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: izlisa-windows-amd64
+          path: izlisa-windows-amd64.zip
+
+  build-macos:
+    name: Build macOS (universal)
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build arm64
+        working-directory: frontend/lisaebiten
+        run: CGO_ENABLED=1 GOARCH=arm64 go build -ldflags "-s -w" -o izlisa-arm64 .
+
+      - name: Build amd64
+        working-directory: frontend/lisaebiten
+        run: |
+          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" \
+            go build -ldflags "-s -w" -o izlisa-amd64 .
+
+      - name: Create universal binary
+        working-directory: frontend/lisaebiten
+        run: |
+          lipo -create -output izlisa izlisa-arm64 izlisa-amd64
+          lipo -info izlisa
+
+      - name: Package
+        run: tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: izlisa-macos-universal
+          path: izlisa-macos-universal.tar.gz
+
+  release:
+    name: Create draft release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            izlisa-linux-amd64.tar.gz
+            izlisa-windows-amd64.zip
+            izlisa-macos-universal.tar.gz
