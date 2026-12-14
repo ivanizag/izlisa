@@ -8,6 +8,19 @@ Work in progress: see [the plan](doc/plan.md). [Things to do with a
 Lisa](doc/activities/README.md) walks through installing the Office System, its
 tools and LisaTest, step by step.
 
+## Installing
+
+No installation required. [Download](https://github.com/ivanizag/izlisa/releases)
+the archive for Linux, Windows or macOS and run the single executable inside.
+
+On macOS it can also be installed with homebrew:
+
+```bash
+brew install ivanizag/tap/izlisa
+```
+
+Or run it from the source:
+
 ```
 go run ./frontend/lisaebiten -profile los.dc42 [diskette.dc42]
 ```
