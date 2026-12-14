@@ -331,8 +331,9 @@ reads the bus without a strobe, which is how the ROM reads replies.
   one of its blocks, installs onto it, and it boots to the desktop.
 - **Status bytes:** byte 3 bit 6 is set for a block out of range. Otherwise all zero.
 - **Images:** Disk Copy 4.2 with 20-byte tags, or bare data (`image.go`, shared with the
-  diskettes). A missing file is made as a blank 10 MB image, or 5 MB. Written back when the emulator
-  exits.
+  diskettes); or, named `.image`, whole 532-byte blocks, tag then data, as Cameo/Aphid and
+  ESProFile keep them. A missing file is made as a blank 10 MB image, or 5 MB, a `.image` if
+  so named. Written back when the emulator exits, in the format it was read in.
 - **The ROM's view:** `CHKPROFILE` sends `$00` instead of `$55` on purpose, to reset the
   drive. With a blank drive the default boot stops with **error 84** (no `$AAAA` boot tag
   in block 0), as a real Lisa would.
