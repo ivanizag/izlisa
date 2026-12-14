@@ -2,8 +2,10 @@ package component
 
 /*
 A copy of izmac's component/scc8530.go and scc8530Sdlc.go, with what the Lisa
-boot ROM's self test needs: the local loopback, and the vector of the register
-2 shared by both channels and read back unmodified through channel A.
+needs: the local loopback and the vector of the register 2 shared by both
+channels and read back unmodified through channel A, for the boot ROM's self
+test; and the asynchronous receiver, the clocks of the I/O board and the clear
+to send, for its serial ports (scc8530Async.go).
 */
 
 /*
@@ -24,15 +26,10 @@ source on its bits 3 to 1: $0 and $8 for the transmitters of the channels B
 and A, $2 and $a for their external status, which is where the Y and the X
 axis of the mouse arrive.
 
-The asynchronous receive side is only as much as a program that polls needs:
-bytes handed to Receive() wait on the wire, RR0 says a character is
-available while the receiver is enabled, and the data register gives them up
-one at a time. They arrive all at once rather than at the baud rate, and
-raise no interrupt, so the serial driver of the ROM, which waits for the
-interrupt, does not see them. A printer is written to and says nothing, and
-the flow control it would answer with is not needed by something that never
-has to be waited for. The synchronous side, the SDLC mode LocalTalk runs in, is in
-scc8530Sdlc.go, receiver and all.
+The asynchronous receive side is in scc8530Async.go: bytes handed to
+Receive() wait on the wire and come in at the baud rate, into a FIFO, with
+the receive interrupt. The synchronous side, the SDLC mode LocalTalk runs in,
+is in scc8530Sdlc.go, receiver and all.
 */
 type SCC8530 struct {
 	channels [2]channel
@@ -119,9 +116,24 @@ type channel struct {
 	// sdlc is the synchronous side, used when the channel is in SDLC mode
 	sdlc sdlc
 
-	// rxAsync are the bytes that have come in on the wire in asynchronous
-	// mode and not been read yet
+	// rxAsync are the bytes on the wire into the channel in asynchronous
+	// mode, not taken by the receiver yet, see scc8530Async.go
 	rxAsync []uint8
+
+	// rxFifo are the bytes received and not read yet, rxCycles what is
+	// left of the time the next takes to come in, rxOverrun a byte lost to
+	// a full FIFO, and rxFirst the interrupt on the first character, which
+	// rxFirstDone keeps from coming back until it is rearmed
+	rxFifo      []uint8
+	rxCycles    uint64
+	rxOverrun   bool
+	rxFirst     bool
+	rxFirstDone bool
+
+	// pclkHz and rtxcHz are the clocks of the baud rate generator, zero for
+	// the Macintosh's; cts is the clear to send input
+	pclkHz, rtxcHz uint64
+	cts            bool
 }
 
 const (
@@ -239,6 +251,8 @@ func (s *SCC8530) Tick(cycles uint64) {
 		c.tick(cycles)
 		if c.isSdlc() {
 			c.tickReceive(cycles)
+		} else {
+			c.tickAsync(cycles)
 		}
 	}
 }
@@ -293,12 +307,7 @@ func (s *SCC8530) Read(channel int, control bool) uint8 {
 		}
 		// Nothing is received while the receiver is off: the bytes
 		// stay on the wire until it is turned on
-		if len(c.rxAsync) == 0 || c.write[3]&wr3RxEnable == 0 {
-			return 0
-		}
-		value := c.rxAsync[0]
-		c.rxAsync = c.rxAsync[1:]
-		return value
+		return c.readAsync()
 	}
 
 	register := c.pointer
@@ -360,6 +369,7 @@ func (s *SCC8530) Write(channel int, control bool, value uint8) {
 			c.txInterrupt = false
 		}
 		c.sdlcCommand(value)
+		c.asyncCommand(value)
 
 		c.pointer = value & 0x07
 		if command == wr0PointHigh {
@@ -382,8 +392,11 @@ func (s *SCC8530) Write(channel int, control bool, value uint8) {
 // readStatus is RR0, which reports the pins as they were last latched
 func (c *channel) readStatus() uint8 {
 	status := c.sdlcStatus()
-	if !c.isSdlc() && len(c.rxAsync) != 0 && c.write[3]&wr3RxEnable != 0 {
+	if c.asyncCharAvailable() {
 		status |= rr0RxCharAvailable
+	}
+	if c.cts {
+		status |= rr0Cts
 	}
 	if c.dcdLatched {
 		status |= rr0Dcd
@@ -402,6 +415,9 @@ receiver.
 */
 func (c *channel) readTxStatus() uint8 {
 	status := c.receiveStatus()
+	if c.rxOverrun {
+		status |= rr1AsyncOverrun
+	}
 	if c.txCycles == 0 {
 		status |= rr1AllSent
 	}
@@ -482,15 +498,17 @@ func (c *channel) dry() {
 // sent hands the byte over and asks for the next one. In SDLC mode the byte is
 // part of a frame, which goes to the network whole when it ends.
 func (c *channel) sent() {
-	if c.sink != nil && !c.isSdlc() {
-		c.sink.Transmit(c.txByte)
-	}
-
-	// In local loopback the output of the transmitter is the input of the
-	// receiver too, which is how the self test of the Lisa boot ROM checks
-	// a channel with nothing plugged in
+	/*
+		In local loopback the output of the transmitter is the input of the
+		receiver, which is how the self test of the Lisa boot ROM checks a
+		channel with nothing plugged in. Whether the TxD pin carries the
+		bytes too is not settled here; they don't leave, so that a printer
+		on the port doesn't print the 256 bytes of the test at every start.
+	*/
 	if c.write[14]&wr14LocalLoopback != 0 && !c.isSdlc() {
-		c.rxAsync = append(c.rxAsync, c.txByte)
+		c.arrive(c.txByte)
+	} else if c.sink != nil && !c.isSdlc() {
+		c.sink.Transmit(c.txByte)
 	}
 
 	if c.write[1]&wr1TxInterrupt != 0 {
@@ -523,7 +541,7 @@ func (c *channel) byteCycles() uint64 {
 	baud := uint64(defaultBaudRate)
 	if divider := clockModeDividers()[c.write[4]>>6]; divider != 0 {
 		constant := uint64(c.write[13])<<8 | uint64(c.write[12])
-		baud = sccClockHz / (2 * (constant + 2) * divider)
+		baud = c.brgClockHz() / (2 * (constant + 2) * divider)
 	}
 	if baud == 0 {
 		baud = defaultBaudRate
@@ -580,7 +598,7 @@ func (s *SCC8530) vector() uint8 {
 	switch {
 	case a.sdlc.specialInterrupt:
 		return vectorASpecial
-	case a.sdlc.rxInterrupt:
+	case a.sdlc.rxInterrupt || a.asyncRxInterrupt():
 		return vectorARxAvailable
 	case a.txInterrupt:
 		return vectorATxEmpty
@@ -588,7 +606,7 @@ func (s *SCC8530) vector() uint8 {
 		return vectorAExternalStatus
 	case b.sdlc.specialInterrupt:
 		return vectorBSpecial
-	case b.sdlc.rxInterrupt:
+	case b.sdlc.rxInterrupt || b.asyncRxInterrupt():
 		return vectorBRxAvailable
 	case b.txInterrupt:
 		return vectorBTxEmpty
@@ -612,7 +630,7 @@ func (s *SCC8530) interruptsPending() uint8 {
 	if b.txInterrupt {
 		pending |= rr3BTx
 	}
-	if b.sdlc.rxInterrupt || b.sdlc.specialInterrupt {
+	if b.sdlc.rxInterrupt || b.sdlc.specialInterrupt || b.asyncRxInterrupt() {
 		pending |= rr3BRx
 	}
 	if a.extInterrupt {
@@ -621,7 +639,7 @@ func (s *SCC8530) interruptsPending() uint8 {
 	if a.txInterrupt {
 		pending |= rr3ATx
 	}
-	if a.sdlc.rxInterrupt || a.sdlc.specialInterrupt {
+	if a.sdlc.rxInterrupt || a.sdlc.specialInterrupt || a.asyncRxInterrupt() {
 		pending |= rr3ARx
 	}
 	return pending
@@ -683,7 +701,7 @@ func (s *SCC8530) DcdSeen(channel int) bool {
 func (s *SCC8530) InterruptAsserted() bool {
 	for i := range s.channels {
 		c := &s.channels[i]
-		if c.extInterrupt || c.txInterrupt || c.sdlc.rxInterrupt || c.sdlc.specialInterrupt {
+		if c.extInterrupt || c.txInterrupt || c.sdlc.rxInterrupt || c.sdlc.specialInterrupt || c.asyncRxInterrupt() {
 			return true
 		}
 	}
@@ -702,6 +720,9 @@ func (s *SCC8530) Reset() {
 			cyclesPerSecond: s.channels[i].cyclesPerSecond,
 			sdlc:            sdlc{link: s.channels[i].sdlc.link},
 			rxAsync:         s.channels[i].rxAsync,
+			pclkHz:          s.channels[i].pclkHz,
+			rtxcHz:          s.channels[i].rtxcHz,
+			cts:             s.channels[i].cts,
 		}
 		s.channels[i].resetSdlc()
 	}

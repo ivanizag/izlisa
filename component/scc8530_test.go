@@ -380,6 +380,7 @@ func TestBytesReceivedAreReadOneAtATime(t *testing.T) {
 
 	s.Write(ChannelA, control, 3)
 	s.Write(ChannelA, control, wr3RxEnable)
+	s.Tick(cyclesPerSecondForTest)
 
 	for _, want := range []uint8{'h', 'i'} {
 		if s.Read(ChannelA, control)&rr0RxCharAvailable == 0 {
@@ -410,6 +411,8 @@ func TestChannelAReadsTheVectorAsWritten(t *testing.T) {
 
 func TestLocalLoopbackReceivesWhatIsSent(t *testing.T) {
 	s := NewSCC8530(cyclesPerSecondForTest)
+	r := &recorder{}
+	s.AttachSink(ChannelB, r)
 	s.Write(ChannelB, control, 3)
 	s.Write(ChannelB, control, wr3RxEnable)
 	s.Write(ChannelB, control, wr0PointHigh|6) // the register 14
@@ -424,6 +427,9 @@ func TestLocalLoopbackReceivesWhatIsSent(t *testing.T) {
 	if got := s.Read(ChannelB, data); got != 'z' {
 		t.Errorf("read %q, want 'z'", got)
 	}
+	if len(r.received) != 0 {
+		t.Errorf("the port got %q in loopback", r.received)
+	}
 }
 
 func TestBytesWaitingSurviveAReset(t *testing.T) {
@@ -433,6 +439,7 @@ func TestBytesWaitingSurviveAReset(t *testing.T) {
 
 	s.Write(ChannelA, control, 3)
 	s.Write(ChannelA, control, wr3RxEnable)
+	s.Tick(cyclesPerSecondForTest)
 	if got := s.Read(ChannelA, data); got != 'x' {
 		t.Errorf("read %q after a reset, want 'x'", got)
 	}

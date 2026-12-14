@@ -76,6 +76,8 @@ type Lisa struct {
 	serial  *serialNumber
 	speaker speaker
 
+	serialPorts []*serialPort
+
 	contrast uint8
 
 	cycles     uint64
@@ -118,6 +120,9 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		l.profile.image = image
 		l.updateParallelPort()
 	}
+	if err := l.attachSerialPorts(); err != nil {
+		return nil, err
+	}
 	return l, nil
 }
 
@@ -130,6 +135,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 		serial: defaultSerialNumber(),
 	}
 	l.speaker.lisa = l
+	configureSerialClocks(l.scc)
 	l.cops = newCops(l)
 	l.floppy = newFloppyController(l)
 	l.profile = newProfile(l)
@@ -219,6 +225,7 @@ func (l *Lisa) nextLine() {
 	l.profile.tick()
 	l.updateParallelPort()
 	l.cops.tick()
+	l.feedSerialPorts()
 	l.line++
 	if l.line == visibleLines && l.mm.verticalRTIntEnabled {
 		l.verticalRTPending = true
@@ -310,6 +317,12 @@ func (l *Lisa) HasDiskette() bool {
 // their files
 func (l *Lisa) Flush() error {
 	return errors.Join(l.floppy.flush(), l.profile.flush(), l.floppy.savePram())
+}
+
+// Close writes back as Flush does, and lets go of the host side of the
+// serial ports
+func (l *Lisa) Close() error {
+	return errors.Join(l.Flush(), l.closeSerialPorts())
 }
 
 // KeyEvent is a key of the Lisa keyboard going down or up, by its keycode

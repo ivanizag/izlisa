@@ -16,6 +16,11 @@ type Configuration struct {
 	ProfileMb int
 	PramFile  string
 
+	// SerialA and SerialB are what is on the host side of the two serial
+	// ports, see serialPorts.go
+	SerialA string
+	SerialB string
+
 	// ClockStart is the time the clock of the Lisa starts at; the zero time
 	// is the host's time when the machine is made
 	ClockStart time.Time
@@ -43,6 +48,11 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 			"its disk and puts it back, see doc/plan.md")
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
+	fs.StringVar(&c.SerialA, "serial-a", c.SerialA,
+		"what is on serial port A: file:PATH for what the Lisa sends,\n"+
+			"tcp:HOST:PORT to connect to a server, listen:ADDRESS to wait for one")
+	fs.StringVar(&c.SerialB, "serial-b", c.SerialB,
+		"what is on serial port B, as -serial-a")
 	fs.IntVar(&c.ProfileMb, "profilesize", c.ProfileMb,
 		"size in Mb of the blank ProFile made when its file is missing: 5 or 10;\n"+
 			"an image there already keeps its size")

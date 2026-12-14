@@ -33,8 +33,12 @@ boot ROM's map:
 
 	$0000-$BFFF  the three expansion slots, 16Kb each
 	$C000-$C7FF  the RAM shared with the 6504 of the floppy controller, odd bytes
-	$D000-$D3FF  the SCC, channel B control at $D241
 	$D01C        the contrast latch
+	$D200-$D3FF  the SCC, channel B control at $D241: the address lines A11 to
+	             A9 at 001 select it (Lisa Hardware Manual, 6.4.1), the map
+	             of chapter 2 gives the whole $D000-$D3FF. The Office System
+	             writes the contrast with a MOVE.L, whose last two bytes, at
+	             $D01E and $D01F, would reach the SCC from $D000.
 	$D800-$DBFF  the VIA of the parallel port, at $D901, a register every 8 bytes
 	$DC00-$DFFF  the VIA of the keyboard COPS, at $DD81, a register every 2 bytes
 	$E000-$E01F  the control latches of the processor board, see controlLatch
@@ -47,7 +51,7 @@ const (
 	ioSlotsEnd     = 0xc000
 	ioFloppyBase   = 0xc000
 	ioFloppyEnd    = 0xc800
-	ioSccBase      = 0xd000
+	ioSccBase      = 0xd200
 	ioSccEnd       = 0xd400
 	ioContrast     = 0xd01c
 	ioVia2Base     = 0xd800
@@ -293,7 +297,13 @@ func (mm *memoryManager) accessIO(offset uint32, write bool, value uint8) uint8 
 		return unmappedValue
 
 	case offset >= ioSccBase && offset < ioSccEnd:
-		// B control +0, A control +2, B data +4, A data +6, odd bytes
+		// B control +0, A control +2, B data +4, A data +6, odd bytes.
+		// The chip is on the low byte of the bus: a word access is one
+		// access to it, with the odd byte, and the Office System writes
+		// the data register so. The even byte reaches nothing.
+		if offset&1 == 0 {
+			return unmappedValue
+		}
 		channel := component.ChannelB
 		if offset&0x2 != 0 {
 			channel = component.ChannelA
