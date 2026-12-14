@@ -1,12 +1,21 @@
 # izlisa
 
-An Apple Lisa 2 emulator written in Go, built on
-[iz68000](https://github.com/ivanizag/iz68000), with components copied from
-[izmac](https://github.com/ivanizag/izmac).
+An Apple Lisa 2 emulator written in Go for macOS, Windows and Linux. Built on
+[iz68000](https://github.com/ivanizag/iz68000).
 
-Work in progress: see [the plan](doc/plan.md). [Things to do with a
-Lisa](doc/activities/README.md) walks through installing the Office System, its
-tools and LisaTest, step by step.
+![LisaCalc and LisaGraph](doc/activities/images/lisacalc/bars.png)
+
+It runs the real boot ROM and the real software: the Lisa 2/5 with its
+processor, memory management unit, video and sound, the keyboard and the mouse
+with the clock and the parameter memory, the Sony diskette drive, and ProFile
+hard disks, on the built-in parallel port and on Apple's 2-port parallel card
+in the expansion slots. The serial ports talk to files or to the network, and an
+ImageWriter on a serial or parallel port turns what the Lisa prints into
+images. The Lisa Office System, the Workshop, BASIC-Plus, Xenix and LisaTest
+run on it.
+
+The development was assisted by Claude Code, based on the architecture of my
+previous emulator [izmac](https://github.com/ivanizag/izmac).
 
 ## Installing
 
@@ -19,63 +28,78 @@ On macOS it can also be installed with homebrew:
 brew install ivanizag/tap/izlisa
 ```
 
-Or run it from the source:
+## Running it
 
-```
-go run ./frontend/lisaebiten -profile los.dc42 [diskette.dc42]
-```
+izlisa downloads the boot ROM the first time, and starts with a ProFile, a
+blank 10 MB one if the file doesn't exist yet. To install the Lisa Office System
+3.1 on it, start it with the first of the
+[Office System diskettes](https://bitsavers.org/bits/Apple/Lisa/office_3.x/):
 
-The window draws each pixel of the Lisa as 2 by 3, which is how it looked. F1 is the
-power switch, Ctrl-F2 resets, F5 runs at full speed, F9 shows a keyboard under the
-screen to click its keys, F12 saves the screen and Pause stops it; click the window to use the mouse and right click to give it back. Alt or
-Super is the Apple key and Control is Option. Drop a diskette image on the window to
-insert it. Closing the window presses the power switch so the Office System can save
-and switch off; closing it again stops it at once.
-
-The headless frontend runs without a window, for tests and scripts:
-
-```
-go run ./frontend/headless -frames 120 -png screen.png -wav sound.wav
+```bash
+izlisa -profile lisa.dc42 Office_System_1.dc42
 ```
 
-The boot ROM revision H is downloaded from bitsavers the first time.
+[Installing the Office System](doc/activities/installing.md) walks through it,
+and through the one setting to change afterwards, the disk to start up from.
+Then use it with just the ProFile:
 
-Diskette images go on the command line, the ProFile with `-profile` (a blank one is
-made if the file is missing, of 10 MB, or of 5 MB with `-profilesize 5`). The parameter memory is kept in `izlisa_pram.bin`, or the file `-pram` names.
-`-serial-a` and `-serial-b` say what is on the serial ports: `file:PATH` keeps what the
-Lisa sends, `tcp:HOST:PORT` connects to a server and `listen:ADDRESS` waits for one, both
-ways. The Office System uses a port once Preferences, Connect Devices, has a Serial Cable
-on it; LisaTerminal then talks through it.
-`-slot1`, `-slot2` and `-slot3` put Apple's 2-port parallel card in a slot, with a
-ProFile on each of its connectors if wanted: `-slot2 parallel,lower=profile:a.dc42,upper=profile:b.dc42`.
-Its ROM is downloaded from bitsavers the first time. The card works in slots 1 and 2;
-in slot 3 its self test fails with error 93, see `doc/plan.md`.
-
-An ImageWriter, whose pages come out as PNG files, goes on a serial port with
-`-serial-b imagewriter:PREFIX`, on a connector of the card with
-`upper=imagewriter:PREFIX`, or on the built-in parallel port, in place of the ProFile,
-with `-parallel-printer PREFIX`. The Office System prints to it once Preferences,
-Connect Devices, has an Imagewriter on that port; the pages are `PREFIX_001.png` and
-on, `izlisa_page_001.png` without a prefix.
-The Office System diskettes on Bitsavers carry the settings of the Lisa they were
-made on, which started up from a card in slot 2: after installing, choose the
-ProFile on the parallel connector in Preferences, Select Defaults, Start Up From. `-script` runs steps after the frames: a number of
-frames, `cmd-N` for Command and a digit, `click=X,Y`, `dclick=X,Y`, `drag=X,Y,X2,Y2`,
-`key=Apple+S`, `type=TEXT` (`_` a space, `|` a Return), `menu=X` and `close`, `png=FILE`,
-`power`, and `disk=FILE` to insert a diskette once the drive is empty; the steps are
-those of the `operator` package. Installing the Lisa Office System 3.1 from its
-diskettes:
-
-```
-D=Lisa_Office_System_3.1
-go run ./frontend/headless -profile los.dc42 -frames 1500 -png done.png -script "
-  cmd-3 300 cmd-2 3000 click=600,216 1500 click=607,121 3000 click=600,173 1500
-  click=590,70 disk=$D/2.dc42 disk=$D/3.dc42 disk=$D/4.dc42 disk=$D/5.dc42
-  disk=$D/1.dc42 3000 click=607,118 2000 click=600,70 3000 click=600,70 3000
-  " $D/1.dc42
-go run ./frontend/headless -profile los.dc42 -frames 6000 -png desktop.png
+```bash
+izlisa -profile lisa.dc42
 ```
 
-The clicks are Install, OK (use the parallel port disk), Continue (erase it), Don't
-Share, then OK, Finished and Off. Diskettes are written back to their files, so work on
-copies.
+Click the window to use the mouse, and right click to give it back. Alt is the
+Apple key, and diskette images go in by dropping them on the window.
+
+## The manual
+
+| | |
+|---|---|
+| [Things to do with a Lisa](doc/activities/README.md) | step by step: installing the Office System, its tools, LisaGuide, printing, the Workshop, BASIC, Xenix and LisaTest |
+| [Keyboard, mouse and window](doc/controls.md) | driving the Lisa and driving the emulator |
+| [Command line options](doc/options.md) | disks, memory, serial ports, expansion cards and printers |
+| [The headless frontend](doc/headless.md) | running without a window, and scripting the Lisa |
+
+## Building it
+
+You need [Go](https://go.dev/dl/) 1.26 or newer:
+
+```bash
+go run ./frontend/lisaebiten -profile lisa.dc42
+```
+
+[`doc/plan.md`](doc/plan.md) has the hardware notes and the design decisions
+behind the emulator.
+
+## Testing it
+
+```bash
+go test ./...
+IZLISA_ACTIVITY_SCREENSHOTS=1 go test ./activities   # the activities, in minutes
+```
+
+The second line makes the pictures of the [activities](doc/activities/README.md)
+in `build/activities/images`: each activity is a test that installs and drives
+the software as its page says. It downloads the disk images from Bitsavers the
+first time and keeps them in `build/cache`.
+
+## Driving it from a program
+
+izlisa is a Go package as well as an emulator. A program makes a machine with
+`izlisa.NewLisa`, runs it a frame at a time with `RunFrames`, and reads what it
+shows with `Screen`. The [`operator`](operator) package is someone sitting at
+it, with the mouse and the keyboard: it clicks, drags, chooses from menus,
+types, and feeds diskettes as the Lisa asks for them. The
+[`activities`](activities) package uses it to make the pictures of the
+activities, with an `Album` of screenshots.
+
+## References
+
+- [Lisa Hardware Manual](https://bitsavers.org/pdf/apple/lisa/), Apple, 1983
+- The boot ROM listing and the
+  [Lisa Boot ROM Manual](https://bitsavers.org/pdf/apple/lisa/Lisa_Boot_ROM_Manual_V1.3_Feb84.pdf)
+- [LisaEm](https://github.com/arcanebyte/lisaem), read for the facts the
+  manuals leave out, such as the ProFile's replies
+
+While running, izlisa optionally fetches from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
+- The boot ROM revision H, from `firmware/`
+- The ROM of the 2-port parallel card, 341-0193-A, when a card is in a slot

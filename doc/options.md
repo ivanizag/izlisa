@@ -1,0 +1,74 @@
+# Command line options
+
+```
+izlisa [options] [diskette.dc42]
+```
+
+A diskette image on the command line is in the drive when the Lisa starts.
+Images are Disk Copy 4.2 (`.dc42`) or bare, and are written back to their files:
+work on copies.
+
+## Disks and memory
+
+| Option | |
+|---|---|
+| `-profile FILE` | the ProFile on the built-in parallel port. A blank one is made if the file is missing |
+| `-profilesize 5` | a blank ProFile of 5 MB, not 10. An image that exists keeps its size |
+| `-ram KB` | 512, 1024 (the default), 1536 or 2048 |
+| `-rom FILE` | the boot ROM, 16 KB; revision H is downloaded if missing |
+| `-pram FILE` | the parameter memory, kept between runs: the startup disk and the preferences. `izlisa_pram.bin` by default; `-pram ""` starts blank each time, as with a flat battery |
+
+With a blank ProFile the boot ROM stops with error 84: press Apple-3, Startup
+From, and Apple-2 for the diskette.
+
+The Office System diskettes on Bitsavers carry the settings of the Lisa they
+were made on, which started up from a card in slot 2. After installing, choose
+the ProFile on the parallel connector in Preferences, Select Defaults, Start Up
+From, or the next start stops with error 90.
+
+## Serial ports
+
+`-serial-a` and `-serial-b` say what is on each port:
+
+| Value | |
+|---|---|
+| `file:PATH` | keeps what the Lisa sends |
+| `tcp:HOST:PORT` | connects to a server, both ways |
+| `listen:ADDRESS` | waits for a connection, both ways |
+| `imagewriter[:PREFIX]` | an ImageWriter, see below |
+
+The Office System uses a port once Preferences, Connect Devices, has a Serial
+Cable on it; LisaTerminal then talks through it.
+
+## Expansion slots
+
+`-slot1`, `-slot2` and `-slot3` put Apple's 2-port parallel card in a slot,
+with what is on each of its connectors:
+
+```
+izlisa -profile a.dc42 -slot2 parallel,lower=profile:b.dc42,upper=imagewriter:page
+```
+
+Its ROM is downloaded the first time, or given with `-cardrom FILE`. The card
+works in slots 1 and 2; in slot 3 its self-test fails with error 93, as the
+card's own code would on a real Lisa (see [the plan](plan.md#expansion-slots)).
+An installed Office System is told about its cards in Preferences, Connect
+Devices.
+
+## Printers
+
+An ImageWriter prints each page as a PNG file, `PREFIX_001.png` and on
+(`izlisa_page_001.png` without a prefix). It goes:
+
+- on a serial port, with `-serial-b imagewriter:PREFIX`;
+- on a connector of the 2-port card, with `upper=imagewriter:PREFIX`;
+- on the built-in parallel port, in place of the ProFile, with
+  `-parallel-printer PREFIX`.
+
+The Office System prints to it once Preferences, Connect Devices, has an
+Imagewriter on that port. [Printing](activities/printing.md) shows it.
+
+## Debugging
+
+`-trace` traces every instruction. The [headless frontend](headless.md) has
+more: a disassembler, screenshots and scripts.
