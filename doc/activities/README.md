@@ -19,7 +19,6 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
 - **LisaTest**,
   [`077-0140_lisa2_sys_dia_3.0.dc42`](https://bitsavers.org/bits/Apple/Lisa/diagnostics/077-0140_lisa2_sys_dia_3.0.dc42),
   the diagnostics diskette of the Lisa 2.
-
 - **The Lisa Workshop 3.0**, from
   [`workshop_3.0`](https://bitsavers.org/bits/Apple/Lisa/workshop_3.0/),
   the development system, on nine diskettes.
@@ -102,6 +101,7 @@ order.
 
 The printer connected in Preferences, a letter printed from LisaWrite, and the
 page that comes out of the ImageWriter, which izlisa writes as a picture.
+
 ## Programming
 
 ### [Programming in Pascal with the Workshop](workshop.md)
@@ -110,7 +110,6 @@ page that comes out of the ImageWriter, which izlisa writes as a picture.
 
 Apple's development system, on a ProFile of its own: a program written in its
 editor, compiled, linked with the library of Pascal, and run.
-## Programming
 
 ### [BASIC on the Lisa](basic.md)
 
@@ -118,6 +117,7 @@ editor, compiled, linked with the library of Pascal, and run.
 
 BASIC-Plus and the Workshop it comes with, installed on a ProFile: a program
 of numbered lines typed in, run, and saved.
+
 ## Other systems
 
 ### [Xenix, Unix on the Lisa](xenix.md)
