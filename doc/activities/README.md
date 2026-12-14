@@ -26,6 +26,9 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
 - **BASIC-Plus 2.0**, from
   [`basic-plus_2.0`](https://bitsavers.org/bits/Apple/Lisa/basic-plus_2.0/),
   on four diskettes.
+- **Lisa Xenix 3.0**, from
+  [`xenix_3.0_rel1.0`](https://bitsavers.org/bits/Apple/Lisa/xenix_3.0_rel1.0/),
+  a boot diskette and seven of the system.
 
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
@@ -115,6 +118,14 @@ editor, compiled, linked with the library of Pascal, and run.
 
 BASIC-Plus and the Workshop it comes with, installed on a ProFile: a program
 of numbered lines typed in, run, and saved.
+## Other systems
+
+### [Xenix, Unix on the Lisa](xenix.md)
+
+<a href="xenix.md"><img src="images/xenix/files.png" width="320" alt="Xenix on the Lisa"></a>
+
+Microsoft's Unix, installed on a ProFile from eight diskettes: the boot
+program, hdinit, the distribution read with tar, and a shell as root.
 
 ## The machine
 
