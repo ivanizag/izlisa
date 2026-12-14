@@ -12,11 +12,11 @@ The rest are programs on the disk, `PIP` to copy, `STAT` for the space
 left, `ED` to edit.
 
 Digital Research made a version for Motorola's 68000, **CP/M-68K**, for the
-machines that followed. The Lisa has the same processor, and in 2026
-[cpm68kmac](https://github.com/ivanizag/cpm68kmac), which brought CP/M-68K
-1.3 to the Macintosh Plus, brought it to the Lisa 2 too. It starts from its
-own diskette or ProFile instead of the Office System, and draws its 80
-columns on the screen itself, in the Lisa's own screen font.
+machines that followed. The Lisa has the same processor, and
+[cpm68kmac](https://github.com/ivanizag/cpm68kmac) is a port of CP/M-68K 1.3
+to the Lisa 2 and the Macintosh Plus. It starts from its own diskette or
+ProFile instead of the Office System, and draws its 80 columns on the screen
+itself, in the Lisa's own screen font.
 
 This page starts it from its diskette, looks at what is on it, and writes,
 copies and erases a file.
