@@ -18,6 +18,7 @@ frontend takes them:
 	dclick=X,Y      double click
 	drag=X,Y,X2,Y2  press at a point, move to another and let go
 	down=X,Y        press the button at a point; up=X,Y lets go at one
+	hold, release   press the button where the pointer is, let it go
 	key=K+K         press keys together, as Apple+Shift+S
 	power           press the power switch
 	forget          find the pointer again in the corner, after a restart
@@ -83,6 +84,10 @@ func (o *Operator) RunScript(script string, png func(name string) error, other f
 					}
 				}
 			}
+		case "hold":
+			o.Hold()
+		case "release":
+			o.Release()
 		case "type":
 			err = o.TypeString(strings.NewReplacer("_", " ", "|", "\n").Replace(arg))
 		case "menu":

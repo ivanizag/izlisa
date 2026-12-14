@@ -132,9 +132,10 @@ type memoryManager struct {
 	stall      uint64
 	lastIO     uint32
 
-	// viaCycle is set when the instruction accesses a VIA, which the
-	// processor does in step with the E clock, see Lisa.step
-	viaCycle     bool
+	// viaSync is the clock, in processor cycles, of the VIA the
+	// instruction accessed, which the processor does in step with; 0 for
+	// none. See Lisa.step
+	viaSync      uint64
 	errorAddress uint32
 }
 
@@ -235,7 +236,7 @@ func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write b
 			return 0, false
 		}
 		if offset >= ioVia2Base && offset < ioVia1End {
-			mm.viaCycle = true
+			mm.viaSync = mm.lisa.viaDivider
 		}
 		return mm.accessIO(offset, write, value), true
 
@@ -273,7 +274,7 @@ func (mm *memoryManager) accessSlot(offset uint32, write bool, value uint8) (uin
 	offset &= slotSize - 1
 	mm.stall += machineCycle
 	if card.isVia(offset) {
-		mm.viaCycle = true
+		mm.viaSync = viaCycleDivider
 	}
 	return card.access(offset, write, value), true
 }

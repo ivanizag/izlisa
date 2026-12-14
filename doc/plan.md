@@ -56,11 +56,15 @@ parallel card's manual says the same of the Lisa's own port).
 
 **The 2/10's "fast timers".** The floppy controller's ROM version tells the boot ROM which
 I/O board it is on (`SETTYPE`): bit 7 a Lisa 2, bit 5 "slow timers", bit 6 "fast timers",
-neither the 2/10 ("internal disk with fast timers"). `$A8` is the 2/5, `$88` the 2/10. The
-ROM's `TONE` then adds a quarter to the timer count for the same pitch, so the 2/10's VIAs
-count 1.25 times faster: CPU/8 here. With it the boot beep is 945 Hz on the 2/10, against
-937 on the 2/5 (at CPU/10 it would be 756). The processor's accesses stay in step with the
-E clock, CPU/10, and so do the expansion cards' VIAs. Not confirmed on a real 2/10.
+neither the 2/10 ("internal disk with fast timers"). `$A8` is the 2/5, `$88` the 2/10.
+The 2/10's two VIAs count at CPU/4, 1.27 MHz, and the processor's accesses to them are in
+step with that clock; the expansion cards' VIAs stay on the E clock. LisaTest has a copy
+of its I/O board check for each: the 2/10's counts 2.25 times as many timer periods of the
+same count to each of its times (a tenth of a second is 230 periods of 500 counts, against
+100), and passes with CPU/4, as does its VIA check with the accesses so. LisaEm clocks
+them at CPU/4 too when the ROM version has no "slow timers" bit. The ROM's `TONE` adds
+only a quarter to its counts on such a board, so the boot beep is 1890 Hz on the 2/10,
+against 937 on the 2/5. Not confirmed on a real 2/10.
 
 **E clock.** The VIAs are 6800 peripherals: the 68000 accesses them in step with the E
 clock, so an instruction that touches one ends on an E clock edge, a multiple of 10
@@ -205,11 +209,20 @@ side, sector and track in bytes 2–5. The tag and the data go through the buffe
     takes the shared RAM from the processor for that time, and LisaTest waits for the
     bus error of its next access. The 6504 is not run: a call to code that starts with
     `STA $0419` takes the RAM away for that long (the 6504 runs at CPU/2.5).
+  - **On the 2/10** the controller has its I/O at `$0800`: the same routine stores to
+    `$0819` and `$0818`. LisaTest's copy for it also calls a routine at `$0300` that
+    stores to `$081C`, which drops DSKDIAG, and `$081D`, which raises it: low for a loop
+    of 128, high for 16 × 256, low while it reads and writes a page 256 times, about half
+    a second, and high; the go byte stays until it returns. LisaTest checks that the
+    shared RAM keeps its contents meanwhile. After the cold start the 2/10's controller
+    keeps DSKDIAG high for a while before its self test drops it: LisaTest waits 0.15 s
+    and then for high, low and high. Here it is 0.3 s.
   - The go byte written at the **even** address `$FCC000`: the RAM is on the low half of
     the data bus whatever half the processor asks for, and a byte write is on both. A
     word write has its even byte first, and its odd byte overwrites it.
 - **Booting from the diskette:** Command-2 at the boot menu. Keys pressed right after the
-  keyboard reset are consumed by the ROM's reset scan, so they can't be "held" from power-on.
+  keyboard reset are consumed by the ROM's reset scan; a key pressed after it, during the
+  self test, brings the startup menu.
 
 **CRDY** has to pulse: the system's own COPS command routine waits for CRDY to go high, then
 for it to go low within some 16 reads, and starts over if it doesn't; there's no timeout.
@@ -230,11 +243,15 @@ mouse (`00 dx dy`) and clock (`80 Ey dd dh hm ms st`) are documented in `cops.go
 
 The queue hands a byte over once the last one is read, with a gap after the read too: a
 program that reads port A and then clears CA1 itself would otherwise lose a byte that came
-in between. But a real COPS doesn't wait for the read, so a byte left unread for 2 ms is
-replaced by the next. That matters after the reset the ROM gives the COPS just before it
-boots. Nobody reads that reset report, so port A ends up holding the keyboard ID, not the
-$80. Xenix's boot program sign-extends what it reads, takes a $80 for the $00 of a mouse
-report, and then swallowed the ID and the first key typed.
+in between. The COPS waits for the read, as the VIA's CA2 is its handshake (PCR `$09` and
+`$C9`, CA2 handshake output, wired to the COPS, Hardware Manual 6.6.2): a key pressed
+while the self test runs is there when the ROM scans the keyboard after its second click,
+and a key down asks for the startup menu (the mouse button doesn't: the ROM keeps it for
+its burn-in cycling). A reset forgets a byte left unread, and the $80 of the reset report
+gives way to the keyboard ID if not read within 2 ms. That matters after the reset the ROM
+gives the COPS just before it boots: nobody reads that reset report, and Xenix's boot
+program sign-extends what it reads, takes a $80 for the $00 of a mouse report, and then
+swallowed the ID and the first key typed.
 
 ### Clock (`clock.go`)
 
@@ -378,12 +395,11 @@ revision 1-A.4.4 (`widgetsrc.zip`), both on Bitsavers under `pdf/apple/disk/widg
   Internal Hard Disk, and switches off and on cleanly; LisaTest passes the Builtin Hard
   Disk, with CPU, memory and diskette drive. The 2/5 installs and starts on a ProFile as
   before.
-- **Open:** LisaTest fails the I/O board on the 2/10, at Clock/Calendar: its timer check
-  (the COPS timer set to 4 s) counts tenths with the keyboard VIA's timer 2, loaded with
-  500, and counts 2.1 s on the 2/10 against 3.9 on the 2/5; it fails the same at CPU/10.
-- **Starting LisaTest on a 2/10** with an installed Widget needs the startup menu; holding
-  a key or the button across the boot ROM's keyboard check did not get it here. With a
-  blank Widget the ROM stops at error 84 and Apple-2 starts the diskette.
+- **LisaTest** passes its short test on the 2/10, the Builtin Hard Disk too: the I/O board
+  check needed the VIAs at CPU/4 and the controller's routines of the 2/10 (see Clocks and
+  Floppy controller).
+- **The startup menu** with an installed Widget: a key pressed during the self test, as on
+  the 2/5.
 
 ### Speaker (`speaker.go`)
 
@@ -591,13 +607,13 @@ Facts of the Office System found on the way:
     serial port or a parallel one. LisaWrite prints a page to it on Serial B and on the
     card's upper connector.
 12. **The bugs the activities found — done.** A blank parameter memory is $FF, not
-    zeros, and the COPS replaces a byte left unread (see their sections): Xenix starts
-    from the ProFile and gets its first key. Xenix's 10 MB answer is for the 2/10's
+    zeros, and the COPS replaces the reset report left unread (see their sections):
+    Xenix starts from the ProFile and gets its first key. Xenix's 10 MB answer is for the 2/10's
     Widget, and the card in slot 3 fails on its own (see Expansion slots).
-13. **Lisa 2/10 — done**, but for LisaTest's I/O board check. `-model 2/10`: the floppy
-    controller's ROM `$88`, the VIAs' fast timers, and the Widget, with its own commands
-    and spare table, on the built-in port (see Widget). The Sony is the same drive `$80`
-    as on the 2/5 (LisaEm and the boot ROM agree), not another one.
+13. **Lisa 2/10 — done.** `-model 2/10`: the floppy controller's ROM `$88` and its I/O
+    at `$0800`, the VIAs' fast timers, and the Widget, with its own commands and spare
+    table, on the built-in port (see Widget). The Sony is the same drive `$80` as on the
+    2/5 (LisaEm and the boot ROM agree), not another one. LisaTest's short test passes.
 
 ## Next
 
@@ -606,7 +622,8 @@ Facts of the Office System found on the way:
    a Homebrew formula in the tap, and its workflow, as izmac's.
 2. **Macintosh XL.** Boot ROM 3A, the screen kit's square pixels, and MacWorks, which
    runs Mac software. It builds on the 2/10.
-3. **The 2/10's LisaTest I/O board check** (see Widget), and an activity for the 2/10.
+3. **The 2/10**: whether its boot beep is really an octave above the 2/5's (see Clocks),
+   and an activity for it.
 4. **Smaller gaps.**
    - The clock's year wraps after 1995 (0 is 1980), so the host's date shows wrong; the
      activities set the clock in 1985.

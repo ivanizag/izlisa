@@ -130,12 +130,32 @@ const (
 	fdColdStart2 = 0x96
 	// How long the self test of a cold start keeps DSKDIAG low
 	fdSelfTestCycles = 10 * CPUClockHz / 1000
+	// How long the controller of the 2/10 keeps DSKDIAG high after the
+	// cold start sequence, before its self test: LisaTest's copy for the
+	// 2/10 waits some 0.15s and then for DSKDIAG high, low and high again
+	fdColdReadyCycles = 300 * CPUClockHz / 1000
 
 	// The routine that takes the shared RAM from the processor starts with
-	// STA $0419. The 6504 runs at the CPU clock divided by 2.5; the routine
-	// waits in a loop of 255 times 5 of its cycles, and then some.
-	fdTakeRAM0, fdTakeRAM1, fdTakeRAM2 = 0x8d, 0x19, 0x04
-	fdTakeRAMCycles                    = (255*5 + 10) * 5 / 2
+	// STA $0419, on the 2/10 STA $0819: its controller has its I/O at
+	// $0800, not $0400. The 6504 runs at the CPU clock divided by 2.5; the
+	// routine waits in a loop of 255 times 5 of its cycles, and then some.
+	fdTakeRAM0, fdTakeRAM1         = 0x8d, 0x19
+	fdIOPageLisa2, fdIOPageLisa210 = 0x04, 0x08
+	fdTakeRAMCycles                = (255*5 + 10) * 5 / 2
+
+	/*
+		The routine LisaTest's copy for the 2/10 has the controller call,
+		at $0300, starts with STA $081C. On that controller $081C drops
+		DSKDIAG and $081D raises it, and the routine does: low for a loop
+		of 128, high for 16 of 256, low while it reads and writes a page
+		256 times, and high; the go byte stays until it returns. LisaTest
+		waits for each, and checks meanwhile that the shared RAM keeps what
+		it had. In CPU cycles, 2.5 for each of the 6504.
+	*/
+	fdDiagLow0, fdDiagLow1 = 0x8d, 0x1c
+	fdDiagFirstLow         = (5 + 128*5) * 5 / 2
+	fdDiagHigh             = (2 + 16*(256*5+5) + 12) * 5 / 2
+	fdDiagSecondLow        = (256*(256*16+5) + 10) * 5 / 2
 )
 
 type floppyController struct {
@@ -162,6 +182,15 @@ type floppyController struct {
 	looping    bool
 	selfTestAt uint64
 	awayUntil  uint64
+	// readyUntil is when the 2/10's controller starts its self test after
+	// a cold start; DSKDIAG is high until then
+	readyUntil uint64
+	// diagLowUntil, diagHighUntil and diagEnd are the times of the routine
+	// that drops and raises DSKDIAG on the 2/10, see fdDiagLow0; diagEnd
+	// zero when there is none
+	diagLowUntil  uint64
+	diagHighUntil uint64
+	diagEnd       uint64
 
 	pram parameterMemory
 }
@@ -191,6 +220,8 @@ func (f *floppyController) reset() {
 	f.looping = false
 	f.selfTestAt = 0
 	f.awayUntil = 0
+	f.readyUntil = 0
+	f.diagEnd = 0
 	if f.disk != nil {
 		f.shared[fdDiskIn] = 0xff
 		f.raise(fdIntDiskIn)
@@ -234,6 +265,10 @@ func (f *floppyController) access(offset uint32, write bool, value uint8) uint8 
 func (f *floppyController) startCold() {
 	f.reset()
 	f.selfTestAt = f.lisa.cycles + fdSelfTestCycles
+	if f.lisa.config.Model == Model210 {
+		f.readyUntil = f.lisa.cycles + fdColdReadyCycles
+		f.selfTestAt += fdColdReadyCycles
+	}
 }
 
 // away is when the 6504 has the shared RAM, and an access of the processor
@@ -244,6 +279,13 @@ func (f *floppyController) away() bool {
 
 // alive is DSKDIAG, the controller ready for a command
 func (f *floppyController) alive() bool {
+	now := f.lisa.cycles
+	if f.readyUntil != 0 && now < f.readyUntil {
+		return true
+	}
+	if f.diagEnd != 0 {
+		return now >= f.diagLowUntil && now < f.diagHighUntil
+	}
 	return f.pendingAt == 0 && f.selfTestAt == 0 && !f.waiting && !f.looping
 }
 
@@ -259,7 +301,12 @@ func (f *floppyController) tick() {
 	}
 	if f.pendingAt != 0 && now >= f.pendingAt {
 		f.pendingAt = 0
-		f.command(f.shared[fdGoByte])
+		cmd := f.shared[fdGoByte]
+		f.shared[fdGoByte] = 0
+		f.command(cmd)
+	}
+	if f.diagEnd != 0 && now >= f.diagEnd {
+		f.diagEnd = 0
 		f.shared[fdGoByte] = 0
 	}
 	if f.doneAt != 0 && now >= f.doneAt {
@@ -290,8 +337,19 @@ func (f *floppyController) command(cmd uint8) {
 	case fdCmdCall:
 		at := (uint16(f.shared[fdFunction]) | uint16(f.shared[fdDrive])<<8) & (floppySharedSize - 1)
 		code := f.shared[at:min(int(at)+3, floppySharedSize)]
-		if len(code) == 3 && code[0] == fdTakeRAM0 && code[1] == fdTakeRAM1 && code[2] == fdTakeRAM2 {
+		page := uint8(fdIOPageLisa2)
+		if f.lisa.config.Model == Model210 {
+			page = fdIOPageLisa210
+		}
+		switch {
+		case len(code) < 3 || code[2] != page:
+		case code[0] == fdTakeRAM0 && code[1] == fdTakeRAM1:
 			f.awayUntil = f.lisa.cycles + fdTakeRAMCycles
+		case code[0] == fdDiagLow0 && code[1] == fdDiagLow1 && page == fdIOPageLisa210:
+			f.diagLowUntil = f.lisa.cycles + fdDiagFirstLow
+			f.diagHighUntil = f.diagLowUntil + fdDiagHigh
+			f.diagEnd = f.diagHighUntil + fdDiagSecondLow
+			f.shared[fdGoByte] = cmd
 		}
 	case fdCmdSeek:
 		// Nothing to emulate

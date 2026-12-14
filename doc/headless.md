@@ -26,6 +26,7 @@ go run ./frontend/headless -frames 120 -png screen.png -wav sound.wav
 | a number | run that many frames |
 | `click=X,Y`, `dclick=X,Y` | click or double-click a point of the screen |
 | `down=X,Y`, `up=X,Y` | press and let go the button |
+| `hold`, `release` | press and let go the button where the pointer is |
 | `drag=X,Y,X2,Y2` | press on one point and let go on another, as for a menu |
 | `menu=X` and `close` | open the menu whose title is at X, and close it |
 | `key=Apple+S` | press keys together, named as on the layout |

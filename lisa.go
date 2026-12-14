@@ -57,11 +57,12 @@ const (
 	// signal E; the parallel card's manual says the same of the Lisa's).
 	viaCycleDivider = 10
 
-	// viaCycleDividerFast is the VIAs of the 2/10's I/O board, whose
-	// "fast timers" run 1.25 times faster: the boot ROM's TONE adds a
-	// quarter to a timer count for the same pitch when the floppy
-	// controller's ROM version does not have its "slow timers" bit
-	viaCycleDividerFast = 8
+	// viaCycleDividerFast is the VIAs of the 2/10's I/O board, its "fast
+	// timers", at 1.27MHz: LisaTest's copy of the I/O board check for the
+	// 2/10 counts 2.25 times as many timer periods to a time as its copy for
+	// the 2/5, for the same count; and LisaEm clocks them so. The processor
+	// accesses them in step with that clock.
+	viaCycleDividerFast = 4
 
 	// via2PortBDiskDiag is DSKDIAG, the floppy controller ready
 	via2PortBDiskDiag = 1 << 6
@@ -226,7 +227,7 @@ func (l *Lisa) RunFrames(frames uint64) {
 func (l *Lisa) step() {
 	before := l.cpu.GetCycles()
 	l.mm.lastIO = noIO
-	l.mm.viaCycle = false
+	l.mm.viaSync = 0
 	l.cpu.ExecuteInstruction()
 	if l.cpu.IsHalted() {
 		// A double bus fault resets the Lisa, as the reset button does
@@ -240,14 +241,15 @@ func (l *Lisa) step() {
 	elapsed = (elapsed + machineCycle - 1) / machineCycle * machineCycle
 	elapsed += l.mm.stall
 	l.mm.stall = 0
-	if l.mm.viaCycle {
+	if sync := l.mm.viaSync; sync != 0 {
 		// The VIAs are 6800 peripherals: the 68000 accesses them in step with
-		// the E clock, and the access ends on one of its edges, every 10
-		// cycles. The memory goes on at the next machine cycle. LisaTest
-		// times the VIA's timers with a loop that reads one, and wants 80
-		// cycles from it, which would be 76 out of step.
+		// their clock, the E clock but on the 2/10's I/O board, and the
+		// access ends on one of its edges, every 10 cycles. The memory goes
+		// on at the next machine cycle. LisaTest times the VIA's timers with
+		// a loop that reads one, and wants 80 cycles from it, which would be
+		// 76 out of step.
 		end := l.cycles + elapsed
-		end = (end + viaCycleDivider - 1) / viaCycleDivider * viaCycleDivider
+		end = (end + sync - 1) / sync * sync
 		end = (end + machineCycle - 1) / machineCycle * machineCycle
 		elapsed = end - l.cycles
 	}
