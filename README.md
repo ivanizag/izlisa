@@ -11,8 +11,8 @@ with the clock and the parameter memory, the Sony diskette drive, and ProFile
 hard disks, on the built-in parallel port and on Apple's 2-port parallel card
 in the expansion slots. The serial ports talk to files or to the network, and an
 ImageWriter on a serial or parallel port turns what the Lisa prints into
-images. The Lisa Office System, the Workshop, BASIC-Plus, Xenix and LisaTest
-run on it.
+images. The Lisa Office System, the Workshop, BASIC-Plus, Xenix, LisaTest and
+CP/M-68K run on it.
 
 The development was assisted by Claude Code, based on the architecture of my
 previous emulator [izmac](https://github.com/ivanizag/izmac).
@@ -54,7 +54,7 @@ Apple key, and diskette images go in by dropping them on the window.
 
 | | |
 |---|---|
-| [Things to do with a Lisa](doc/activities/README.md) | step by step: installing the Office System, its tools, LisaGuide, printing, the Workshop, BASIC, Xenix and LisaTest |
+| [Things to do with a Lisa](doc/activities/README.md) | step by step: installing the Office System, its tools, LisaGuide, printing, the Workshop, BASIC, Xenix, CP/M-68K and LisaTest |
 | [Keyboard, mouse and window](doc/controls.md) | driving the Lisa and driving the emulator |
 | [Command line options](doc/options.md) | disks, memory, serial ports, expansion cards and printers |
 | [The headless frontend](doc/headless.md) | running without a window, and scripting the Lisa |

@@ -10,7 +10,9 @@ Lisa user did and walk through it, step by step, with what you will see on the
 way.
 
 Each page says what you need. izlisa downloads the boot ROM by itself; the
-disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
+disks of Apple's and Microsoft's software come from
+[Bitsavers](https://bitsavers.org/bits/Apple/Lisa/), and those of CP/M from
+cpm68kmac:
 
 - **The Lisa Office System 3.1**,
   [`Lisa_Office_System_3.1.7z`](https://bitsavers.org/bits/Apple/Lisa/office_3.x/Lisa_Office_System_3.1.7z),
@@ -28,6 +30,11 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
 - **Lisa Xenix 3.0**, from
   [`xenix_3.0_rel1.0`](https://bitsavers.org/bits/Apple/Lisa/xenix_3.0_rel1.0/),
   a boot diskette and seven of the system.
+- **CP/M-68K for the Lisa**, from the
+  [v1.2 release](https://github.com/ivanizag/cpm68kmac/releases/tag/v1.2) of
+  [cpm68kmac](https://github.com/ivanizag/cpm68kmac):
+  `cpm68klisa_floppy.dc42`, its boot diskette, and
+  `cpm68klisa_software.image`, a ProFile of CP/M software.
 
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
@@ -133,6 +140,34 @@ of numbered lines typed in, run, and saved.
 
 Microsoft's Unix, installed on a ProFile from eight diskettes: the boot
 program, hdinit, the distribution read with tar, and a shell as root.
+
+### [CP/M-68K on the Lisa](cpm.md)
+
+<a href="cpm.md"><img src="images/cpm/pip.png" width="320" alt="CP/M-68K on the Lisa"></a>
+
+Digital Research's CP/M for the 68000, started from its own diskette: its
+files, the space left, and a file written in ED, copied with PIP and erased.
+
+### [Writing in WordStar on CP/M](cpm-wordstar.md)
+
+<a href="cpm-wordstar.md"><img src="images/cpm-wordstar/letter.png" width="320" alt="A letter in WordStar"></a>
+
+The word processor of CP/M, from a ProFile of CP/M software: a letter typed,
+wrapped as it goes, and saved, every command a Control key.
+
+### [Programming in C on CP/M-68K](cpm-c.md)
+
+<a href="cpm-c.md"><img src="images/cpm-c/fib.png" width="320" alt="A C program compiled and run on CP/M-68K"></a>
+
+Alcyon C, the compiler CP/M-68K was written with: its example compiled, and
+a program written in MicroEMACS, compiled and run.
+
+### [Zork I on CP/M](cpm-zork.md)
+
+<a href="cpm-zork.md"><img src="images/cpm-zork/kitchen.png" width="320" alt="Zork I on CP/M"></a>
+
+Infocom's game of words, in its version for CP/M: the white house, the
+mailbox and the kitchen, and the game saved and restored.
 
 ## The machine
 
