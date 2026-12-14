@@ -47,6 +47,7 @@ func TestActivityScreenshots(t *testing.T) {
 	t.Run("workshop", workshopScreenshots)
 	t.Run("basic", basicScreenshots)
 	t.Run("xenix", xenixScreenshots)
+	t.Run("lisaguide", lisaGuideScreenshots)
 }
 
 var (
