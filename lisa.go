@@ -57,6 +57,12 @@ const (
 	// signal E; the parallel card's manual says the same of the Lisa's).
 	viaCycleDivider = 10
 
+	// viaCycleDividerFast is the VIAs of the 2/10's I/O board, whose
+	// "fast timers" run 1.25 times faster: the boot ROM's TONE adds a
+	// quarter to a timer count for the same pitch when the floppy
+	// controller's ROM version does not have its "slow timers" bit
+	viaCycleDividerFast = 8
+
 	// via2PortBDiskDiag is DSKDIAG, the floppy controller ready
 	via2PortBDiskDiag = 1 << 6
 )
@@ -91,6 +97,10 @@ type Lisa struct {
 	cycles     uint64
 	lineCycles uint64
 	viaCycles  uint64
+	cardCycles uint64
+
+	// viaDivider is viaCycleDivider, or viaCycleDividerFast on a 2/10
+	viaDivider uint64
 	line       int
 	frames     uint64
 
@@ -136,6 +146,14 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		l.profile.image = image
 		l.parallel.update()
 	}
+	if config.Widget != "" {
+		image, err := openWidget(config.Widget)
+		if err != nil {
+			return nil, err
+		}
+		l.profile.image = image
+		l.parallel.update()
+	}
 	if err := l.attachSerialPorts(); err != nil {
 		return nil, err
 	}
@@ -152,6 +170,11 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 		via2:   &component.MOS6522{},
 		scc:    component.NewSCC8530(CPUClockHz),
 		serial: defaultSerialNumber(),
+
+		viaDivider: viaCycleDivider,
+	}
+	if config.Model == Model210 {
+		l.viaDivider = viaCycleDividerFast
 	}
 	l.speaker.lisa = l
 	configureSerialClocks(l.scc)
@@ -161,6 +184,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 	l.parallel.otherInputs = l.floppyLines
 	l.parallel.resetLine = l.cops.profileReset
 	l.profile = newProfile(l.parallel)
+	l.profile.widget = config.Model == Model210
 	l.parallel.device = l.profile
 	l.mm = newMemoryManager(l, rom, config.RamKb)
 	l.cpu = iz68000.NewM68000(l.mm)
@@ -231,10 +255,15 @@ func (l *Lisa) step() {
 	l.scc.Tick(elapsed)
 
 	l.viaCycles += elapsed
-	if ticks := l.viaCycles / viaCycleDivider; ticks > 0 {
-		l.viaCycles -= ticks * viaCycleDivider
+	if ticks := l.viaCycles / l.viaDivider; ticks > 0 {
+		l.viaCycles -= ticks * l.viaDivider
 		l.via1.Tick(ticks)
 		l.via2.Tick(ticks)
+	}
+	// The cards' VIAs are on the E clock of the 68000, on every model
+	l.cardCycles += elapsed
+	if ticks := l.cardCycles / viaCycleDivider; ticks > 0 {
+		l.cardCycles -= ticks * viaCycleDivider
 		for _, c := range l.cards {
 			if c != nil {
 				c.tickVias(ticks)
@@ -315,8 +344,8 @@ func (l *Lisa) cardInterrupt() uint8 {
 
 // Summary describes the machine and where its processor is
 func (l *Lisa) Summary() string {
-	return fmt.Sprintf("Lisa 2/5, %vKb, frame %v, PC $%06x, setup %v, halted %v",
-		l.config.RamKb, l.frames, l.cpu.GetPC(), l.mm.setup, l.cpu.IsHalted())
+	return fmt.Sprintf("Lisa %v, %vKb, frame %v, PC $%06x, setup %v, halted %v",
+		l.config.Model, l.config.RamKb, l.frames, l.cpu.GetPC(), l.mm.setup, l.cpu.IsHalted())
 }
 
 // Disasm disassembles count instructions from an address

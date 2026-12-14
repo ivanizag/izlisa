@@ -6,10 +6,10 @@ following the structure and conventions of izmac.
 ## Scope
 
 - **Machine**: Lisa 2/5: boot ROM revision H, 1 MB RAM (512 KB to 2 MB), one 400K Sony
-  drive, a ProFile hard disk on the parallel port.
-- **Later models**: the Lisa 2/10 (internal Widget) and the Macintosh XL (ROM 3A, the
-  screen kit) as rows of a model table, as izmac does. The Lisa 1 and its Twiggy drives
-  are out of scope for now.
+  drive, a ProFile hard disk on the parallel port. Or, with `-model 2/10`, the Lisa 2/10:
+  the same with the Widget inside on the parallel port (see Widget).
+- **Later models**: the Macintosh XL (ROM 3A, the screen kit). The Lisa 1 and its Twiggy
+  drives are out of scope for now.
 - **Floppy, keyboard and serial number**: emulated at the level of their protocols, not by running the
   6504 and COPS firmware.
 - **Timing**: instruction level, driven by the scan line, as in izmac.
@@ -53,6 +53,14 @@ what actually runs.
 
 The VIAs run on the 68000's E clock, CPU/10, about 500 kHz (Hardware Manual, signal E; the
 parallel card's manual says the same of the Lisa's own port).
+
+**The 2/10's "fast timers".** The floppy controller's ROM version tells the boot ROM which
+I/O board it is on (`SETTYPE`): bit 7 a Lisa 2, bit 5 "slow timers", bit 6 "fast timers",
+neither the 2/10 ("internal disk with fast timers"). `$A8` is the 2/5, `$88` the 2/10. The
+ROM's `TONE` then adds a quarter to the timer count for the same pitch, so the 2/10's VIAs
+count 1.25 times faster: CPU/8 here. With it the boot beep is 945 Hz on the 2/10, against
+937 on the 2/5 (at CPU/10 it would be 756). The processor's accesses stay in step with the
+E clock, CPU/10, and so do the expansion cards' VIAs. Not confirmed on a real 2/10.
 
 **E clock.** The VIAs are 6800 peripherals: the 68000 accesses them in step with the E
 clock, so an instruction that touches one ends on an E clock edge, a multiple of 10
@@ -338,6 +346,45 @@ reads the bus without a strobe, which is how the ROM reads replies.
   drive. With a blank drive the default boot stops with **error 84** (no `$AAAA` boot tag
   in block 0), as a real Lisa would.
 
+### Widget (`widget.go`, with `profile.go`)
+
+The 10 MB hard disk inside the Lisa 2/10, on the built-in parallel port, emulated from
+Apple's Widget Firmware Specification 2.0 (May 1984) and the source of its firmware,
+revision 1-A.4.4 (`widgetsrc.zip`), both on Bitsavers under `pdf/apple/disk/widget/`.
+
+- **Handshake:** the ProFile's. It takes the ProFile's three commands too.
+- **Its own commands:** a first byte whose high nibble is the kind (1 diagnostic, 2
+  system) and low nibble how many bytes follow; the instruction; parameters; a check byte,
+  the ones' complement of the sum. Each has its own reply (`DEFS2`): Read ID `$02`, Read
+  Controller Status `$03`, Read Spare Table `$0F`, System Read `$22`, System Write `$23`
+  and `$27` after the last block. The other diagnostic commands reply the instruction + 2
+  and do nothing.
+- **System read** of n blocks: after each but the last, CMD falls again for another `$22`
+  and the next block; after the last, the `$01` of a drive waiting.
+- **System write** of n blocks: the first block follows the command with no handshake
+  (the firmware keeps the command 7 bytes before its write buffer, `Cmnd_Ptr`); then each
+  block is sent and CMD falls for a `$23`; after the last, `$27`, then the status.
+- **Identity**, Read ID or the ProFile read of `$FFFFFF`: `DeviceParams` of a Widget-10:
+  "Widget-10", device `$0001` `$00`, firmware `$1A44`, `$4C00` blocks, 532 bytes, 514
+  cylinders, 2 heads, 19 sectors, 76 spares possible.
+- **Spare table**, raw: as `Init_SprTbl` leaves it after a format: the password, the
+  table's two copies at the blocks `$1955` and `$32AA` as spares 25 and 50, the sector map,
+  the checksum. The Office System reads it before installing and refuses ("could not write
+  to the disk") when it is zeros. Format offset and interleave are guessed, 0 and 1.
+- **Read Controller Status** 5, the state registers: self-test passed, the drive ready.
+  The others are zeros but the standard status.
+- **Checked:** the Office System 3.1 installs onto a blank Widget from the five diskettes
+  (the installer erases it with 127-block system writes), starts from it, shows it as the
+  Internal Hard Disk, and switches off and on cleanly; LisaTest passes the Builtin Hard
+  Disk, with CPU, memory and diskette drive. The 2/5 installs and starts on a ProFile as
+  before.
+- **Open:** LisaTest fails the I/O board on the 2/10, at Clock/Calendar: its timer check
+  (the COPS timer set to 4 s) counts tenths with the keyboard VIA's timer 2, loaded with
+  500, and counts 2.1 s on the 2/10 against 3.9 on the 2/5; it fails the same at CPU/10.
+- **Starting LisaTest on a 2/10** with an installed Widget needs the startup menu; holding
+  a key or the button across the boot ROM's keyboard check did not get it here. With a
+  blank Widget the ROM stops at error 84 and Apple-2 starts the diskette.
+
 ### Speaker (`speaker.go`)
 
 The tone is VIA1's shift register shifting out free running under timer 2
@@ -547,17 +594,19 @@ Facts of the Office System found on the way:
     zeros, and the COPS replaces a byte left unread (see their sections): Xenix starts
     from the ProFile and gets its first key. Xenix's 10 MB answer is for the 2/10's
     Widget, and the card in slot 3 fails on its own (see Expansion slots).
+13. **Lisa 2/10 — done**, but for LisaTest's I/O board check. `-model 2/10`: the floppy
+    controller's ROM `$88`, the VIAs' fast timers, and the Widget, with its own commands
+    and spare table, on the built-in port (see Widget). The Sony is the same drive `$80`
+    as on the 2/5 (LisaEm and the boot ROM agree), not another one.
 
 ## Next
 
 1. **Release.** Confirm the window on a display (see milestone 5) and tag `v0.1.0`; the
    release workflow makes a draft with the Linux, Windows and macOS builds. Then perhaps
    a Homebrew formula in the tap, and its workflow, as izmac's.
-2. **Lisa 2/10.** A model table, as izmac's; the Widget on the internal parallel port,
-   with its own command set; the floppy controller ROM `$88` and its Sony wired as the
-   other drive.
-3. **Macintosh XL.** Boot ROM 3A, the screen kit's square pixels, and MacWorks, which
+2. **Macintosh XL.** Boot ROM 3A, the screen kit's square pixels, and MacWorks, which
    runs Mac software. It builds on the 2/10.
+3. **The 2/10's LisaTest I/O board check** (see Widget), and an activity for the 2/10.
 4. **Smaller gaps.**
    - The clock's year wraps after 1995 (0 is 1980), so the host's date shows wrong; the
      activities set the clock in 1985.

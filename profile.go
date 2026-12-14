@@ -54,6 +54,7 @@ const (
 	profileStatusSize = 4
 	profileBufferSize = profileStatusSize + profileTagSize + blockSize
 	profileCommandLen = 6
+	profileBlockLen   = profileTagSize + blockSize
 
 	profileSpareTable = 0xffffff
 
@@ -94,18 +95,31 @@ type profile struct {
 	port  *parallelPort
 	image *blockImage
 
+	// widget is the drive answering as the Widget of the Lisa 2/10, see
+	// widget.go
+	widget bool
+
 	state     profileState
 	reply     uint8
 	busyUntil uint64
 
-	command [profileCommandLen]uint8
+	// then is what the drive does once the reply is acknowledged and it has
+	// been busy, and next the reply when CMD next falls in profileSendData
+	// or profileSendStatus, with its own then
+	then     func()
+	next     uint8
+	nextThen func()
+
+	// command is the command; a Widget's can be longer, and the block to
+	// write of its system write follows it, into data
+	command [widgetCommandMax]uint8
 	cmdLen  int
 
 	// buffer is what goes to the Lisa, status first; data what comes from
 	// it to be written, tag first
 	buffer  [profileBufferSize]uint8
 	readAt  int
-	data    [profileTagSize + blockSize]uint8
+	data    [profileBlockLen]uint8
 	dataLen int
 
 	// What the Lisa has written to the VIA, as far as the drive cares
@@ -141,6 +155,20 @@ func openProfile(filename string, mb int) (*blockImage, error) {
 		return nil, fmt.Errorf("%v: %v blocks is no ProFile", filename, image.blocks)
 	}
 	return image, nil
+}
+
+// openWidget opens the image of a Widget, making a blank one of 10Mb if there
+// is no file
+func openWidget(filename string) (*blockImage, error) {
+	if _, err := os.Stat(filename); os.IsNotExist(err) {
+		image := newBlockImage(widgetBlocks, profileTagSize)
+		image.filename = filename
+		image.name = "Widget"
+		image.whole = isWholeImage(filename)
+		image.dirty = true
+		return image, image.flush()
+	}
+	return openProfile(filename, 10)
 }
 
 func (p *profile) attached() bool {
@@ -182,9 +210,12 @@ func (p *profile) viaWrite(reg uint8, value uint8) {
 	if reg == 1 {
 		switch p.state {
 		case profileGetCommand:
-			if p.cmdLen < profileCommandLen {
+			if p.cmdLen < p.commandLength() {
 				p.command[p.cmdLen] = value
 				p.cmdLen++
+			} else if p.widget && p.dataLen < len(p.data) {
+				p.data[p.dataLen] = value
+				p.dataLen++
 			}
 		case profileGetData:
 			if p.dataLen < len(p.data) {
@@ -238,20 +269,81 @@ func (p *profile) busByte() uint8 {
 	return 0
 }
 
+// commandLength is how many bytes of the command the drive keeps: the six
+// of the ProFile, or a Widget's own, which tells its length
+func (p *profile) commandLength() int {
+	if p.widget && p.cmdLen > 0 && p.command[0]>>4 != 0 {
+		return int(p.command[0]&0x0f) + 1
+	}
+	return profileCommandLen
+}
+
 func (p *profile) cmdLowered() {
 	switch p.state {
 	case profileGetCommand:
-		p.replyWith(p.command[0] + 2)
+		p.decode()
 	case profileGetData:
-		p.replyWith(profileReplyWrite)
-	case profileIdle, profileSendData, profileSendStatus:
-		p.replyWith(profileReplyReady)
+		p.replyWith(p.next, p.nextThen)
+	case profileSendData, profileSendStatus:
+		p.replyWith(p.next, p.nextThen)
+	case profileIdle:
+		p.replyReady()
 	}
 }
 
-func (p *profile) replyWith(reply uint8) {
+func (p *profile) replyWith(reply uint8, then func()) {
 	p.reply = reply
+	p.then = then
 	p.state = profileHandshake
+}
+
+// replyReady is the drive waiting for a command
+func (p *profile) replyReady() {
+	p.replyWith(profileReplyReady, func() {
+		p.cmdLen = 0
+		p.dataLen = 0
+		p.state = profileGetCommand
+	})
+}
+
+// sendThenReady leaves what is in the buffer for the Lisa to read, the
+// status only or all of it, and the drive ready for a command after it
+func (p *profile) sendThenReady(state profileState) {
+	p.state = state
+	p.next, p.nextThen = profileReplyReady, func() {
+		p.cmdLen = 0
+		p.dataLen = 0
+		p.state = profileGetCommand
+	}
+}
+
+// decode answers the command the Lisa has sent
+func (p *profile) decode() {
+	if p.widget && p.command[0]>>4 != 0 {
+		p.widgetCommand()
+		return
+	}
+	switch p.command[0] {
+	case profileCmdRead:
+		p.replyWith(profileCmdRead+2, func() {
+			p.readBlock(p.block())
+			p.sendThenReady(profileSendData)
+		})
+	case profileCmdWrite, profileCmdWriteVerify:
+		p.replyWith(p.command[0]+2, func() {
+			p.dataLen = 0
+			p.state = profileGetData
+			p.next, p.nextThen = profileReplyWrite, func() {
+				p.writeBlock(p.block())
+				p.sendThenReady(profileSendStatus)
+			}
+		})
+	default:
+		p.replyWith(p.command[0]+2, func() {
+			clear(p.buffer[:profileStatusSize])
+			p.sendThenReady(profileSendStatus)
+		})
+	}
 }
 
 func (p *profile) cmdRaised() {
@@ -264,7 +356,7 @@ func (p *profile) cmdRaised() {
 	}
 	p.state = profileBusy
 	delay := uint64(profileHandshakeCycles)
-	if p.reply == profileCmdRead+2 || p.reply == profileReplyWrite {
+	if p.reply != profileReplyReady {
 		delay = profileBlockCycles
 	}
 	p.busyUntil = p.port.lisa.cycles + delay
@@ -285,30 +377,10 @@ func (p *profile) tick() {
 	}
 
 	if p.state == profileBusy && p.port.lisa.cycles >= p.busyUntil {
-		p.busyDone()
+		// What the acknowledged reply called for
+		p.readAt = 0
+		p.then()
 		p.port.update()
-	}
-}
-
-// busyDone does what the reply that was acknowledged called for
-func (p *profile) busyDone() {
-	p.readAt = 0
-	switch p.reply {
-	case profileReplyReady:
-		p.cmdLen = 0
-		p.state = profileGetCommand
-	case profileCmdRead + 2:
-		p.readBlock()
-		p.state = profileSendData
-	case profileCmdWrite + 2, profileCmdWriteVerify + 2:
-		p.dataLen = 0
-		p.state = profileGetData
-	case profileReplyWrite:
-		p.writeBlock()
-		p.state = profileSendStatus
-	default:
-		clear(p.buffer[:profileStatusSize])
-		p.state = profileSendStatus
 	}
 }
 
@@ -316,10 +388,11 @@ func (p *profile) block() int {
 	return int(p.command[1])<<16 | int(p.command[2])<<8 | int(p.command[3])
 }
 
-func (p *profile) readBlock() {
+func (p *profile) readBlock(block int) {
 	clear(p.buffer[:])
-	block := p.block()
 	switch {
+	case block == profileSpareTable && p.widget:
+		p.widgetIdentity(p.buffer[profileStatusSize:])
 	case block == profileSpareTable:
 		p.spareTable(p.buffer[profileStatusSize:])
 	case block >= p.image.blocks:
@@ -331,9 +404,8 @@ func (p *profile) readBlock() {
 	}
 }
 
-func (p *profile) writeBlock() {
+func (p *profile) writeBlock(block int) {
 	clear(p.buffer[:profileStatusSize])
-	block := p.block()
 	if block >= p.image.blocks || p.image.readOnly {
 		p.buffer[3] |= 0x40
 		return

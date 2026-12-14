@@ -9,10 +9,10 @@ It runs the real boot ROM and the real software: the Lisa 2/5 with its
 processor, memory management unit, video and sound, the keyboard and the mouse
 with the clock and the parameter memory, the Sony diskette drive, and ProFile
 hard disks, on the built-in parallel port and on Apple's 2-port parallel card
-in the expansion slots. The serial ports talk to files or to the network, and an
-ImageWriter on a serial or parallel port turns what the Lisa prints into
-images. The Lisa Office System, the Workshop, BASIC-Plus, Xenix, LisaTest and
-CP/M-68K run on it.
+in the expansion slots; and the Lisa 2/10, with its Widget hard disk inside.
+The serial ports talk to files or to the network, and an ImageWriter on a
+serial or parallel port turns what the Lisa prints into images. The Lisa Office
+System, the Workshop, BASIC-Plus, Xenix, LisaTest and CP/M-68K run on it.
 
 The development was assisted by Claude Code, based on the architecture of my
 previous emulator [izmac](https://github.com/ivanizag/izmac).
@@ -46,6 +46,9 @@ Then use it with just the ProFile:
 ```bash
 izlisa -profile lisa.dc42
 ```
+
+For a Lisa 2/10, with the hard disk inside, it is `-model 2/10 -widget lisa.dc42`
+in place of `-profile lisa.dc42`.
 
 Click the window to use the mouse, and right click to give it back. Alt is the
 Apple key, and diskette images go in by dropping them on the window.
@@ -99,6 +102,8 @@ activities, with an `Album` of screenshots.
   [Lisa Boot ROM Manual](https://bitsavers.org/pdf/apple/lisa/Lisa_Boot_ROM_Manual_V1.3_Feb84.pdf)
 - [LisaEm](https://github.com/arcanebyte/lisaem), read for the facts the
   manuals leave out, such as the ProFile's replies
+- The [Widget Firmware Specification](https://bitsavers.org/pdf/apple/disk/widget/)
+  and the source of the Widget's firmware, for the 2/10's hard disk
 
 While running, izlisa optionally fetches from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
 - The boot ROM revision H, from `firmware/`

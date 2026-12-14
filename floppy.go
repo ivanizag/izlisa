@@ -112,9 +112,12 @@ const (
 	fdIntDone    = 1 << 2
 	fdIntSummary = 1 << 3
 
-	sonyDrive        = 0x80
-	romVersionLisa2  = 0xa8
-	driveTypeOneSony = 1
+	sonyDrive       = 0x80
+	romVersionLisa2 = 0xa8
+	// The 2/10's: its bits 5 and 6 clear, for "fast timers and an internal
+	// disk", which the boot ROM's SETTYPE reads as system type 3
+	romVersionLisa210 = 0x88
+	driveTypeOneSony  = 1
 
 	// How long the controller takes to take a command, and to carry out a
 	// read or a write. A real sector takes some tens of milliseconds, here
@@ -173,6 +176,9 @@ func (f *floppyController) reset() {
 	f.shared[fdDriveType] = driveTypeOneSony
 	f.shared[fdSelfTest] = 0
 	f.shared[fdRomVer] = romVersionLisa2
+	if f.lisa.config.Model == Model210 {
+		f.shared[fdRomVer] = romVersionLisa210
+	}
 	f.shared[fdMotor] = 0xff
 	f.shared[fdDriveOK] = 0xff
 	f.shared[fdDiskIn] = 0

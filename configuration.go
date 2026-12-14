@@ -6,8 +6,18 @@ import (
 	"time"
 )
 
+// The models
+const (
+	Model25  = "2/5"
+	Model210 = "2/10"
+)
+
 // Configuration is what the machine is built from
 type Configuration struct {
+	// Model is the Lisa: "2/5", with the ProFile on its built-in parallel
+	// port, or "2/10", with the Widget inside on that port
+	Model string
+
 	RomFile   string
 	RamKb     int
 	Trace     bool
@@ -15,6 +25,9 @@ type Configuration struct {
 	Profile   string
 	ProfileMb int
 	PramFile  string
+
+	// Widget is the image of the hard disk inside the Lisa 2/10
+	Widget string
 
 	// SerialA and SerialB are what is on the host side of the two serial
 	// ports, see serialPorts.go
@@ -38,6 +51,7 @@ type Configuration struct {
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
 func NewConfiguration() *Configuration {
 	return &Configuration{
+		Model:     Model25,
 		RomFile:   DefaultRomFile,
 		RamKb:     1024,
 		ProfileMb: 10,
@@ -49,6 +63,8 @@ func NewConfiguration() *Configuration {
 
 // AddFlags adds the options common to every frontend
 func (c *Configuration) AddFlags(fs *flag.FlagSet) {
+	fs.StringVar(&c.Model, "model", c.Model,
+		"the Lisa: 2/5, with a ProFile on its parallel port, or 2/10, with the Widget inside")
 	fs.StringVar(&c.RomFile, "rom", c.RomFile,
 		"boot ROM, a 16Kb image; the revision H is downloaded if missing")
 	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
@@ -59,6 +75,8 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 			"its disk and puts it back, see doc/plan.md")
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
+	fs.StringVar(&c.Widget, "widget", c.Widget,
+		"the Lisa 2/10's hard disk image, Disk Copy 4.2 or bare; made blank if missing")
 	fs.StringVar(&c.ParallelPrinter, "parallel-printer", c.ParallelPrinter,
 		"an ImageWriter on the built-in parallel port in place of the ProFile:\n"+
 			"the prefix of its PNG pages")
@@ -87,6 +105,19 @@ func (c *Configuration) AddFiles(files []string) {
 
 // Validate checks the options
 func (c *Configuration) Validate() error {
+	switch c.Model {
+	case Model25:
+		if c.Widget != "" {
+			return fmt.Errorf("the Widget is in the Lisa 2/10: add -model 2/10")
+		}
+	case Model210:
+		if c.Profile != "" || c.ParallelPrinter != "" {
+			return fmt.Errorf("the Lisa 2/10's parallel port is for its Widget: " +
+				"put the ProFile or the printer on a card, as -slot1 parallel,lower=profile:FILE")
+		}
+	default:
+		return fmt.Errorf("the model is 2/5 or 2/10, not %v", c.Model)
+	}
 	if c.ProfileMb != 5 && c.ProfileMb != 10 {
 		return fmt.Errorf("the ProFile is 5 or 10 Mb, not %v", c.ProfileMb)
 	}
