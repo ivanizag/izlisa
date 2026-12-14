@@ -153,7 +153,7 @@ func installWorkshop(t *testing.T, album *Album) string {
 	}
 
 	// Started up from the diskette
-	o.Run(1500)
+	o.Run(3000)
 	must(t, o.Chord("Apple+3"))
 	o.Run(300)
 	must(t, o.Chord("Apple+2"))

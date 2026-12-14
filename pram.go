@@ -17,8 +17,14 @@ the indexes $B0 to $FF of the shared RAM, 80 bytes.
 
 It is kept in a file between runs, read as the emulator starts and written
 back as it stops if it changed. Without a file the Lisa starts with it
-blank, as with a flat battery: the ROM finds the checksum wrong and the
-Office System asks for the startup disk again.
+blank, as with a flat battery: the ROM finds the checksum wrong and starts
+up from the ProFile, its device 2, if one answers.
+
+Blank is all $FF, not zeros: zeros pass the ROM's checksum, a sum that must
+come to 0, and say the startup device 0, the upper Twiggy drive, which a
+Lisa 2 takes as its ProFile too, but with 0 as the boot device in $1B3. The
+boot code of Xenix knows the ProFile by the 2, and stops with error 75 on
+anything else.
 */
 
 // DefaultPramFile is where the parameter memory is kept if not told
@@ -30,6 +36,9 @@ const (
 	pramSize  = pramEnd - pramStart
 )
 
+// pramBlank is a byte of a parameter memory that lost its battery
+const pramBlank = 0xff
+
 type parameterMemory struct {
 	filename string
 	saved    [pramSize]uint8
@@ -39,6 +48,10 @@ type parameterMemory struct {
 // missing file is a blank memory.
 func (f *floppyController) loadPram(filename string) error {
 	f.pram.filename = filename
+	for i := range f.pram.saved {
+		f.pram.saved[i] = pramBlank
+		f.shared[pramStart+i] = pramBlank
+	}
 	if filename == "" {
 		return nil
 	}

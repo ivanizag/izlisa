@@ -49,3 +49,28 @@ func TestParameterMemoryUnchangedIsNotWritten(t *testing.T) {
 		t.Error("a blank, unchanged parameter memory was written")
 	}
 }
+
+// The ROM's VFYCHKSM over the words of the system's area, $FCC181 on:
+// added, rotated left, and 0 at the end if valid
+func pramChecksumValid(shared []uint8) bool {
+	sum := uint16(0)
+	for i := 0xc0; i < pramEnd; i += 2 {
+		sum += uint16(shared[i])<<8 | uint16(shared[i+1])
+		sum = sum<<1 | sum>>15
+	}
+	return sum == 0
+}
+
+func TestBlankParameterMemoryIsInvalid(t *testing.T) {
+	l := testLisa(t)
+	if err := l.floppy.loadPram(""); err != nil {
+		t.Fatal(err)
+	}
+	if pramChecksumValid(l.floppy.shared[:]) {
+		t.Error("the ROM takes a blank parameter memory as valid")
+	}
+	var zeros [floppySharedSize]uint8
+	if !pramChecksumValid(zeros[:]) {
+		t.Error("the checksum is not the ROM's: zeros pass it")
+	}
+}

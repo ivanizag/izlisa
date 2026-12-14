@@ -19,11 +19,11 @@ func lisaTestScreenshots(t *testing.T) {
 	l := buildTestLisa(t, config)
 	o := operator.New(l)
 
-	// The boot menu, and the diskette
-	o.Run(1500)
-	must(t, album.Screenshot(l, "boot-menu"))
-	must(t, o.Chord("Apple+2"))
-	o.Run(3000)
+	// The self-test, and then the diskette, as there is no ProFile and the
+	// parameter memory is blank
+	o.Run(600)
+	must(t, album.Screenshot(l, "self-test"))
+	o.Run(2400)
 	must(t, album.Screenshot(l, "menu"))
 
 	// The short test: the diskette drive tested, the ProFile not, as
@@ -45,8 +45,6 @@ func lisaTestScreenshots(t *testing.T) {
 	// The service level, again from the start: one board at a time
 	l = buildTestLisa(t, config)
 	o = operator.New(l)
-	o.Run(1500)
-	must(t, o.Chord("Apple+2"))
 	o.Run(3000)
 	must(t, o.Chord("Apple+Shift+S"))
 	o.Run(600)

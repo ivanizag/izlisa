@@ -220,6 +220,14 @@ CRDY high, set DDRA=0. When the reset line is released, the COPS sends $80 and t
 ID: $BF is the final US keyboard, and the ROM masks it with $3F. Commands, reset codes,
 mouse (`00 dx dy`) and clock (`80 Ey dd dh hm ms st`) are documented in `cops.go`.
 
+The queue hands a byte over once the last one is read, with a gap after the read too: a
+program that reads port A and then clears CA1 itself would otherwise lose a byte that came
+in between. But a real COPS doesn't wait for the read, so a byte left unread for 2 ms is
+replaced by the next. That matters after the reset the ROM gives the COPS just before it
+boots. Nobody reads that reset report, so port A ends up holding the keyboard ID, not the
+$80. Xenix's boot program sign-extends what it reads, takes a $80 for the $00 of a mouse
+report, and then swallowed the ID and the first key typed.
+
 ### Clock (`clock.go`)
 
 The COPS keeps the date: a year nibble (0–15 from 1980), the day of the year, hours,
@@ -352,7 +360,11 @@ nibble: 0 or 2 the hard disk on a Lisa 2, 1 the Sony, 3–4 slot 1, 5–7 slot 2
 slot 3. With a bad checksum the ROM boots the ProFile if one answers, else the floppy.
 
 It is kept in `izlisa_pram.bin`, or the file `-pram` names; `-pram ""` starts with
-a blank memory each time, as with a flat battery.
+a blank memory each time, as with a flat battery. Blank is all `$FF`. Zeros would pass
+the checksum and say device 0, which the ROM boots as the ProFile but writes to
+`BOOTDVCE` as 0. Xenix's boot code reads the ProFile through the ROM only when
+`BOOTDVCE` is 2; otherwise it calls a read routine it expects on the stack, and it
+stopped with error 75.
 
 **The Office System keeps a copy of the parameter memory on its startup disk** and puts
 it back at every start. The Office System 1 diskette on Bitsavers has the copy of the
@@ -413,7 +425,11 @@ error 10738 when it boots from a card it was not told about.
 error 93: the routine starts a T1 interrupt and lowers the mask to 3 with `MOVE #$2300,SR`,
 which keeps out the level 3 of slot 3, so its handler never runs. The card's code, the
 hardware manual and LisaEm agree on level 3 for slot 3, and Apple's card manual says the
-card goes in slot 2 or 3, so something here is not as on the real machine; unresolved.
+card goes in slot 2 or 3. A 68000 takes an interrupt only above its mask, though, so a
+level 3 interrupt can't get past `#$2300`. The card's code picks its vector from the
+slot's address: $74, $70 and $6C, the autovectors of 5, 4 and 3. With this card ROM,
+341-0193-A, the status check can't pass in the slot at $FC8000 on a real Lisa either.
+The card manual's slot numbers may not be the ROM's. Left as is.
 
 ### Printers (`printer.go`, `imagewriter/`)
 
@@ -519,7 +535,7 @@ Facts of the Office System found on the way:
    rate, the Lisa's clocks, the decoding at $D200, and the host side; LisaTerminal talks
    to a TCP server both ways.
 10. **2-port parallel card — done**, in slots 1 and 2; slot 3 fails the card's status
-    check (see Expansion slots).
+    check, as the card's own code would on a real Lisa (see Expansion slots).
 11. **ImageWriter — done.** izmac's decoder, copied, with the Lisa's `ESC g`; on a
     serial port or a parallel one. LisaWrite prints a page to it on Serial B and on the
     card's upper connector.

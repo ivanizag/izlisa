@@ -37,7 +37,7 @@ func installOfficeSystem(t *testing.T, album *Album) string {
 	}
 
 	// The ROM's self test, and then the ProFile, blank: error 84
-	o.Run(1500)
+	o.Run(3000)
 	snap("blank-profile")
 
 	// Startup From, and the diskette

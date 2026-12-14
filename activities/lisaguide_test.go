@@ -109,7 +109,7 @@ func lisaGuideScreenshots(t *testing.T) {
 		topicMoreFiling   = 142
 		topicSummaries    = 157
 		pageFrames        = 600
-		startFrames       = 3000
+		startFrames       = 3600
 		welcomeWaitFrames = 1800
 	)
 

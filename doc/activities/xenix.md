@@ -15,12 +15,10 @@ Xenix 3.0 on a ProFile from its eight diskettes, starts it and logs in.
   `disk07.dc42`, the operating system. The `devsys` and `textproc` diskettes
   next to them are the development and text processing sets, which this page
   does not install.
-- **A blank 5 MB ProFile.** Xenix asks for the size of the disk, 5 or 10 MB,
-  but in izlisa only the 5 MB one works: on a 10 MB ProFile, making the file
-  system fails with "mkfs: write error: 16406", and I have not found out why.
+- **A blank ProFile**, the one izlisa makes when the file is missing.
 
 ```bash
-izlisa -profilesize 5 -profile xenix.dc42 boot.dc42
+izlisa -profile xenix.dc42 boot.dc42
 ```
 
 The keyboard of the Lisa has no Control key: in Xenix, **the Apple key is
@@ -28,16 +26,14 @@ Control**.
 
 ## The boot program
 
-1. **The ProFile is blank: press Apple-3**, Startup From, **and Apple-2** to
-   start up from the diskette. The boot program of Xenix asks what to start.
+1. **The ProFile is blank, and the boot ROM says so: press Apple-3**,
+   Startup From, **and Apple-2** to start up from the diskette. The boot
+   program of Xenix asks what to start.
 
    ![boot](images/xenix/boot.png)
 
 2. **Type `fd(2,0)xenix` and press Return**: the kernel `xenix` on the
    diskette, `fd`, in the drive 2, the Sony. (Return alone starts the same.)
-
-   In izlisa the boot program misses the first key pressed: press Backspace
-   first, which does nothing on an empty line.
 
    ![The kernel to start](images/xenix/boot-floppy-kernel.png)
 
@@ -50,7 +46,10 @@ Control**.
 ## The ProFile
 
 1. **Type `hdinit`.** It warns that it erases the disk: **type `y`**, and then
-   **`5`** for the size of the ProFile.
+   **`5`** for the size of the disk, even for a 10 MB ProFile. The 10 is for
+   the 10 MB Widget of the Lisa 2/10: on the Lisa 2/5 the kernel keeps to the
+   5 MB of a ProFile, and with 10 making the file system fails ("mkfs: write
+   error").
 
    ![hdinit](images/xenix/hdinit.png)
 
@@ -61,14 +60,12 @@ Control**.
 
 ## Installing the system
 
-1. **Switch the Lisa off and on**, with the boot diskette still in. Start up
-   from the diskette as before, but this time **type `pf(0,0)xenix`**: the
-   kernel that hdinit put on the ProFile, `pf`.
+1. **Take the diskette out and switch the Lisa off and on.** The boot ROM
+   now starts up from the ProFile, with the boot program hdinit put there.
+   It would still start the kernel on the diskette: **type `pf(0,0)xenix`**,
+   the one on the ProFile, `pf`.
 
-   In izlisa, starting up from the ProFile itself, with the boot ROM, ends in
-   its error 75: the boot diskette is the way in.
-
-   ![The ProFile kernel](images/xenix/boot-profile-kernel.png)
+   ![The ProFile kernel](images/xenix/boot-profile.png)
 
 2. **Xenix asks whether /usr goes on a second ProFile: type `n`.**
 
@@ -79,16 +76,12 @@ Control**.
 
    ![First floppy](images/xenix/first-floppy.png)
 
-4. **The boot diskette is still in the drive**, and Xenix doesn't eject it
-   by itself. **Type `y`**: it reads it, says it is not part of the set
-   ("directory checksum error"), and ejects it.
-
-5. **Put in `disk01`, by dropping it on the window, and type `y`**; and so on
+4. **Put in `disk01`, by dropping it on the window, and type `y`**; and so on
    up to `disk07`. Each is read with tar, file by file, and ejected.
 
    ![Extracting](images/xenix/extracting.png)
 
-6. **After disk07, type `n`**, no more diskettes; and **`n`** to the
+5. **After disk07, type `n`**, no more diskettes; and **`n`** to the
    development set and **`n`** to the text processing set. The installation is
    complete, and the system shuts down.
 
@@ -96,8 +89,9 @@ Control**.
 
 ## Using Xenix
 
-1. **Switch the Lisa off and on**, put in the boot diskette, and start
-   `pf(0,0)xenix` from the boot program as before.
+1. **Switch the Lisa off and on**, and start `pf(0,0)xenix` from the boot
+   program as before. (Return alone does it too now: the installed boot
+   program starts the ProFile's kernel.)
 
 2. **Press Apple-D**, Control-D, to start the system normally. It asks for
    the time: **press Return** to keep it.

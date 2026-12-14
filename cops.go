@@ -77,6 +77,10 @@ const (
 	// copsByteGap is the least time between two bytes to the processor
 	copsByteGap = 200 * CPUClockHz / 1_000_000
 
+	// copsByteTime is how long a byte stays on the port unread before the
+	// next replaces it
+	copsByteTime = 2 * CPUClockHz / 1000
+
 	// copsMouseTick is the unit of the mouse report interval, 4ms
 	copsMouseTick = 4 * CPUClockHz / 1000
 )
@@ -107,6 +111,11 @@ type cops struct {
 	mouseDy       int
 
 	clock copsClock
+
+	// handedOver is set while the byte last handed over, at handedOverAt,
+	// is not read
+	handedOver   bool
+	handedOverAt uint64
 
 	// poweredOff is set when the system asks the COPS to switch it off
 	poweredOff bool
@@ -225,10 +234,30 @@ func (c *cops) tick() {
 		c.reportMouse()
 	}
 
-	// A byte is handed over when the last one has been read: reading the
-	// port A clears the CA1 flag
+	/*
+		A byte is handed over when the last one has been read, reading the
+		port A clears the CA1 flag, and a gap after: a program that reads the
+		port and then clears the flag itself would lose a byte that came
+		between the two.
+
+		The COPS doesn't wait for the read, though: a byte left unread for
+		its time is replaced by the next, as the port shows what the COPS
+		drives. It matters after a reset that nobody reads: the ROM resets
+		the COPS before it boots and leaves the $80 of the reset report
+		there, and the keyboard id that follows takes its place. Xenix's boot
+		program, if it got the $80, would take it for the $00 of a mouse
+		report, as it sign-extends it, and the id and the first key typed
+		for the movement.
+	*/
 	const ifrCA1 = 1 << 1
-	if len(c.queue) == 0 || now < c.nextByteAt || via.Read(13)&ifrCA1 != 0 {
+	if c.handedOver {
+		if via.Read(13)&ifrCA1 != 0 && now < c.handedOverAt+copsByteTime {
+			return
+		}
+		c.handedOver = false
+		c.nextByteAt = max(c.nextByteAt, now+copsByteGap)
+	}
+	if len(c.queue) == 0 || now < c.nextByteAt {
 		return
 	}
 	via.SetInputA(c.queue[0])
@@ -236,6 +265,8 @@ func (c *cops) tick() {
 	active := c.pcr&0x01 != 0
 	via.SetCA1(!active)
 	via.SetCA1(active)
+	c.handedOver = true
+	c.handedOverAt = now
 	c.nextByteAt = now + copsByteGap
 }
 

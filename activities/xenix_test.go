@@ -34,50 +34,38 @@ func xenixDiskette(t *testing.T, n int) string {
 /*
 xenixScreenshots is Lisa Xenix 3.0: started from its boot diskette, a 5Mb
 ProFile initialized and the operating system installed on it from seven
-diskettes, and then started up from the ProFile, logged in to and used
+diskettes, started up from the ProFile, and then logged in to and used
 */
 func xenixScreenshots(t *testing.T) {
 	album := NewAlbum(filepath.Join(activityImages, "xenix"))
 	config := testConfig(t)
 	config.Profile = filepath.Join(t.TempDir(), "xenix.dc42")
-	config.ProfileMb = 5
 	config.Diskettes = []string{xenixDiskette(t, 0)}
 	l := buildTestLisa(t, config)
 	o := operator.New(l)
 	snap := func(name string) { must(t, album.Screenshot(l, name)) }
-	// restart is switching off and on, with the boot diskette in the drive
+	// restart is switching off and on, with the drive empty: the boot ROM
+	// starts up from the ProFile, and its boot program asks what to start
 	restart := func() {
 		must(t, l.Flush())
-		config.Diskettes = []string{xenixDiskette(t, 0)}
+		config.Diskettes = nil
 		l = buildTestLisa(t, config)
 		o = operator.New(l)
+		o.Run(2400)
 	}
 	typed := func(text string, frames int) {
 		must(t, o.TypeString(text))
 		o.Run(frames)
 	}
-	// The first key after the boot program starts goes nowhere: a
-	// Backspace, which does nothing on an empty line, takes its place. A
-	// Return would not do: on an empty line it starts fd(2,0)xenix.
-	firstKey := func() {
-		must(t, o.Chord("Backspace"))
-		o.Run(300)
-	}
-	bootFromProfile := func() {
-		firstKey()
-		typed("pf(0,0)xenix", 300)
-		snap("boot-profile-kernel")
-		typed("\n", 9000)
-	}
 
-	// Started up from the diskette: the boot program, and its kernel
-	o.Run(1500)
+	// Started up from the diskette, as the ProFile is blank: the boot
+	// program, and its kernel
+	o.Run(3000)
 	must(t, o.Chord("Apple+3"))
 	o.Run(300)
 	must(t, o.Chord("Apple+2"))
 	o.Run(3000)
 	snap("boot")
-	firstKey()
 	typed("fd(2,0)xenix", 300)
 	snap("boot-floppy-kernel")
 	typed("\n", 9000)
@@ -90,21 +78,16 @@ func xenixScreenshots(t *testing.T) {
 	typed("5\n", 18000)
 	snap("hdinit-done")
 
-	// The system installed on it, started from its kernel on the ProFile
+	// The system installed on it, started from the ProFile: its boot
+	// program, from the kernel on it, pf(0,0)xenix
 	restart()
-	o.Run(1500)
-	must(t, o.Chord("Apple+3"))
-	o.Run(300)
-	must(t, o.Chord("Apple+2"))
-	o.Run(3000)
-	bootFromProfile()
+	typed("pf(0,0)xenix", 300)
+	snap("boot-profile")
+	typed("\n", 9000)
 	snap("installation")
 	typed("n\n", 3000)
 	typed("y\n", 3000)
 	snap("first-floppy")
-	// The boot diskette is still in: tar reads it, finds it is not one of
-	// the set, and it comes out
-	typed("y\n", 3000)
 	for n := 1; n <= 7; n++ {
 		must(t, o.FeedDiskette(60, xenixDiskette(t, n)))
 		o.Run(600)
@@ -120,14 +103,9 @@ func xenixScreenshots(t *testing.T) {
 	typed("n\n", 3000)
 	snap("installed")
 
-	// Xenix, from the ProFile, through the boot diskette again
+	// Xenix, from the ProFile
 	restart()
-	o.Run(1500)
-	must(t, o.Chord("Apple+3"))
-	o.Run(300)
-	must(t, o.Chord("Apple+2"))
-	o.Run(3000)
-	bootFromProfile()
+	typed("pf(0,0)xenix\n", 9000)
 	snap("control-d")
 	must(t, o.Chord("Apple+D"))
 	o.Run(3000)

@@ -19,13 +19,14 @@ izlisa 077-0140_lisa2_sys_dia_3.0.dc42
 
 ## The short test
 
-1. **The Lisa tests itself and shows the diskette to start from.** Without a
-   ProFile there is nothing else.
+1. **The Lisa tests itself and starts up from the diskette.** With no
+   ProFile and a blank parameter memory, as a Lisa with a flat battery has,
+   the diskette is where it starts. (If the startup menu shows up instead,
+   press Apple-2, Alt-2, for the diskette.)
 
-   ![Startup From](images/lisatest/boot-menu.png)
+   ![The self-test](images/lisatest/self-test.png)
 
-2. **Press Apple-2** (Alt-2). LisaTest offers the short test or the
-   overnight one.
+2. **LisaTest offers the short test or the overnight one.**
 
    ![LisaTest](images/lisatest/menu.png)
 
@@ -48,8 +49,7 @@ izlisa 077-0140_lisa2_sys_dia_3.0.dc42
 
 ## The service level
 
-1. **Start again, press Apple-2, and at the menu of LisaTest press
-   Apple-Shift-S.** The menu bar has one menu now, Options.
+1. **Start again, and at the menu of LisaTest press Apple-Shift-S.** The menu bar has one menu now, Options.
 
    ![Options](images/lisatest/options.png)
 
