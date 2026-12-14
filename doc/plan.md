@@ -501,24 +501,26 @@ Facts of the Office System found on the way:
 3. **Floppy — done.** *Result:* with no disk the self-test passes and the ROM shows the
    boot menu ("STARTUP FROM", the diskette as Command-2). With
    `077-0140_lisa2_sys_dia_3.0.dc42` from bitsavers `bits/Apple/Lisa/diagnostics/`,
-   Command-2 boots LisaTest to its menu. Writing is unit-tested only so far.
+   Command-2 boots LisaTest to its menu. Writing is used since by the activities: the
+   Office System writes to its diskettes, and LisaGuide to its own.
 4. **ProFile — done.** *Result:* the Office System 3.1 installer, booted from diskette 1
    with a blank ProFile attached, finds the drive, initialises it, copies the five
    diskettes and makes it the startup disk. A new run with only the ProFile boots Office
    System 3.1 to its desktop. The install, scripted in the headless frontend, takes about
    34,500 frames (16 seconds of host time). Getting there also needed the floppy
    controller's shared RAM bytes above.
-5. **ebiten frontend — written, not yet run on a display.** `frontend/lisaebiten`: a
-   Lisa frame per ebiten update (both 60 Hz), each pixel drawn 2×3, the mouse captured
-   and its movement halved both ways (the Office System moves 1 pixel across and 2/3 of
-   a line down per count), keys mapped by position from the ROM's AsciiTable, Alpha
-   Lock on caps lock as a locking key, diskettes by drag and drop, and closing the
-   window pressing the power switch. Checked headless: the power switch at the desktop
-   shuts the Office System down and powers off in under 1200 frames, and it then boots
-   cleanly again. Later: the sound through ebiten audio, with izmac's resampling
-   stream (copied), and the keyboard drawn under the screen with F9, as izmac's, its layout in
-   `frontend/lisalayout` (tested without a display).
-6. **Timing.** The wait states of the shared memory, CRDY off the scan lines, and the
+5. **ebiten frontend — done.** `frontend/lisaebiten`: a Lisa frame per ebiten update
+   (both 60 Hz), each pixel drawn 2×3, the mouse captured and its movement halved both
+   ways (the Office System moves 1 pixel across and 2/3 of a line down per count), keys
+   mapped by position from the ROM's AsciiTable, Alpha Lock on caps lock as a locking
+   key, diskettes by drag and drop, closing the window pressing the power switch, the
+   title showing the speed in MHz. The sound goes through ebiten audio with izmac's
+   resampling stream (copied), and F9 draws the keyboard under the screen, its layout in
+   `frontend/lisalayout`. Run on a display: LisaTest's short test. Not yet confirmed
+   there: the pointer's speed, the sound, typing punctuation, the F9 keyboard, and the
+   shutdown on closing (checked headless: the Office System powers off in under 1200
+   frames and boots cleanly again).
+6. **Timing — done.** The wait states of the shared memory, CRDY off the scan lines, and the
    reset on a double bus fault. Checked: the full install from the five diskettes, then
    "Start Up", which restarts the Lisa and boots it from the ProFile to the desktop;
    LisaTest from its diskette; the beep's 125 ms.
@@ -528,9 +530,10 @@ Facts of the Office System found on the way:
    number decoded as LisaTest does, the forced soft and hard errors and the error latch's
    format, the bus timeout, the I/O and E clock wait states, composite sync and the video
    bit, the COPS clock, and the floppy controller's `$88`, `$84` and even byte writes.
-8. **Activities — done.** Eight pages in `doc/activities`, each with a test that makes
-   its pictures: installing the Office System, first steps, LisaWrite, LisaCalc with
-   LisaGraph, LisaDraw, LisaProject, LisaList and LisaTest.
+8. **Activities — done.** Pages in `doc/activities`, each with a test that makes its
+   pictures: installing the Office System, LisaGuide, first steps, LisaWrite, LisaCalc
+   with LisaGraph, LisaDraw, LisaProject, LisaList, printing, two ProFiles, the Workshop
+   with Pascal, BASIC, Xenix and LisaTest.
 9. **Serial ports — done.** The asynchronous receiver with its FIFO, interrupts and baud
    rate, the Lisa's clocks, the decoding at $D200, and the host side; LisaTerminal talks
    to a TCP server both ways.
@@ -539,4 +542,27 @@ Facts of the Office System found on the way:
 11. **ImageWriter — done.** izmac's decoder, copied, with the Lisa's `ESC g`; on a
     serial port or a parallel one. LisaWrite prints a page to it on Serial B and on the
     card's upper connector.
-12. **Later:** the Widget (2/10), the Mac XL (3A + MacWorks).
+12. **The bugs the activities found — done.** A blank parameter memory is $FF, not
+    zeros, and the COPS replaces a byte left unread (see their sections): Xenix starts
+    from the ProFile and gets its first key. Xenix's 10 MB answer is for the 2/10's
+    Widget, and the card in slot 3 fails on its own (see Expansion slots).
+
+## Next
+
+1. **Release.** Confirm the window on a display (see milestone 5) and tag `v0.1.0`; the
+   release workflow makes a draft with the Linux, Windows and macOS builds. Then perhaps
+   a Homebrew formula in the tap, and its workflow, as izmac's.
+2. **Lisa 2/10.** A model table, as izmac's; the Widget on the internal parallel port,
+   with its own command set; the floppy controller ROM `$88` and its Sony wired as the
+   other drive.
+3. **Macintosh XL.** Boot ROM 3A, the screen kit's square pixels, and MacWorks, which
+   runs Mac software. It builds on the 2/10.
+4. **Smaller gaps.**
+   - The clock's year wraps after 1995 (0 is 1980), so the host's date shows wrong; the
+     activities set the clock in 1985.
+   - The NMI key, Apple-Shift-Enter into the debugger (`cops.go`).
+   - Keyboards other than US: what the ID's top bits mean.
+   - Unconfirmed: the mouse report period, and the MMU's limits at the edge of stack
+     segments.
+5. **More activities.** LisaTerminal on a serial port to a TCP server; two Lisas on
+   serial; other software on Bitsavers if its images work.
