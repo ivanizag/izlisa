@@ -23,6 +23,9 @@ disks come from [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/):
 - **The Lisa Workshop 3.0**, from
   [`workshop_3.0`](https://bitsavers.org/bits/Apple/Lisa/workshop_3.0/),
   the development system, on nine diskettes.
+- **BASIC-Plus 2.0**, from
+  [`basic-plus_2.0`](https://bitsavers.org/bits/Apple/Lisa/basic-plus_2.0/),
+  on four diskettes.
 
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
@@ -104,6 +107,14 @@ page that comes out of the ImageWriter, which izlisa writes as a picture.
 
 Apple's development system, on a ProFile of its own: a program written in its
 editor, compiled, linked with the library of Pascal, and run.
+## Programming
+
+### [BASIC on the Lisa](basic.md)
+
+<a href="basic.md"><img src="images/basic/run.png" width="320" alt="A BASIC program run on the Lisa"></a>
+
+BASIC-Plus and the Workshop it comes with, installed on a ProFile: a program
+of numbered lines typed in, run, and saved.
 
 ## The machine
 
