@@ -415,6 +415,23 @@ which keeps out the level 3 of slot 3, so its handler never runs. The card's cod
 hardware manual and LisaEm agree on level 3 for slot 3, and Apple's card manual says the
 card goes in slot 2 or 3, so something here is not as on the real machine; unresolved.
 
+### Printers (`printer.go`, `imagewriter/`)
+
+izmac's ImageWriter decoder, copied: bytes in, PNG pages out at 144 dots to the inch,
+a page when the paper has gone past it or at the end. On a serial port it sits on the
+SCC's transmitter, with DCD up and CTS down (LisaEm's lines for its ImageWriter; the
+driver takes CTS up as "wait"). On a parallel port, from LisaEm's ADMP: OCD low, BSY
+high, a byte taken at every write to port A while the port is enabled, acknowledged by a
+pulse on CA1.
+
+The Office System's driver, read off the wire: a line of CAN, then `ESC E ESC T16 ESC f
+ESC > SI ESC " ESC Y ESC o`, and per strip `ESC P SI ESC < ESC f ESC Tnn LF ESC Fnnnn
+ESC gnnn` and the graphics. `ESC g` is three digits counting eights of bytes, where the
+Mac sends `ESC G` and four; the pitch is the proportional elite, 160 dots across, and the
+paper moves a 144th between two passes of a strip. Preferences, Connect Devices, says
+which port has an Imagewriter; LisaWrite's Format for Printer, New Printer, picks one
+when there are several (the card's connectors are "slot N connector 1/2", lower/upper).
+
 ### Office System mouse
 
 The Office System moves the pointer 2 lines for every 3 counts of vertical mouse motion,
@@ -503,4 +520,7 @@ Facts of the Office System found on the way:
    to a TCP server both ways.
 10. **2-port parallel card — done**, in slots 1 and 2; slot 3 fails the card's status
     check (see Expansion slots).
-11. **Later:** the ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
+11. **ImageWriter — done.** izmac's decoder, copied, with the Lisa's `ESC g`; on a
+    serial port or a parallel one. LisaWrite prints a page to it on Serial B and on the
+    card's upper connector.
+12. **Later:** the Widget (2/10), the Mac XL (3A + MacWorks).

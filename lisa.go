@@ -83,7 +83,8 @@ type Lisa struct {
 	serial  *serialNumber
 	speaker speaker
 
-	serialPorts []*serialPort
+	serialPorts    []*serialPort
+	serialPrinters []*printer
 
 	contrast uint8
 
@@ -118,6 +119,14 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 	}
 	if err := l.floppy.loadPram(config.PramFile); err != nil {
 		return nil, err
+	}
+	if config.Profile != "" && config.ParallelPrinter != "" {
+		return nil, fmt.Errorf("the built-in parallel port takes a ProFile or a printer, not both")
+	}
+	if config.ParallelPrinter != "" {
+		if err := l.attachParallelDevice(l.parallel, "imagewriter:"+config.ParallelPrinter); err != nil {
+			return nil, err
+		}
 	}
 	if config.Profile != "" {
 		image, err := openProfile(config.Profile, config.ProfileMb)

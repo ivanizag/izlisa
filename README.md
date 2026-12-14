@@ -37,6 +37,13 @@ on it; LisaTerminal then talks through it.
 ProFile on each of its connectors if wanted: `-slot2 parallel,lower=profile:a.dc42,upper=profile:b.dc42`.
 Its ROM is downloaded from bitsavers the first time. The card works in slots 1 and 2;
 in slot 3 its self test fails with error 93, see `doc/plan.md`.
+
+An ImageWriter, whose pages come out as PNG files, goes on a serial port with
+`-serial-b imagewriter:PREFIX`, on a connector of the card with
+`upper=imagewriter:PREFIX`, or on the built-in parallel port, in place of the ProFile,
+with `-parallel-printer PREFIX`. The Office System prints to it once Preferences,
+Connect Devices, has an Imagewriter on that port; the pages are `PREFIX_001.png` and
+on, `izlisa_page_001.png` without a prefix.
 The Office System diskettes on Bitsavers carry the settings of the Lisa they were
 made on, which started up from a card in slot 2: after installing, choose the
 ProFile on the parallel connector in Preferences, Select Defaults, Start Up From. `-script` runs steps after the frames: a number of
