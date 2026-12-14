@@ -2,6 +2,7 @@ package izlisa
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -255,5 +256,54 @@ func TestProfileImageIsMadeAndWrittenBack(t *testing.T) {
 	again.read(5, gotTag, gotData)
 	if gotTag[4] != 0xaa || gotData[0] != 9 || !again.dc42 {
 		t.Error("the image does not come back as written")
+	}
+}
+
+// A .image is whole blocks, tag and then data, as Cameo/Aphid and ESProFile
+// keep them: 5,175,296 bytes for a 5 MB ProFile
+func TestProfileWholeImage(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "profile.image")
+	image, err := openProfile(filename, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tag := make([]uint8, profileTagSize)
+	tag[4] = 0xaa
+	image.write(5, tag, bytes.Repeat([]uint8{9}, blockSize))
+	if err := image.flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 5175296 {
+		t.Fatalf("%v bytes, not 5175296", len(raw))
+	}
+	block := raw[5*532 : 6*532]
+	if block[4] != 0xaa || block[profileTagSize] != 9 || block[531] != 9 {
+		t.Error("block 5 is not its tag and then its data")
+	}
+
+	again, err := openProfile(filename, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotTag := make([]uint8, profileTagSize)
+	gotData := make([]uint8, blockSize)
+	again.read(5, gotTag, gotData)
+	if again.blocks != profileBlocks || gotTag[4] != 0xaa || gotData[0] != 9 || !again.whole {
+		t.Error("the image does not come back as written")
+	}
+}
+
+func TestProfileWholeImageOfAnOddSize(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "bad.image")
+	if err := os.WriteFile(filename, make([]uint8, 1000), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openProfile(filename, 5); err == nil {
+		t.Error("1000 bytes taken for a ProFile")
 	}
 }

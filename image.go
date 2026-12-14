@@ -4,12 +4,18 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 /*
 A disk image of 512 byte blocks, each with a tag the Lisa file system
 depends on: 12 bytes on a diskette, 20 on a ProFile. The images are Disk
-Copy 4.2, which keeps the tags after the data, or bare data with no tags.
+Copy 4.2, which keeps the tags after the data; or, named .image, each block
+whole, its tag and then its data, from block 0 on, as the ProFile sends
+them: the images of Cameo/Aphid, ESProFile and ArcaneByte's emulator,
+5,175,296 bytes for a 5 MB ProFile and 10,350,592 for a 10 MB one; or bare
+data with no tags.
 
 The Disk Copy 4.2 header, big endian, 84 bytes:
 
@@ -39,9 +45,11 @@ type blockImage struct {
 	dirty    bool
 
 	// name is the name in the Disk Copy header, and dc42 whether the file
-	// is a Disk Copy image, to write it back the same
-	name string
-	dc42 bool
+	// is a Disk Copy image, to write it back the same; whole, whether it
+	// is a .image, of blocks with their tags
+	name  string
+	dc42  bool
+	whole bool
 
 	// diskFormat is the byte 80 of the Disk Copy header
 	diskFormat uint8
@@ -64,11 +72,51 @@ func loadBlockImage(filename string, tagSize int) (*blockImage, error) {
 		return nil, err
 	}
 	b := &blockImage{filename: filename, tagSize: tagSize}
-	if err := b.parse(raw); err != nil {
+	if isWholeImage(filename) {
+		err = b.parseWhole(raw)
+	} else {
+		err = b.parse(raw)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("%v: %w", filename, err)
 	}
 	b.readOnly = !isWritable(filename)
 	return b, nil
+}
+
+// isWholeImage says whether a file name is that of an image of whole
+// blocks, tag and data: a .image
+func isWholeImage(filename string) bool {
+	return strings.EqualFold(filepath.Ext(filename), ".image")
+}
+
+// parseWhole takes an image of whole blocks, the tag of each and then its
+// data
+func (b *blockImage) parseWhole(raw []uint8) error {
+	size := b.tagSize + blockSize
+	if len(raw) == 0 || len(raw)%size != 0 {
+		return fmt.Errorf("%v bytes is not a whole number of blocks of %v", len(raw), size)
+	}
+	b.whole = true
+	b.blocks = len(raw) / size
+	b.data = make([]uint8, b.blocks*blockSize)
+	b.tags = make([]uint8, b.blocks*b.tagSize)
+	for i := 0; i < b.blocks; i++ {
+		block := raw[i*size : (i+1)*size]
+		copy(b.tags[i*b.tagSize:], block[:b.tagSize])
+		copy(b.data[i*blockSize:], block[b.tagSize:])
+	}
+	return nil
+}
+
+// buildWhole is the image as whole blocks, the tag of each and then its data
+func (b *blockImage) buildWhole() []uint8 {
+	out := make([]uint8, 0, len(b.data)+len(b.tags))
+	for i := 0; i < b.blocks; i++ {
+		out = append(out, b.tags[i*b.tagSize:(i+1)*b.tagSize]...)
+		out = append(out, b.data[i*blockSize:(i+1)*blockSize]...)
+	}
+	return out
 }
 
 func isWritable(filename string) bool {
@@ -124,7 +172,9 @@ func (b *blockImage) flush() error {
 		return nil
 	}
 	out := b.data
-	if b.dc42 {
+	if b.whole {
+		out = b.buildWhole()
+	} else if b.dc42 {
 		out = b.buildDC42()
 	}
 	if err := os.WriteFile(b.filename, out, 0644); err != nil {

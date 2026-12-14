@@ -6,7 +6,10 @@ izlisa [options] [diskette.dc42]
 
 A diskette image on the command line is in the drive when the Lisa starts.
 Images are Disk Copy 4.2 (`.dc42`) or bare, and are written back to their files:
-work on copies.
+work on copies. A ProFile can also be a `.image`, the format of Cameo/Aphid,
+ESProFile and ArcaneByte's emulator: each 532-byte block whole, its tag and
+then its data, from block 0 on. 5,175,296 bytes is a 5 MB ProFile and
+10,350,592 a 10 MB one. A missing `.image` is made in that format.
 
 ## Disks and memory
 

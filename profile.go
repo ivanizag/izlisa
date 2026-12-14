@@ -119,7 +119,7 @@ func newProfile(port *parallelPort) *profile {
 }
 
 // openProfile opens a ProFile image, making a blank one of 5 or 10Mb if there
-// is no file
+// is no file: Disk Copy 4.2, or whole blocks if its name ends in .image
 func openProfile(filename string, mb int) (*blockImage, error) {
 	if _, err := os.Stat(filename); os.IsNotExist(err) {
 		blocks := profileBlocks
@@ -129,6 +129,7 @@ func openProfile(filename string, mb int) (*blockImage, error) {
 		image := newBlockImage(blocks, profileTagSize)
 		image.filename = filename
 		image.name = "ProFile"
+		image.whole = isWholeImage(filename)
 		image.dirty = true
 		return image, image.flush()
 	}
