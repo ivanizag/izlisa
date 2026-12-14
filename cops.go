@@ -288,3 +288,9 @@ func (c *cops) mouseButton(down bool) {
 func (c *cops) powerKey() {
 	c.queue = append(c.queue, copsReset, copsPowerKey)
 }
+
+// profileReset tells if the bit 7 of the port B holds the ProFile on the
+// built-in parallel port in reset
+func (c *cops) profileReset() bool {
+	return c.ddrb&via1PortBReset != 0 && c.orb&via1PortBReset == 0
+}

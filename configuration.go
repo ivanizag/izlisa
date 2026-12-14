@@ -21,6 +21,11 @@ type Configuration struct {
 	SerialA string
 	SerialB string
 
+	// Slots are what is in the three expansion slots, see card.go, and
+	// CardRomFile the ROM of the 2-port card
+	Slots       [slotCount]string
+	CardRomFile string
+
 	// ClockStart is the time the clock of the Lisa starts at; the zero time
 	// is the host's time when the machine is made
 	ClockStart time.Time
@@ -33,6 +38,8 @@ func NewConfiguration() *Configuration {
 		RamKb:     1024,
 		ProfileMb: 10,
 		PramFile:  DefaultPramFile,
+
+		CardRomFile: DefaultCardRomFile,
 	}
 }
 
@@ -53,6 +60,13 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 			"tcp:HOST:PORT to connect to a server, listen:ADDRESS to wait for one")
 	fs.StringVar(&c.SerialB, "serial-b", c.SerialB,
 		"what is on serial port B, as -serial-a")
+	for i := range c.Slots {
+		fs.StringVar(&c.Slots[i], fmt.Sprintf("slot%v", i+1), c.Slots[i],
+			fmt.Sprintf("the card in the expansion slot %v: parallel, the 2-port card, with\n"+
+				"what is on its connectors, as parallel,lower=profile:FILE,upper=profile:FILE", i+1))
+	}
+	fs.StringVar(&c.CardRomFile, "cardrom", c.CardRomFile,
+		"ROM of the 2-port parallel card, 341-0193-A; downloaded if missing")
 	fs.IntVar(&c.ProfileMb, "profilesize", c.ProfileMb,
 		"size in Mb of the blank ProFile made when its file is missing: 5 or 10;\n"+
 			"an image there already keeps its size")
@@ -67,6 +81,11 @@ func (c *Configuration) AddFiles(files []string) {
 func (c *Configuration) Validate() error {
 	if c.ProfileMb != 5 && c.ProfileMb != 10 {
 		return fmt.Errorf("the ProFile is 5 or 10 Mb, not %v", c.ProfileMb)
+	}
+	for i, slot := range c.Slots {
+		if _, _, err := parseSlot(slot); err != nil {
+			return fmt.Errorf("slot %v: %w", i+1, err)
+		}
 	}
 	switch c.RamKb {
 	case 512, 1024, 1536, 2048:

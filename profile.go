@@ -6,10 +6,10 @@ import (
 )
 
 /*
-The ProFile, the 5Mb hard disk of the Lisa 2/5, or the 10Mb one, on the
-parallel port: the VIA
-at $FCD901. It is emulated at the level of its handshake, from the boot ROM's
-PROREAD and from LisaEm's profile.c.
+The ProFile, the 5Mb hard disk of the Lisa 2/5, or the 10Mb one, on a
+parallel port: the built-in one, the VIA at $FCD901, or one of the 2-port
+card's, see parallel.go and card.go. It is emulated at the level of its
+handshake, from the boot ROM's PROREAD and from LisaEm's profile.c.
 
 The lines, on the port B of the VIA:
 
@@ -20,7 +20,8 @@ The lines, on the port B of the VIA:
 	PB4  CMD, out: low when the Lisa asks for the drive's attention
 	CA2  the strobe of each byte, pulsed by the VIA on an access to register 1
 
-and the bit 7 of the port B of the keyboard VIA, low to reset the drive. The
+and, on the built-in port, the bit 7 of the port B of the keyboard VIA, low
+to reset the drive. The
 data goes both ways on the port A: register 1 strobes the byte, register 15
 does not.
 
@@ -90,7 +91,7 @@ const (
 )
 
 type profile struct {
-	lisa  *Lisa
+	port  *parallelPort
 	image *blockImage
 
 	state     profileState
@@ -113,8 +114,8 @@ type profile struct {
 	inReset              bool
 }
 
-func newProfile(lisa *Lisa) *profile {
-	return &profile{lisa: lisa}
+func newProfile(port *parallelPort) *profile {
+	return &profile{port: port}
 }
 
 // openProfile opens a ProFile image, making a blank one of 5 or 10Mb if there
@@ -201,7 +202,7 @@ func (p *profile) viaWrite(reg uint8, value uint8) {
 		} else {
 			p.cmdRaised()
 		}
-		p.lisa.updateParallelPort()
+		p.port.update()
 	}
 }
 
@@ -212,7 +213,7 @@ func (p *profile) viaRead(reg uint8, after bool) {
 		return
 	}
 	if !after {
-		p.lisa.via2.SetInputA(p.busByte())
+		p.port.via.SetInputA(p.busByte())
 		return
 	}
 	if reg == 1 && (p.state == profileSendData || p.state == profileSendStatus) {
@@ -265,7 +266,7 @@ func (p *profile) cmdRaised() {
 	if p.reply == profileCmdRead+2 || p.reply == profileReplyWrite {
 		delay = profileBlockCycles
 	}
-	p.busyUntil = p.lisa.cycles + delay
+	p.busyUntil = p.port.lisa.cycles + delay
 }
 
 // tick ends the busy times, and follows the reset line
@@ -273,19 +274,18 @@ func (p *profile) tick() {
 	if !p.attached() {
 		return
 	}
-	cops := p.lisa.cops
-	reset := cops.ddrb&via1PortBReset != 0 && cops.orb&via1PortBReset == 0
+	reset := p.port.resetAsserted()
 	if reset != p.inReset {
 		p.inReset = reset
 		if reset {
 			p.state = profileIdle
-			p.lisa.updateParallelPort()
+			p.port.update()
 		}
 	}
 
-	if p.state == profileBusy && p.lisa.cycles >= p.busyUntil {
+	if p.state == profileBusy && p.port.lisa.cycles >= p.busyUntil {
 		p.busyDone()
-		p.lisa.updateParallelPort()
+		p.port.update()
 	}
 }
 

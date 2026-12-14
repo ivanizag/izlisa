@@ -218,11 +218,7 @@ func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write b
 
 	case targetIO:
 		if at&0xffff < ioSlotsEnd {
-			// Empty slots: no card answers, and the bus times out. The
-			// ROM finds the cards by the bus error, as does the system.
-			mm.busTimeout = true
-			mm.stall += busTimeoutCycles
-			return 0, false
+			return mm.accessSlot(at&0xffff, write, value)
 		}
 		// An I/O cycle takes a whole machine cycle more than one to the
 		// memory. LisaTest times a frame with a loop that reads the
@@ -262,6 +258,24 @@ func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write b
 	default:
 		return 0, false
 	}
+}
+
+// accessSlot is an access to the space of the expansion slots
+func (mm *memoryManager) accessSlot(offset uint32, write bool, value uint8) (uint8, bool) {
+	card := mm.lisa.cards[offset/slotSize]
+	if card == nil {
+		// Empty slots: no card answers, and the bus times out. The ROM
+		// finds the cards by the bus error, as does the system.
+		mm.busTimeout = true
+		mm.stall += busTimeoutCycles
+		return 0, false
+	}
+	offset &= slotSize - 1
+	mm.stall += machineCycle
+	if card.isVia(offset) {
+		mm.viaCycle = true
+	}
+	return card.access(offset, write, value), true
 }
 
 // accessRegister is a byte of an MMU register: the even address is the high
@@ -318,14 +332,10 @@ func (mm *memoryManager) accessIO(offset uint32, write bool, value uint8) uint8 
 	case offset >= ioVia2Base && offset < ioVia2End:
 		reg := uint8(offset>>3) & 0xf
 		if write {
-			l.via2.Write(reg, value)
-			l.profile.viaWrite(reg, value)
+			l.parallel.write(reg, value)
 			return 0
 		}
-		l.profile.viaRead(reg, false)
-		value := l.via2.Read(reg)
-		l.profile.viaRead(reg, true)
-		return value
+		return l.parallel.read(reg)
 
 	case offset >= ioVia1Base && offset < ioVia1End:
 		reg := uint8(offset>>1) & 0xf

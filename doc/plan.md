@@ -378,6 +378,43 @@ The headless script has `dclick=`, `drag=` and `png=` steps for this kind of wor
 Empty: an access to `$FC0000`–`$FCBFFF` is a bus error, as nothing answers. The ROM
 tells a missing card (error 90) from a card with a bad ID (91) by it.
 
+**The 2-port parallel card** (`card.go`, `parallel.go`). `-slot1`, `-slot2` and `-slot3`
+take `parallel`, with `lower=profile:FILE` and `upper=profile:FILE` for its connectors.
+Its ROM is Bitsavers' `firmware/341-0193-A.BIN`, 2Kb, fetched like the boot ROM. In
+its slot, on the odd bytes:
+
+| Offset | |
+|---|---|
+| $0000–$1FFF | the ROM, byte i at 2i+1 |
+| $2000–$27FF | the VIA of the lower connector, "connector 1" to the Office System, boot ids 3/6/9 |
+| $2800–$2FFF | the VIA of the upper connector, boot ids 4/7/10 |
+
+The ROM's first words are the id, `$E002` (bootable, with a status routine), and a word
+count; the boot ROM's RDIOSLT loads the program at `$1FFFC` with its checksum, calls the
+status routine at `$20000` and boots at `$20002` with the boot id in D0. The program
+works out its interrupt level from the slot's address (5, 4, 3 for slots 1, 2, 3, as
+the hardware manual and LisaEm have them), tests both VIAs' registers, and times the
+upper VIA's T1 and T2 against a table with their interrupts. Its boot code drives the
+ProFile as the built-in port does (PB0 OCD, PB1 BSY, PB2 enable, PB3 direction, PB4
+command, data on port A), with no reset line and no DSKDIAG.
+
+Each connector is a `parallelPort`, the same as the built-in one: a VIA and a
+`parallelDevice` on its cable. Accesses to the card's VIAs wait for the E clock as the
+I/O board's do, and its VIAs are ticked with them.
+
+Checked: the boot ROM accepts the card in slots 1 and 2, and the Office System boots
+from either connector there; with the built-in ProFile booting, a blank one on slot 2's
+lower connector is offered for initializing as "slot 2, connector 1". The startup menu's
+keys are not the boot ids: ⌘4/⌘5 for slot 1, ⌘6/⌘7 for slot 2, ⌘8/⌘9 for slot 3. An
+installed system remembers which slots have which cards in Preferences, and stops with
+error 10738 when it boots from a card it was not told about.
+
+**Slot 3 fails.** In slot 3 the card's status routine returns 2 and the boot ROM shows
+error 93: the routine starts a T1 interrupt and lowers the mask to 3 with `MOVE #$2300,SR`,
+which keeps out the level 3 of slot 3, so its handler never runs. The card's code, the
+hardware manual and LisaEm agree on level 3 for slot 3, and Apple's card manual says the
+card goes in slot 2 or 3, so something here is not as on the real machine; unresolved.
+
 ### Office System mouse
 
 The Office System moves the pointer 2 lines for every 3 counts of vertical mouse motion,
@@ -464,4 +501,6 @@ Facts of the Office System found on the way:
 9. **Serial ports — done.** The asynchronous receiver with its FIFO, interrupts and baud
    rate, the Lisa's clocks, the decoding at $D200, and the host side; LisaTerminal talks
    to a TCP server both ways.
-10. **Later:** the ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
+10. **2-port parallel card — done**, in slots 1 and 2; slot 3 fails the card's status
+    check (see Expansion slots).
+11. **Later:** the ImageWriter, the Widget (2/10), the Mac XL (3A + MacWorks).
