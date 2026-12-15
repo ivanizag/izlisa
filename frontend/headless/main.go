@@ -49,7 +49,9 @@ func run(name string, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	config.AddFiles(fs.Args())
+	if err := config.AddFiles(fs.Args()); err != nil {
+		return err
+	}
 	if err := config.Validate(); err != nil {
 		return err
 	}

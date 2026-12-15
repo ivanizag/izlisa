@@ -270,7 +270,9 @@ func run() error {
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
 	}
-	config.AddFiles(fs.Args())
+	if err := config.AddFiles(fs.Args()); err != nil {
+		return err
+	}
 	if err := config.Validate(); err != nil {
 		return err
 	}

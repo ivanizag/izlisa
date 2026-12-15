@@ -1,5 +1,10 @@
 package izlisa
 
+import (
+	"fmt"
+	"os"
+)
+
 /*
 The floppy controller of the Lisa 2 is a 6504 with its own 4Kb ROM, driving
 the 400K Sony drive, and 1Kb of RAM it shares with the main processor on the
@@ -178,6 +183,15 @@ type floppyController struct {
 
 	disk *diskette
 
+	// queue are the files of the diskettes that go in, one after the other,
+	// each when the one before is ejected, nextAt after it: a person takes a
+	// moment, and the systems look for the drive empty before they look for
+	// a diskette. Each is read when it goes in, so that a file named twice
+	// has what was written to it the first time, as the Office System's
+	// installer wants of its first diskette.
+	queue  []string
+	nextAt uint64
+
 	interruptMask uint8
 	interruptBits uint8
 
@@ -312,6 +326,18 @@ func (f *floppyController) tick() {
 	now := f.lisa.cycles
 	if f.selfTestAt != 0 && now >= f.selfTestAt {
 		f.selfTestAt = 0
+	}
+	if f.nextAt != 0 && now >= f.nextAt {
+		f.nextAt = 0
+		if f.disk == nil && len(f.queue) > 0 {
+			filename := f.queue[0]
+			f.queue = f.queue[1:]
+			if d, err := loadDiskette(filename); err != nil {
+				fmt.Fprintf(os.Stderr, "the next diskette can not go in: %v\n", err)
+			} else {
+				f.insert(d)
+			}
+		}
 	}
 	if f.pendingAt != 0 && now >= f.pendingAt {
 		f.pendingAt = 0
@@ -455,6 +481,10 @@ func (f *floppyController) executeOnDisk(function uint8) uint8 {
 }
 
 // insert puts a diskette in the drive, which tells the processor
+// disketteSwapCycles is how long the next diskette of the queue takes to go
+// in after an eject: two seconds
+const disketteSwapCycles = 2 * CPUClockHz
+
 func (f *floppyController) insert(d *diskette) {
 	f.disk = d
 	f.shared[fdDiskIn] = 0xff
@@ -468,6 +498,9 @@ func (f *floppyController) eject() {
 	f.disk.flush()
 	f.disk = nil
 	f.shared[fdDiskIn] = 0
+	if len(f.queue) > 0 {
+		f.nextAt = f.lisa.cycles + disketteSwapCycles
+	}
 }
 
 // flush writes the diskette in the drive back to its file
