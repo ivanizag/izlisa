@@ -38,6 +38,7 @@ On the keyboard under the screen, Shift, Option and Apple stay down until the
 next key is clicked, and Alpha Lock locks.
 
 **Closing the window** presses the power switch, so the Office System can save
-its work and switch off; the screen dims meanwhile, and the window closes when it has. Closing it again stops
-it at once, and the Office System will then say that the disk was in use when
+its work and switch off. Meanwhile the emulator runs at full speed and the
+screen dims, and the window closes when it has. Closing it again stops it at
+once, and the Office System will then say that the disk was in use when
 the Lisa failed. Disk images are written back when izlisa stops.

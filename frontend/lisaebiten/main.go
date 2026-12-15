@@ -92,7 +92,8 @@ func (g *game) Update() error {
 }
 
 func (g *game) run() {
-	if !g.fullSpeed {
+	// A shutdown for the closed window runs at full speed, to be over soon
+	if !g.fullSpeed && g.closingAt.IsZero() {
 		g.l.RunFrames(1)
 		g.frames++
 	} else {
