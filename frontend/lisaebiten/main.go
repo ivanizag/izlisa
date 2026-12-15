@@ -38,6 +38,9 @@ const (
 	// closingTimeout is how long the system has to shut down after the
 	// window is closed, before the window goes anyway
 	closingTimeout = 30 * time.Second
+	// shutdownDim is how bright the screen is drawn while the system shuts
+	// down after the window is closed
+	shutdownDim = 0.4
 )
 
 type game struct {
@@ -220,6 +223,10 @@ func (g *game) title() string {
 func (g *game) Draw(dst *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
 	op.GeoM.Scale(float64(g.pixelWidth), float64(g.pixelHeight))
+	if !g.closingAt.IsZero() {
+		// Dimmed while the system shuts down for the closed window
+		op.ColorScale.Scale(shutdownDim, shutdownDim, shutdownDim, 1)
+	}
 	dst.DrawImage(g.screen, op)
 	g.diagram.draw(dst)
 }
