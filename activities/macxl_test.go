@@ -116,6 +116,13 @@ func macXLScreenshots(t *testing.T) {
 	o.Run(3600)
 	snap("from-hard-disk")
 
+	// About the Finder, the first item of the Apple menu; a click closes it
+	must(t, o.ChooseFromMenu(16, 29))
+	o.Run(600)
+	snap("about")
+	must(t, o.ClickAt(300, 300))
+	o.Run(300)
+
 	// The desk accessories, from the Apple menu
 	must(t, o.ChooseFromMenu(16, 109))
 	o.Run(600)

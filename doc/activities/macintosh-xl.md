@@ -116,6 +116,12 @@ not start on a Macintosh XL. On the Mac, **the Apple key is the Command key**.
 
    ![Started from the hard disk](images/macintosh-xl/from-hard-disk.png)
 
+3. **Choose About the Finder**, the first item of the Apple menu. It shows
+   the Finder's version, 4.1, and the memory left free for applications:
+   908K, out of the XL's megabyte. A click closes it.
+
+   ![About the Finder](images/macintosh-xl/about.png)
+
 ## The desk accessories
 
 The Apple menu has the desk accessories of the Mac: small programs in windows
