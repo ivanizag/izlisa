@@ -158,10 +158,14 @@ func TestWidgetModel(t *testing.T) {
 	}
 
 	config.Profile = "profile.dc42"
-	if err := config.Validate(); err == nil {
-		t.Error("a 2/10 takes a ProFile on its built-in port")
+	if err := config.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if config.Profile != "" || config.Slots[0] != "parallel,lower=profile:profile.dc42" {
+		t.Errorf("the ProFile of a 2/10 is not put on a card: %q, slot 1 %q", config.Profile, config.Slots[0])
 	}
 	config = NewConfiguration()
+	config.Model = Model25
 	config.Widget = "widget.dc42"
 	if err := config.Validate(); err == nil {
 		t.Error("a 2/5 takes a Widget")

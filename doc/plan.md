@@ -652,6 +652,16 @@ Facts of the Office System found on the way:
     2.0, Finder 4.1) starts under MacWorks XL as its System disk, and MacPaint draws and
     saves back to it. A `.dsk` is bare blocks with no tags, which the image code already
     read and wrote back as such; only a test and the docs were added.
+16. **Files sorted by what they are — done.** `files.go`: the files after the options are
+    told apart by content (Disk Copy header or size for diskettes, bigger images for hard
+    disks, 16Kb with the version word at $3FFC for boot ROMs) and put in place by
+    `Configuration.settle`: the model from them when `-model` is not given (a Mac volume,
+    MACWORKS XL in capitals, or the ROM 3A make an XL; `-widget` a 2/10), hard disks on the
+    model's port and then on 2-port cards, and on a 2/10 or XL `-profile` and
+    `-parallel-printer` on a card. Diskettes after the first are queued in the floppy
+    controller and go in 2 s after each eject, read from their files then: the Office
+    System's installer marks its first diskette and checks the mark when it comes back, so
+    a copy made before the start is refused, and the same file named twice is not.
 
 ## Next
 

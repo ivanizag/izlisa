@@ -3,6 +3,7 @@ package izlisa
 import (
 	"flag"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -17,7 +18,8 @@ const (
 type Configuration struct {
 	// Model is the Lisa: "2/5", with the ProFile on its built-in parallel
 	// port, "2/10", with the Widget inside on that port, or "xl", the
-	// Macintosh XL: a 2/10 with the boot ROM 3A and the screen kit
+	// Macintosh XL: a 2/10 with the boot ROM 3A and the screen kit. Empty,
+	// it is worked out from the files, see settle.
 	Model string
 
 	RomFile   string
@@ -48,12 +50,17 @@ type Configuration struct {
 	// ClockStart is the time the clock of the Lisa starts at; the zero time
 	// is the host's time when the machine is made
 	ClockStart time.Time
+
+	// hardDisks are the hard disk images named after the options, and
+	// macFiles tells if any file named there is for the Macintosh XL
+	hardDisks []string
+	macFiles  bool
+	settled   bool
 }
 
 // NewConfiguration returns the defaults: a Lisa 2/5 with 1Mb
 func NewConfiguration() *Configuration {
 	return &Configuration{
-		Model:     Model25,
 		RamKb:     1024,
 		ProfileMb: 10,
 		PramFile:  DefaultPramFile,
@@ -66,7 +73,9 @@ func NewConfiguration() *Configuration {
 func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 	fs.StringVar(&c.Model, "model", c.Model,
 		"the Lisa: 2/5, with a ProFile on its parallel port, 2/10, with the Widget inside,\n"+
-			"or xl, the Macintosh XL: a 2/10 with the boot ROM 3A and square pixels")
+			"or xl, the Macintosh XL: a 2/10 with the boot ROM 3A and square pixels.\n"+
+			"By default xl for Macintosh disks, MacWorks or the ROM 3A, 2/10 with -widget,\n"+
+			"and 2/5 otherwise")
 	fs.StringVar(&c.RomFile, "rom", c.RomFile,
 		"boot ROM, a 16Kb image; by default the model's, revision H or 3A for the XL,\n"+
 			"downloaded if missing")
@@ -104,8 +113,11 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 
 // MachineName is the name of the model, as Apple sold it
 func (c *Configuration) MachineName() string {
-	if c.Model == ModelXL {
+	switch c.Model {
+	case ModelXL:
 		return "Macintosh XL"
+	case "":
+		return "Lisa " + Model25
 	}
 	return "Lisa " + c.Model
 }
@@ -127,13 +139,114 @@ func (c *Configuration) romFile() string {
 	return DefaultRomFile
 }
 
-// AddFiles takes the disk images named after the options
-func (c *Configuration) AddFiles(files []string) {
-	c.Diskettes = append(c.Diskettes, files...)
+/*
+AddFiles takes the files named after the options, and puts each where it
+belongs, from what it is (see files.go): a diskette in the drive, or after
+the one before it when that is ejected; a hard disk on the model's own
+parallel port, and the next ones on a 2-port card; a boot ROM in place of
+the default one.
+*/
+func (c *Configuration) AddFiles(files []string) error {
+	for _, filename := range files {
+		file, err := examineFile(filename)
+		if err != nil {
+			return err
+		}
+		c.macFiles = c.macFiles || file.mac
+		switch file.kind {
+		case fileDiskette:
+			c.Diskettes = append(c.Diskettes, filename)
+		case fileHardDisk:
+			c.hardDisks = append(c.hardDisks, filename)
+		case fileBootRom:
+			if c.RomFile != "" {
+				return fmt.Errorf("%v is a boot ROM, and %v is one too", filename, c.RomFile)
+			}
+			c.RomFile = filename
+		}
+	}
+	return nil
 }
 
-// Validate checks the options
+/*
+settle makes the machine of the options and the files: the model, when it is
+not given, from what the files are for; the hard disks named after the
+options on the model's own port if it is free, and on 2-port cards in the
+free slots otherwise; and on a 2/10 or an XL, whose built-in port is the
+Widget's, the ProFile and the printer of -profile and -parallel-printer on a
+card too.
+*/
+func (c *Configuration) settle() error {
+	if c.settled {
+		return nil
+	}
+	c.settled = true
+
+	rom3A, romKnown := false, false
+	if c.RomFile != "" {
+		if file, err := examineFile(c.RomFile); err == nil && file.kind == fileBootRom {
+			rom3A, romKnown = file.rom3A, true
+		}
+	}
+	switch {
+	case c.Model == "" && (c.macFiles || rom3A):
+		c.Model = ModelXL
+	case c.Model == "" && c.Widget != "":
+		c.Model = Model210
+	case c.Model == "":
+		c.Model = Model25
+	case c.Model == ModelXL && romKnown && !rom3A:
+		return fmt.Errorf("the Macintosh XL starts from the boot ROM 3A, and %v is not it", c.RomFile)
+	case c.Model != ModelXL && rom3A:
+		return fmt.Errorf("%v is the boot ROM 3A of the Macintosh XL: leave -model out, or make it xl",
+			c.RomFile)
+	}
+
+	disks := c.hardDisks
+	if len(disks) > 0 {
+		if c.hasWidget() && c.Widget == "" {
+			c.Widget, disks = disks[0], disks[1:]
+		} else if !c.hasWidget() && c.Profile == "" && c.ParallelPrinter == "" {
+			c.Profile, disks = disks[0], disks[1:]
+		}
+	}
+	var devices []string
+	if c.hasWidget() && c.Profile != "" {
+		devices = append(devices, "profile:"+c.Profile)
+		c.Profile = ""
+	}
+	for _, disk := range disks {
+		devices = append(devices, "profile:"+disk)
+	}
+	if c.hasWidget() && c.ParallelPrinter != "" {
+		devices = append(devices, "imagewriter:"+c.ParallelPrinter)
+		c.ParallelPrinter = ""
+	}
+	for i := range c.Slots {
+		if len(devices) == 0 {
+			break
+		}
+		if c.Slots[i] != "" {
+			continue
+		}
+		c.Slots[i] = "parallel,lower=" + devices[0]
+		devices = devices[1:]
+		if len(devices) > 0 {
+			c.Slots[i] += ",upper=" + devices[0]
+			devices = devices[1:]
+		}
+	}
+	if len(devices) > 0 {
+		return fmt.Errorf("no slot is free for %v", strings.Join(devices, ", "))
+	}
+	return nil
+}
+
+// Validate settles the machine of the options and the files, and checks it
 func (c *Configuration) Validate() error {
+	if err := c.settle(); err != nil {
+		return err
+	}
 	switch c.Model {
 	case Model25:
 		if c.Widget != "" {

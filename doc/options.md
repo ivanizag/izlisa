@@ -1,10 +1,36 @@
 # Command line options
 
 ```
-izlisa [options] [diskette.dc42]
+izlisa [options] [files...]
 ```
 
-A diskette image on the command line is in the drive when the Lisa starts.
+## The files
+
+The files after the options are diskettes, hard disks and boot ROMs, told
+apart by what is in them, and put where they belong:
+
+| The file | Goes |
+|---|---|
+| a 400K or 800K diskette: Disk Copy 4.2 of that size, or bare, 409,600 or 819,200 bytes | in the drive. Only the first is in it at the start; each of the others goes in two seconds after the Lisa ejects the one before, in the order given, read from its file then, so that a file named twice comes back with what was written to it. A diskette dropped on the window forgets the ones still waiting |
+| a hard disk: a bigger image, Disk Copy 4.2, bare or `.image` | on the model's own parallel port, the ProFile of a 2/5 or the Widget of a 2/10 and an XL, if no option puts a disk there; else on a 2-port card |
+| a boot ROM, 16 KB | in place of the model's, as `-rom` |
+
+A hard disk named here has to exist: a blank one is made with `-profile` or
+`-widget`.
+
+Without `-model`, the files choose it: a Macintosh disk (an MFS or HFS
+volume), MacWorks XL, a hard disk it was installed on, or the boot ROM 3A
+make it a Macintosh XL; `-widget` a Lisa 2/10; anything else a Lisa 2/5.
+With `-model`, it is that model whatever the files, but a boot ROM of the
+other kind, 3A on a Lisa or H on the XL, is refused.
+
+Hard disks that do not fit on the model's own port go on 2-port cards in the
+free slots, from slot 1, the lower connector and then the upper one; on a
+2/10 and an XL, so do `-profile` and `-parallel-printer`, as their built-in
+port is the Widget's.
+
+## Images
+
 Images are Disk Copy 4.2 (`.dc42`) or bare, and are written back to their files:
 work on copies. A bare diskette is only its blocks, with no tags: 409,600
 bytes for 400K, as the `.dsk` images of the Macintosh, which the
@@ -17,13 +43,13 @@ then its data, from block 0 on. 5,175,296 bytes is a 5 MB ProFile and
 
 | Option | |
 |---|---|
-| `-model 2/5` | the default: a Lisa 2/5, with a ProFile on its parallel connector |
+| `-model 2/5` | a Lisa 2/5, with a ProFile on its parallel connector; the default, unless the files say otherwise (see [the files](#the-files)) |
 | `-model 2/10` | a Lisa 2/10, with the 10 MB Widget hard disk inside, on the built-in parallel port |
 | `-model xl` | a Macintosh XL: a 2/10 with the boot ROM 3A and the screen kit, 608 by 431 square pixels. It runs MacWorks XL, and nothing else of the Lisa |
 
-On a 2/10 and an XL the hard disk is `-widget FILE`, made blank if the file is missing,
-and `-profile` and `-parallel-printer` are refused: the built-in port is the
-Widget's. A ProFile or a printer goes on a 2-port card in a slot, as below.
+On a 2/10 and an XL the hard disk is `-widget FILE`, made blank if the file is missing.
+The built-in port is the Widget's, so `-profile` and `-parallel-printer` go on
+a 2-port card in the first free slot, as `-slot1` would put them.
 The Office System installs on the Widget as on a ProFile, choosing the disk on
 the internal connector.
 

@@ -42,16 +42,16 @@ ProFile:
 
 ```bash
 D=Lisa_Office_System_3.1
-go run ./frontend/headless -pram "" -profile los.dc42 -frames 3000 -png done.png -script "
+go run ./frontend/headless -pram "" -profile los.dc42 -frames 1 -png done.png -script "
   cmd-3 300 cmd-2 3000 click=600,216 1500 click=607,121 3000 click=600,173 1500
-  click=590,70 disk=$D/2.dc42 disk=$D/3.dc42 disk=$D/4.dc42 disk=$D/5.dc42
-  disk=$D/1.dc42 3000 click=607,118 2000 click=600,70 3000 click=600,70 3000
-  " $D/1.dc42
+  click=590,70 10000 click=607,118 2000 click=600,70 3000 click=600,70 3000
+  " $D/1.dc42 $D/2.dc42 $D/3.dc42 $D/4.dc42 $D/5.dc42 $D/1.dc42
 go run ./frontend/headless -pram "" -profile los.dc42 -frames 6000 -png desktop.png
 ```
 
 The clicks are Install, OK (use the parallel port disk), Continue (erase it),
-Don't Share, then OK, Finished and Off. `-pram ""` starts each time with a
+Don't Share, then OK, Finished and Off. The diskettes go in by themselves, each
+when the installer ejects the one before, and the first again at the end. `-pram ""` starts each time with a
 blank parameter memory: the one the installed system leaves says to start up
 from a card in slot 2 (see [the options](options.md#disks-and-memory)).
 

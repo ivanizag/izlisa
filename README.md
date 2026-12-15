@@ -38,9 +38,13 @@ blank 10 MB one if the file doesn't exist yet. To install the Lisa Office System
 [Office System diskettes](https://bitsavers.org/bits/Apple/Lisa/office_3.x/):
 
 ```bash
-izlisa -profile lisa.dc42 Office_System_1.dc42
+izlisa -profile lisa.dc42 Office_System_1.dc42 Office_System_2.dc42 \
+  Office_System_3.dc42 Office_System_4.dc42 Office_System_5.dc42 Office_System_1.dc42
 ```
 
+The diskettes after the first wait their turn: each goes in when the Lisa
+ejects the one before, in the order given, and the terminal says which went
+in. Dropping a diskette on the window instead forgets the ones still waiting.
 [Installing the Office System](doc/activities/installing.md) walks through it,
 and through the one setting to change afterwards, the disk to start up from.
 Then use it with just the ProFile:
@@ -49,9 +53,17 @@ Then use it with just the ProFile:
 izlisa -profile lisa.dc42
 ```
 
-For a Lisa 2/10, with the hard disk inside, it is `-model 2/10 -widget lisa.dc42`
-in place of `-profile lisa.dc42`. For a Macintosh XL, `-model xl -widget xl.dc42`
-and MacWorks XL: see [The Macintosh XL](doc/activities/macintosh-xl.md).
+or just `izlisa lisa.dc42`: izlisa tells diskettes, hard disks and boot ROMs
+apart by what is in the files, and sets up the machine for them. For a Lisa
+2/10, with the hard disk inside, it is `-widget lisa.dc42` in place of
+`-profile lisa.dc42`. Macintosh disks make it a Macintosh XL running MacWorks
+XL, as in [MacPaint on the Macintosh XL](doc/activities/macpaint.md):
+
+```bash
+izlisa MacWorksXL_3.0_May1985.dc42 Paint_2.dsk
+```
+
+See [the options](doc/options.md#the-files) for all of it.
 
 Click the window to use the mouse, and right click to give it back. Alt is the
 Apple key, and diskette images go in by dropping them on the window.

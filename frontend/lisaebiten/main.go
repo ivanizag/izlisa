@@ -172,6 +172,11 @@ func (g *game) dropped() {
 		return
 	}
 	fmt.Printf("%v inserted\n", filename)
+	// A diskette put in by hand takes over from the ones the command line
+	// queued
+	if n := g.l.ClearDisketteQueue(); n > 0 {
+		fmt.Printf("%v queued diskettes forgotten\n", n)
+	}
 }
 
 func (g *game) saveScreen() {
@@ -270,7 +275,9 @@ func run() error {
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
 	}
-	config.AddFiles(fs.Args())
+	if err := config.AddFiles(fs.Args()); err != nil {
+		return err
+	}
 	if err := config.Validate(); err != nil {
 		return err
 	}

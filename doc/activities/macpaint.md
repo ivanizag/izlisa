@@ -20,28 +20,35 @@ back on the diskette.
 - **The boot ROM 3A**, which izlisa downloads by itself for the XL.
 
 ```bash
-izlisa -model xl -widget xl.dc42 MacWorksXL_3.0_May1985.dc42
+izlisa MacWorksXL_3.0_May1985.dc42 Paint_2.dsk
 ```
+
+That is all it takes: izlisa sees that the files are for a Mac, and makes
+the machine a Macintosh XL, with no hard disk. The MacWorks diskette goes in
+the drive, and `Paint_2.dsk` waits to go in when MacWorks ejects it.
 
 ## Starting from the MacPaint diskette
 
-1. **Start MacWorks.** With the hard disk blank, the ROM stops at its error;
-   press Apple-3 for Startup From and then Apple-2 for the diskette. MacWorks
-   loads, ejects its diskette and asks, with the question mark, for a disk
-   with a System on it.
+1. **The self-test** of the boot ROM 3A, on the screen of the XL.
 
-   ![MacWorks asking for a disk](images/macpaint/macworks.png)
+   ![The self-test](images/macpaint/self-test.png)
 
-2. **Insert `Paint_2.dsk`**, dropping it on the window. MacWorks takes the
-   System and the Finder from it, and the Finder shows the diskette, Paint.
+2. **MacWorks loads** from its diskette: with no hard disk, the ROM starts
+   up from the diskette by itself. MacWorks then ejects it and asks for a
+   disk with a System on it, and the MacPaint diskette goes in.
+
+   ![MacWorks loading](images/macpaint/starting.png)
+
+3. **The Finder** comes from the MacPaint diskette, System 2.0 and Finder
+   4.1, and shows it, Paint.
 
    ![The Finder of the MacPaint diskette](images/macpaint/finder.png)
 
-3. **Open Paint**: MacPaint and the System Folder.
+4. **Open Paint**: MacPaint and the System Folder.
 
    ![The Paint diskette](images/macpaint/paint-disk.png)
 
-4. **Open MacPaint.** The tools on the left, the line widths below them, the
+5. **Open MacPaint.** The tools on the left, the line widths below them, the
    patterns along the bottom, and an empty page in the window.
 
    ![MacPaint](images/macpaint/macpaint.png)

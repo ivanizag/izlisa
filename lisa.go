@@ -101,6 +101,9 @@ type Lisa struct {
 // NewLisa builds the machine from a configuration, downloading the default
 // ROM if it is the one wanted and it is not there
 func NewLisa(config *Configuration) (*Lisa, error) {
+	if err := config.settle(); err != nil {
+		return nil, err
+	}
 	if err := ensureRom(config.romFile(), os.Stdout); err != nil {
 		return nil, err
 	}
@@ -109,14 +112,8 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		return nil, err
 	}
 	l := newLisa(config, rom)
-	for _, filename := range config.Diskettes {
-		d, err := loadDiskette(filename)
-		if err != nil {
-			return nil, err
-		}
-		// One drive: the first diskette goes in it
-		l.floppy.insert(d)
-		break
+	if err := l.loadDiskettes(config.Diskettes); err != nil {
+		return nil, err
 	}
 	if err := l.floppy.loadPram(config.PramFile); err != nil {
 		return nil, err
@@ -364,6 +361,24 @@ func (l *Lisa) floppyLines(input uint8) uint8 {
 	return input
 }
 
+// loadDiskettes puts the first diskette in the drive, the only one, and the
+// others in the queue, to go in each when the one before is ejected. They
+// are all read now, to tell of an image that is no good at the start.
+func (l *Lisa) loadDiskettes(filenames []string) error {
+	for i, filename := range filenames {
+		d, err := loadDiskette(filename)
+		if err != nil {
+			return err
+		}
+		if i == 0 {
+			l.floppy.insert(d)
+		} else {
+			l.floppy.queue = append(l.floppy.queue, filename)
+		}
+	}
+	return nil
+}
+
 // InsertDiskette puts a diskette in the drive, if it is empty
 func (l *Lisa) InsertDiskette(filename string) error {
 	if l.floppy.disk != nil {
@@ -375,6 +390,15 @@ func (l *Lisa) InsertDiskette(filename string) error {
 	}
 	l.floppy.insert(d)
 	return nil
+}
+
+// ClearDisketteQueue forgets the diskettes still waiting to go in, and tells
+// how many there were
+func (l *Lisa) ClearDisketteQueue() int {
+	n := len(l.floppy.queue)
+	l.floppy.queue = nil
+	l.floppy.nextAt = 0
+	return n
 }
 
 // HasDiskette tells if there is a diskette in the drive

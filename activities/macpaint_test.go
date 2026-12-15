@@ -20,33 +20,34 @@ const (
 
 /*
 macPaintScreenshots is the Macintosh XL running a diskette of the Macintosh
-as it was sold, MacPaint 1.5, unchanged. MacWorks XL starts from its own
-diskette and takes the System from the MacPaint one; MacPaint draws on the
-screen of the XL, and saves a document back to the diskette.
+as it was sold, MacPaint 1.5, unchanged. It is started as from the command
+line, with the MacWorks diskette and the MacPaint one and nothing else: they
+make it a Macintosh XL with no hard disk, MacWorks starts from its diskette,
+and the MacPaint one goes in when MacWorks ejects it, to give the System.
+MacPaint draws on the screen of the XL, and saves a document back to the
+diskette.
 */
 func macPaintScreenshots(t *testing.T) {
 	album := NewAlbum(filepath.Join(activityImages, "macpaint"))
 	config := testConfig(t)
-	config.Model = izlisa.ModelXL
 	config.RomFile = filepath.Join(cacheFolder, izlisa.DefaultRomFile3A)
 	must(t, izlisa.DownloadRom3A(config.RomFile, io.Discard))
-	config.Widget = filepath.Join(t.TempDir(), "macintosh-xl.dc42")
-	config.Diskettes = []string{copyOf(t, fetch(t, macWorksURL+macWorksDiskette, macWorksSHA256))}
 	paint := copyOf(t, fetch(t, macPaintURL, macPaintSHA256))
+	must(t, config.AddFiles([]string{copyOf(t, fetch(t, macWorksURL+macWorksDiskette, macWorksSHA256)), paint}))
 	l := buildTestLisa(t, config)
+	if config.MachineName() != "Macintosh XL" {
+		t.Fatalf("the files make a %v", config.MachineName())
+	}
 	o := operator.New(l)
 	snap := func(name string) { must(t, album.Screenshot(l, name)) }
 
-	// MacWorks from its diskette, as the hard disk is blank, and the
-	// MacPaint diskette given to it as the disk with the System
-	o.Run(2500)
-	must(t, o.Chord("Apple+3"))
-	o.Run(300)
-	must(t, o.Chord("Apple+2"))
+	// MacWorks from its diskette, and the MacPaint diskette after it, with
+	// the System
+	o.Run(600)
+	snap("self-test")
 	o.Run(1200)
-	snap("macworks")
-	must(t, o.FeedDiskette(60, paint))
-	o.Run(3000)
+	snap("starting")
+	o.Run(1800)
 	snap("finder")
 	must(t, o.DoubleClickAt(568, 42))
 	o.Run(1200)
