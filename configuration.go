@@ -10,12 +10,14 @@ import (
 const (
 	Model25  = "2/5"
 	Model210 = "2/10"
+	ModelXL  = "xl"
 )
 
 // Configuration is what the machine is built from
 type Configuration struct {
 	// Model is the Lisa: "2/5", with the ProFile on its built-in parallel
-	// port, or "2/10", with the Widget inside on that port
+	// port, "2/10", with the Widget inside on that port, or "xl", the
+	// Macintosh XL: a 2/10 with the boot ROM 3A and the screen kit
 	Model string
 
 	RomFile   string
@@ -52,7 +54,6 @@ type Configuration struct {
 func NewConfiguration() *Configuration {
 	return &Configuration{
 		Model:     Model25,
-		RomFile:   DefaultRomFile,
 		RamKb:     1024,
 		ProfileMb: 10,
 		PramFile:  DefaultPramFile,
@@ -64,9 +65,11 @@ func NewConfiguration() *Configuration {
 // AddFlags adds the options common to every frontend
 func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 	fs.StringVar(&c.Model, "model", c.Model,
-		"the Lisa: 2/5, with a ProFile on its parallel port, or 2/10, with the Widget inside")
+		"the Lisa: 2/5, with a ProFile on its parallel port, 2/10, with the Widget inside,\n"+
+			"or xl, the Macintosh XL: a 2/10 with the boot ROM 3A and square pixels")
 	fs.StringVar(&c.RomFile, "rom", c.RomFile,
-		"boot ROM, a 16Kb image; the revision H is downloaded if missing")
+		"boot ROM, a 16Kb image; by default the model's, revision H or 3A for the XL,\n"+
+			"downloaded if missing")
 	fs.IntVar(&c.RamKb, "ram", c.RamKb, "RAM in Kb: 512, 1024, 1536 or 2048")
 	fs.BoolVar(&c.Trace, "trace", c.Trace, "trace every instruction")
 	fs.StringVar(&c.PramFile, "pram", c.PramFile,
@@ -76,7 +79,8 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 	fs.StringVar(&c.Profile, "profile", c.Profile,
 		"ProFile hard disk image, Disk Copy 4.2 or bare; made blank if missing")
 	fs.StringVar(&c.Widget, "widget", c.Widget,
-		"the Lisa 2/10's hard disk image, Disk Copy 4.2 or bare; made blank if missing")
+		"the hard disk inside the Lisa 2/10 and the XL, Disk Copy 4.2 or bare;\n"+
+			"made blank if missing")
 	fs.StringVar(&c.ParallelPrinter, "parallel-printer", c.ParallelPrinter,
 		"an ImageWriter on the built-in parallel port in place of the ProFile:\n"+
 			"the prefix of its PNG pages")
@@ -98,6 +102,31 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 			"an image there already keeps its size")
 }
 
+// MachineName is the name of the model, as Apple sold it
+func (c *Configuration) MachineName() string {
+	if c.Model == ModelXL {
+		return "Macintosh XL"
+	}
+	return "Lisa " + c.Model
+}
+
+// hasWidget tells if the machine is a 2/10 inside, the XL too: the Widget
+// on the built-in parallel port, and the I/O board of the 2/10
+func (c *Configuration) hasWidget() bool {
+	return c.Model == Model210 || c.Model == ModelXL
+}
+
+// romFile is the boot ROM to load, the model's by default
+func (c *Configuration) romFile() string {
+	switch {
+	case c.RomFile != "":
+		return c.RomFile
+	case c.Model == ModelXL:
+		return DefaultRomFile3A
+	}
+	return DefaultRomFile
+}
+
 // AddFiles takes the disk images named after the options
 func (c *Configuration) AddFiles(files []string) {
 	c.Diskettes = append(c.Diskettes, files...)
@@ -110,13 +139,14 @@ func (c *Configuration) Validate() error {
 		if c.Widget != "" {
 			return fmt.Errorf("the Widget is in the Lisa 2/10: add -model 2/10")
 		}
-	case Model210:
+	case Model210, ModelXL:
 		if c.Profile != "" || c.ParallelPrinter != "" {
-			return fmt.Errorf("the Lisa 2/10's parallel port is for its Widget: " +
-				"put the ProFile or the printer on a card, as -slot1 parallel,lower=profile:FILE")
+			return fmt.Errorf("the %v's parallel port is for its Widget: "+
+				"put the ProFile or the printer on a card, as -slot1 parallel,lower=profile:FILE",
+				c.MachineName())
 		}
 	default:
-		return fmt.Errorf("the model is 2/5 or 2/10, not %v", c.Model)
+		return fmt.Errorf("the model is 2/5, 2/10 or xl, not %v", c.Model)
 	}
 	if c.ProfileMb != 5 && c.ProfileMb != 10 {
 		return fmt.Errorf("the ProFile is 5 or 10 Mb, not %v", c.ProfileMb)

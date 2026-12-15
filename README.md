@@ -9,7 +9,9 @@ It runs the real boot ROM and the real software: the Lisa 2/5 with its
 processor, memory management unit, video and sound, the keyboard and the mouse
 with the clock and the parameter memory, the Sony diskette drive, and ProFile
 hard disks, on the built-in parallel port and on Apple's 2-port parallel card
-in the expansion slots; and the Lisa 2/10, with its Widget hard disk inside.
+in the expansion slots; the Lisa 2/10, with its Widget hard disk inside; and
+the Macintosh XL, a 2/10 with the boot ROM 3A and square pixels, running
+MacWorks XL.
 The serial ports talk to files or to the network, and an ImageWriter on a
 serial or parallel port turns what the Lisa prints into images. The Lisa Office
 System, the Workshop, BASIC-Plus, Xenix, LisaTest and CP/M-68K run on it.
@@ -48,7 +50,8 @@ izlisa -profile lisa.dc42
 ```
 
 For a Lisa 2/10, with the hard disk inside, it is `-model 2/10 -widget lisa.dc42`
-in place of `-profile lisa.dc42`.
+in place of `-profile lisa.dc42`. For a Macintosh XL, `-model xl -widget xl.dc42`
+and MacWorks XL: see [The Macintosh XL](doc/activities/macintosh-xl.md).
 
 Click the window to use the mouse, and right click to give it back. Alt is the
 Apple key, and diskette images go in by dropping them on the window.

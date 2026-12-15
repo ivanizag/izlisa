@@ -342,3 +342,41 @@ func TestFloppyTakesItsRAMAwayOnThe210(t *testing.T) {
 		t.Error("the 2/10's controller keeps its RAM")
 	}
 }
+
+func testLisaXL(t *testing.T) *Lisa {
+	t.Helper()
+	config := NewConfiguration()
+	config.Model = ModelXL
+	return newLisa(config, make([]uint8, romSize))
+}
+
+// MacWorks XL loads a routine that calls ReadWp in the controller's ROM and
+// leaves in the byte 8 if the diskette is write protected
+func TestFloppyMacWorksWriteProtect(t *testing.T) {
+	routine := []uint8{0x20, 0x02, 0x13, 0xa9, 0x00, 0xaa, 0xb0, 0x01, 0xca, 0x86, 0x08, 0x85, 0x06, 0x60}
+	for _, protected := range []bool{false, true} {
+		l := testLisaXL(t)
+		f := l.floppy
+		d := blankDiskette(1)
+		d.readOnly = protected
+		f.insert(d)
+		copy(f.shared[0x200:], routine)
+		f.shared[fdFunction] = 0x00
+		f.shared[fdDrive] = 0x02
+		f.shared[fdMacWorksWpDone] = 0xff
+		f.access(1, true, fdCmdCall)
+		for i := 0; i < 1000 && f.shared[fdMacWorksWpDone] != 0; i++ {
+			floppyRun(l, cyclesPerLine)
+		}
+		if f.shared[fdMacWorksWpDone] != 0 {
+			t.Fatal("the routine never ends")
+		}
+		want := uint8(0)
+		if protected {
+			want = 0xff
+		}
+		if got := f.shared[fdMacWorksWpResult]; got != want {
+			t.Errorf("protected %v: the byte 8 is $%02x, not $%02x", protected, got, want)
+		}
+	}
+}

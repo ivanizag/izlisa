@@ -31,22 +31,10 @@ The interrupt levels:
 const (
 	CPUClockHz = 20_375_000 / 4
 
-	cyclesPerLine  = 224
-	linesPerFrame  = 379
-	visibleLines   = ScreenHeight
-	cyclesPerFrame = cyclesPerLine * linesPerFrame
-
-	// The syncs, see compositeSync. A line shows 720 pixels in 180 cycles,
-	// and the horizontal sync is in the 44 after them, with time after it
-	// before the next line: LisaTest samples the sync every 16 cycles, and
-	// must see it go up before the vertical sync ends and a new frame starts.
-	// The vertical retrace starts after the last line shown, with its sync,
-	// and the 15 lines from there to the first one are all blank: LisaTest
-	// finds the first line shown as the 16th after the retrace starts.
-	visibleCycles = ScreenWidth / 4
-	hsyncStart    = 184
-	hsyncEnd      = 204
-	vsyncLines    = 4
+	// cyclesPerLine is a scan line of the Lisa, a time to count in: the
+	// speaker's samples, the COPS's ready pulse. The video of each model
+	// has its own lines, see video.go.
+	cyclesPerLine = 224
 
 	// machineCycle is the 800ns of a CPU and a video access to the memory,
 	// in CPU cycles
@@ -106,15 +94,17 @@ type Lisa struct {
 	frames     uint64
 
 	verticalRTPending bool
+
+	video *videoTiming
 }
 
 // NewLisa builds the machine from a configuration, downloading the default
 // ROM if it is the one wanted and it is not there
 func NewLisa(config *Configuration) (*Lisa, error) {
-	if err := ensureRom(config.RomFile, os.Stdout); err != nil {
+	if err := ensureRom(config.romFile(), os.Stdout); err != nil {
 		return nil, err
 	}
-	rom, err := loadRom(config.RomFile)
+	rom, err := loadRom(config.romFile())
 	if err != nil {
 		return nil, err
 	}
@@ -174,8 +164,12 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 
 		viaDivider: viaCycleDivider,
 	}
-	if config.Model == Model210 {
+	if config.hasWidget() {
 		l.viaDivider = viaCycleDividerFast
+	}
+	l.video = &lisaVideo
+	if config.Model == ModelXL {
+		l.video = &xlVideo
 	}
 	l.speaker.lisa = l
 	configureSerialClocks(l.scc)
@@ -185,7 +179,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 	l.parallel.otherInputs = l.floppyLines
 	l.parallel.resetLine = l.cops.profileReset
 	l.profile = newProfile(l.parallel)
-	l.profile.widget = config.Model == Model210
+	l.profile.widget = config.hasWidget()
 	l.parallel.device = l.profile
 	l.mm = newMemoryManager(l, rom, config.RamKb)
 	l.cpu = iz68000.NewM68000(l.mm)
@@ -275,8 +269,8 @@ func (l *Lisa) step() {
 	l.speaker.add(elapsed)
 
 	l.lineCycles += elapsed
-	for l.lineCycles >= cyclesPerLine {
-		l.lineCycles -= cyclesPerLine
+	for l.lineCycles >= l.video.cyclesPerLine {
+		l.lineCycles -= l.video.cyclesPerLine
 		l.nextLine()
 	}
 
@@ -284,7 +278,6 @@ func (l *Lisa) step() {
 }
 
 func (l *Lisa) nextLine() {
-	l.speaker.endLine()
 	l.floppy.tick()
 	l.parallel.tick()
 	for _, c := range l.cards {
@@ -295,10 +288,10 @@ func (l *Lisa) nextLine() {
 	l.cops.tick()
 	l.feedSerialPorts()
 	l.line++
-	if l.line == visibleLines && l.mm.verticalRTIntEnabled {
+	if l.line == l.video.height && l.mm.verticalRTIntEnabled {
 		l.verticalRTPending = true
 	}
-	if l.line == linesPerFrame {
+	if l.line == l.video.linesPerFrame {
 		l.line = 0
 		l.frames++
 	}
@@ -312,8 +305,9 @@ to the next one, and wants one per line and one more where the vertical sync
 ends: 380. The manual gives no widths: these fit in the blanking.
 */
 func (l *Lisa) compositeSync() bool {
-	horizontal := l.lineCycles >= hsyncStart && l.lineCycles < hsyncEnd
-	vertical := l.line >= visibleLines && l.line < visibleLines+vsyncLines
+	v := l.video
+	horizontal := l.lineCycles >= v.hsyncStart && l.lineCycles < v.hsyncEnd
+	vertical := l.line >= v.height && l.line < v.height+v.vsyncLines
 	return horizontal != vertical
 }
 
@@ -346,8 +340,8 @@ func (l *Lisa) cardInterrupt() uint8 {
 
 // Summary describes the machine and where its processor is
 func (l *Lisa) Summary() string {
-	return fmt.Sprintf("Lisa %v, %vKb, frame %v, PC $%06x, setup %v, halted %v",
-		l.config.Model, l.config.RamKb, l.frames, l.cpu.GetPC(), l.mm.setup, l.cpu.IsHalted())
+	return fmt.Sprintf("%v, %vKb, frame %v, PC $%06x, setup %v, halted %v",
+		l.config.MachineName(), l.config.RamKb, l.frames, l.cpu.GetPC(), l.mm.setup, l.cpu.IsHalted())
 }
 
 // Disasm disassembles count instructions from an address
