@@ -53,6 +53,7 @@ func TestActivityScreenshots(t *testing.T) {
 	t.Run("cpm-c", cpmAlcyonCScreenshots)
 	t.Run("lisaguide", lisaGuideScreenshots)
 	t.Run("macintosh-xl", macXLScreenshots)
+	t.Run("macpaint", macPaintScreenshots)
 }
 
 var (
