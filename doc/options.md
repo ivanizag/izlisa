@@ -11,7 +11,7 @@ apart by what is in them, and put where they belong:
 
 | The file | Goes |
 |---|---|
-| a 400K or 800K diskette: Disk Copy 4.2 of that size, or bare, 409,600 or 819,200 bytes | in the drive. Only the first is in it at the start; each of the others goes in two seconds after the Lisa ejects the one before, in the order given, read from its file then, so that a file named twice comes back with what was written to it |
+| a 400K or 800K diskette: Disk Copy 4.2 of that size, or bare, 409,600 or 819,200 bytes | in the drive. Only the first is in it at the start; each of the others goes in two seconds after the Lisa ejects the one before, in the order given, read from its file then, so that a file named twice comes back with what was written to it. A diskette dropped on the window forgets the ones still waiting |
 | a hard disk: a bigger image, Disk Copy 4.2, bare or `.image` | on the model's own parallel port, the ProFile of a 2/5 or the Widget of a 2/10 and an XL, if no option puts a disk there; else on a 2-port card |
 | a boot ROM, 16 KB | in place of the model's, as `-rom` |
 

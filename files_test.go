@@ -186,3 +186,26 @@ func TestTheDiskettesGoInOneAfterTheOther(t *testing.T) {
 		t.Error("the first diskette came back without what was written to it")
 	}
 }
+
+func TestADisketteInsertedByHandForgetsTheQueue(t *testing.T) {
+	first := writeFile(t, "1.dsk", disketteBytes400K, nil)
+	second := writeFile(t, "2.dsk", disketteBytes400K, nil)
+	other := writeFile(t, "x.dsk", disketteBytes400K, nil)
+	l := newLisa(NewConfiguration(), make([]uint8, romSize))
+	if err := l.loadDiskettes([]string{first, second}); err != nil {
+		t.Fatal(err)
+	}
+	l.floppy.eject()
+	if err := l.InsertDiskette(other); err != nil {
+		t.Fatal(err)
+	}
+	if n := l.ClearDisketteQueue(); n != 1 {
+		t.Errorf("%v queued diskettes forgotten, want 1", n)
+	}
+	l.floppy.eject()
+	l.cycles += disketteSwapCycles
+	l.floppy.tick()
+	if l.HasDiskette() {
+		t.Error("a forgotten diskette went in")
+	}
+}

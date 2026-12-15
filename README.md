@@ -43,8 +43,8 @@ izlisa -profile lisa.dc42 Office_System_1.dc42 Office_System_2.dc42 \
 ```
 
 The diskettes after the first wait their turn: each goes in when the Lisa
-ejects the one before, in the order given. Any can also be dropped on the
-window when the Lisa asks for it.
+ejects the one before, in the order given, and the terminal says which went
+in. Dropping a diskette on the window instead forgets the ones still waiting.
 [Installing the Office System](doc/activities/installing.md) walks through it,
 and through the one setting to change afterwards, the disk to start up from.
 Then use it with just the ProFile:

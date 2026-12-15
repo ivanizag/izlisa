@@ -392,6 +392,15 @@ func (l *Lisa) InsertDiskette(filename string) error {
 	return nil
 }
 
+// ClearDisketteQueue forgets the diskettes still waiting to go in, and tells
+// how many there were
+func (l *Lisa) ClearDisketteQueue() int {
+	n := len(l.floppy.queue)
+	l.floppy.queue = nil
+	l.floppy.nextAt = 0
+	return n
+}
+
 // HasDiskette tells if there is a diskette in the drive
 func (l *Lisa) HasDiskette() bool {
 	return l.floppy.disk != nil

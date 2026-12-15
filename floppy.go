@@ -336,6 +336,7 @@ func (f *floppyController) tick() {
 				fmt.Fprintf(os.Stderr, "the next diskette can not go in: %v\n", err)
 			} else {
 				f.insert(d)
+				fmt.Printf("%v inserted from the queue\n", filename)
 			}
 		}
 	}

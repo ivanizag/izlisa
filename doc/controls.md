@@ -17,7 +17,9 @@ looked: the Lisa's pixels are taller than they are wide.
   | Caps Lock | Alpha Lock, which locks, as the Lisa's |
 
 - **Diskettes**: drop a diskette image on the window to insert it. The Lisa
-  ejects it itself, as the real one did: there is no eject button.
+  ejects it itself, as the real one did: there is no eject button. The drive
+  must be empty. A diskette dropped in takes over from the ones the command
+  line queued: they are forgotten.
 
 ## The emulator
 
