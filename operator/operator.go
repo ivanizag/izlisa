@@ -30,11 +30,25 @@ type Operator struct {
 	placed bool
 	countX int
 	countY int
+
+	// mac is MacWorks on a Macintosh XL, which moves the pointer a pixel
+	// for a count both ways, and doubles a move of more than a few counts
+	// in a tick
+	mac bool
 }
 
 // New is an operator at a Lisa
 func New(l *izlisa.Lisa) *Operator {
-	return &Operator{l: l}
+	return &Operator{l: l, mac: l.SquarePixels()}
+}
+
+// counts is the mouse counts from the top to a line of the screen: 3 for 2
+// lines on the Office System, one a line on the Mac
+func (o *Operator) counts(y int) int {
+	if o.mac {
+		return y
+	}
+	return y * 3 / 2
 }
 
 // Lisa is the machine the operator is at
@@ -51,6 +65,9 @@ const (
 	// mouseStep is the most the mouse moves in a frame, small to keep clear
 	// of the acceleration of the pointer
 	mouseStep = 3
+	// macMouseStep is the same under MacWorks: the Mac doubles the moves
+	// of more than 4 counts across and down in a tick
+	macMouseStep = 2
 	// clickFrames is how long the button is held for a click, and the wait
 	// after it
 	clickFrames = 10
@@ -58,9 +75,13 @@ const (
 
 // move moves the mouse a number of its counts, a few in each frame
 func (o *Operator) move(dx int, dy int) {
+	step := mouseStep
+	if o.mac {
+		step = macMouseStep
+	}
 	for dx != 0 || dy != 0 {
-		sx := max(-mouseStep, min(mouseStep, dx))
-		sy := max(-mouseStep, min(mouseStep, dy))
+		sx := max(-step, min(step, dx))
+		sy := max(-step, min(step, dy))
 		o.l.MouseMove(sx, sy)
 		o.l.RunFrames(1)
 		dx -= sx
@@ -70,20 +91,24 @@ func (o *Operator) move(dx int, dy int) {
 
 // Pointer is where the operator has put the pointer, in pixels of the screen
 func (o *Operator) Pointer() (int, int) {
+	if o.mac {
+		return o.countX, o.countY
+	}
 	return o.countX, o.countY * 2 / 3
 }
 
 // MoveTo takes the pointer to a point of the screen
 func (o *Operator) MoveTo(x int, y int) error {
-	if x < 0 || x >= izlisa.ScreenWidth || y < 0 || y >= izlisa.ScreenHeight {
+	width, height := o.l.ScreenSize()
+	if x < 0 || x >= width || y < 0 || y >= height {
 		return fmt.Errorf("the point %v,%v is off the screen", x, y)
 	}
 	if !o.placed {
-		o.move(-izlisa.ScreenWidth-40, -izlisa.ScreenHeight*3/2-40)
+		o.move(-width-40, -o.counts(height)-40)
 		o.placed = true
 		o.countX, o.countY = 0, 0
 	}
-	toX, toY := x, y*3/2
+	toX, toY := x, o.counts(y)
 	o.move(toX-o.countX, toY-o.countY)
 	o.countX, o.countY = toX, toY
 	return nil
@@ -189,7 +214,8 @@ func (o *Operator) OpenMenu(titleX int) error {
 // CloseMenu lets go of a menu held down, off it, choosing nothing
 func (o *Operator) CloseMenu() error {
 	x, _ := o.Pointer()
-	if err := o.MoveTo(x, izlisa.ScreenHeight-20); err != nil {
+	_, height := o.l.ScreenSize()
+	if err := o.MoveTo(x, height-20); err != nil {
 		return err
 	}
 	o.Release()

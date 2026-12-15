@@ -88,12 +88,14 @@ func (a *Album) SaveRecording(r *Recording, name string, hold int) error {
 /*
 The picture of a screen: each pixel of the Lisa drawn 2 by 3, as its pixels
 are half again as tall as wide and the window frontend draws them, so that
-circles come out round, in a black frame, as the glass of the screen is
+circles come out round; the Macintosh XL's, 608 across and square, 2 by 2. In
+a black frame, as the glass of the screen is
 around what it shows, with rounded corners.
 */
 const (
 	pixelWidth  = 2
 	pixelHeight = 3
+	xlWidth     = 608
 	frameWidth  = 24
 	frameRadius = 20
 )
@@ -114,6 +116,10 @@ const (
 // corners outside the frame are transparent.
 func Frame(screen *image.Gray) *image.Paletted {
 	b := screen.Bounds()
+	pixelHeight := pixelHeight
+	if b.Dx() == xlWidth {
+		pixelHeight = pixelWidth
+	}
 	width := b.Dx()*pixelWidth + 2*frameWidth
 	height := b.Dy()*pixelHeight + 2*frameWidth
 	out := image.NewPaletted(image.Rect(0, 0, width, height), Palette())

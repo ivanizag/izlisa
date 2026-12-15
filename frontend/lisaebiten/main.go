@@ -28,11 +28,6 @@ Full speed runs as many frames as fit in the time of one.
 */
 
 const (
-	pixelWidth  = 2
-	pixelHeight = 3
-
-	layoutWidth  = izlisa.ScreenWidth * pixelWidth
-	layoutHeight = izlisa.ScreenHeight * pixelHeight
 
 	// fullSpeedBudget is the time an update has for frames at full speed
 	fullSpeedBudget = 14 * time.Millisecond
@@ -53,6 +48,10 @@ type game struct {
 	keyboard *ebitenKeyboard
 	mouse    *ebitenMouse
 	diagram  *keyboardDiagram
+
+	// the screen of the model, and the pixels of the window for each of it
+	screenWidth, screenHeight int
+	pixelWidth, pixelHeight   int
 
 	fullSpeed bool
 	paused    bool
@@ -179,8 +178,8 @@ func (g *game) saveScreen() {
 	filename := fmt.Sprintf("izlisa-%v.png", time.Now().Format("20060102-150405"))
 	img := &image.RGBA{
 		Pix:    g.pix,
-		Stride: izlisa.ScreenWidth * 4,
-		Rect:   image.Rect(0, 0, izlisa.ScreenWidth, izlisa.ScreenHeight),
+		Stride: g.screenWidth * 4,
+		Rect:   image.Rect(0, 0, g.screenWidth, g.screenHeight),
 	}
 	f, err := os.Create(filename)
 	if err == nil {
@@ -191,11 +190,11 @@ func (g *game) saveScreen() {
 		fmt.Printf("The screen was not saved: %v\n", err)
 		return
 	}
-	fmt.Printf("The screen is in %v (720x364, not stretched)\n", filename)
+	fmt.Printf("The screen is in %v (%vx%v, not stretched)\n", filename, g.screenWidth, g.screenHeight)
 }
 
 func (g *game) title() string {
-	title := "izlisa - Lisa " + g.model
+	title := "izlisa - " + g.model
 	switch {
 	case g.paused:
 		return title + " - PAUSED"
@@ -215,13 +214,28 @@ func (g *game) title() string {
 
 func (g *game) Draw(dst *ebiten.Image) {
 	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Scale(pixelWidth, pixelHeight)
+	op.GeoM.Scale(float64(g.pixelWidth), float64(g.pixelHeight))
 	dst.DrawImage(g.screen, op)
 	g.diagram.draw(dst)
 }
 
 func (g *game) Layout(int, int) (int, int) {
-	return layoutWidth, layoutHeight + g.diagram.visibleHeight()
+	return g.layoutWidth(), g.layoutHeight() + g.diagram.visibleHeight()
+}
+
+func (g *game) layoutWidth() int  { return g.screenWidth * g.pixelWidth }
+func (g *game) layoutHeight() int { return g.screenHeight * g.pixelHeight }
+
+/*
+pixelSize is how many pixels of the window a pixel of the Lisa takes: 2 wide
+and 3 high, as the Lisa's are taller than wide, or 2 by 2 for the square ones
+of the Macintosh XL.
+*/
+func pixelSize(l *izlisa.Lisa) (int, int) {
+	if l.SquarePixels() {
+		return 2, 2
+	}
+	return 2, 3
 }
 
 const help = `
@@ -269,13 +283,15 @@ func run() error {
 
 	g := &game{
 		l:        l,
-		model:    config.Model,
-		pix:      make([]uint8, izlisa.ScreenWidth*izlisa.ScreenHeight*4),
-		screen:   ebiten.NewImage(izlisa.ScreenWidth, izlisa.ScreenHeight),
+		model:    config.MachineName(),
 		keyboard: newEbitenKeyboard(l),
-		mouse:    newEbitenMouse(l, pixelWidth, pixelHeight, layoutHeight),
 	}
-	if g.diagram, err = newKeyboardDiagram(l, g.keyboard, layoutHeight, layoutWidth); err != nil {
+	g.screenWidth, g.screenHeight = l.ScreenSize()
+	g.pixelWidth, g.pixelHeight = pixelSize(l)
+	g.pix = make([]uint8, g.screenWidth*g.screenHeight*4)
+	g.screen = ebiten.NewImage(g.screenWidth, g.screenHeight)
+	g.mouse = newEbitenMouse(l, g.pixelWidth, g.pixelHeight, g.layoutHeight())
+	if g.diagram, err = newKeyboardDiagram(l, g.keyboard, g.layoutHeight(), g.layoutWidth()); err != nil {
 		return err
 	}
 
@@ -285,7 +301,7 @@ func run() error {
 	}
 	sound.start()
 
-	width, height := windowSize()
+	width, height := windowSize(g.layoutWidth(), g.layoutHeight())
 	ebiten.SetWindowSize(width, height)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowClosingHandled(true)
@@ -299,8 +315,7 @@ func run() error {
 }
 
 // windowSize is the layout, made smaller to fit the monitor if needed
-func windowSize() (int, int) {
-	width, height := layoutWidth, layoutHeight
+func windowSize(width int, height int) (int, int) {
 	mw, mh := ebiten.Monitor().Size()
 	if mw == 0 || mh == 0 {
 		return width, height

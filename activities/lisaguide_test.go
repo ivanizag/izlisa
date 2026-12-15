@@ -42,9 +42,9 @@ var topicsWord = []string{
 func findWord(l *izlisa.Lisa, rows []string, top, bottom int) (int, int, bool) {
 	screen := l.Screen()
 	width := len(rows[0])
-	for y := top; y < bottom && y+len(rows) <= izlisa.ScreenHeight; y++ {
+	for y := top; y < bottom && y+len(rows) <= screen.Rect.Dy(); y++ {
 	scan:
-		for x := 0; x+width <= izlisa.ScreenWidth; x++ {
+		for x := 0; x+width <= screen.Rect.Dx(); x++ {
 			for dy, row := range rows {
 				for dx := 0; dx < width && dx < len(row); dx++ {
 					black := screen.GrayAt(x+dx, y+dy).Y < 128
@@ -78,7 +78,7 @@ func lisaGuideScreenshots(t *testing.T) {
 	pressContinue := func() {
 		t.Helper()
 		must(t, o.MoveTo(710, 200))
-		x, y, ok := findWord(l, continueWord, 0, izlisa.ScreenHeight)
+		x, y, ok := findWord(l, continueWord, 0, l.Screen().Rect.Dy())
 		if !ok {
 			t.Fatal("no Continue button")
 		}
@@ -118,7 +118,7 @@ func lisaGuideScreenshots(t *testing.T) {
 	o.Run(startFrames)
 	snap("starting")
 	if !o.WaitUntil(welcomeWaitFrames/60, func() bool {
-		_, _, ok := findWord(l, continueWord, 0, izlisa.ScreenHeight)
+		_, _, ok := findWord(l, continueWord, 0, l.Screen().Rect.Dy())
 		return ok
 	}) {
 		t.Fatal("LisaGuide did not start")

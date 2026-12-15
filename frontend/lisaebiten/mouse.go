@@ -16,7 +16,8 @@ The movement is in pixels of the window, which are 2 wide and 3 high for each
 of the Lisa. The Office System moves its pointer a pixel for each count of
 the mouse across, and 2 lines for 3 counts down: half the movement of the
 host's pointer both ways is what puts the pointer of the Lisa where the
-host's would be. The halves left over are kept for the next move.
+host's would be. The halves left over are kept for the next move. MacWorks on
+the Macintosh XL, with its pixels 2 by 2, moves it a pixel a count both ways.
 */
 type ebitenMouse struct {
 	l *izlisa.Lisa
@@ -35,8 +36,12 @@ type ebitenMouse struct {
 
 func newEbitenMouse(l *izlisa.Lisa, pixelWidth int, pixelHeight int,
 	screenHeight int) *ebitenMouse {
-	// A pixel across is a count; a line down is 3/2 counts
-	return &ebitenMouse{l: l, countX: pixelWidth, countY: pixelHeight * 2 / 3,
+	// A pixel across is a count; a line down is 3/2 counts, or one on the Mac
+	countY := pixelHeight * 2 / 3
+	if l.SquarePixels() {
+		countY = pixelHeight
+	}
+	return &ebitenMouse{l: l, countX: pixelWidth, countY: countY,
 		screenHeight: screenHeight}
 }
 

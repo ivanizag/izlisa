@@ -7,9 +7,9 @@ following the structure and conventions of izmac.
 
 - **Machine**: Lisa 2/5: boot ROM revision H, 1 MB RAM (512 KB to 2 MB), one 400K Sony
   drive, a ProFile hard disk on the parallel port. Or, with `-model 2/10`, the Lisa 2/10:
-  the same with the Widget inside on the parallel port (see Widget).
-- **Later models**: the Macintosh XL (ROM 3A, the screen kit). The Lisa 1 and its Twiggy
-  drives are out of scope for now.
+  the same with the Widget inside on the parallel port (see Widget). Or, with `-model xl`,
+  the Macintosh XL: a 2/10 with the boot ROM 3A and the screen kit (see Macintosh XL).
+- **Later models**: the Lisa 1 and its Twiggy drives are out of scope for now.
 - **Floppy, keyboard and serial number**: emulated at the level of their protocols, not by running the
   6504 and COPS firmware.
 - **Timing**: instruction level, driven by the scan line, as in izmac.
@@ -232,6 +232,12 @@ must not be in step with the CPU. With the wait states the routine's retry loop 
 seen falling: the Office System hung booting from its diskette. The real COPS runs on its
 own crystal. LisaEm instead turns CRDY low every fourth read.
 
+- **MacWorks XL's write protect check.** A routine at $0200, called with `$84`: JSR
+  ReadWp ($1302 in the ROM 88, $1320 in the A8; the 88's sources on Bitsavers name it,
+  and the A8 dump has it there), then LDA #0, TAX, BCS +1, DEX, STX $08, STA $06, RTS.
+  The byte 8 is 0 for a diskette not protected and $FF for one protected, and MacWorks
+  waits for the byte 6 to be cleared. The emulator knows the routine by its bytes.
+
 ### Keyboard COPS (high level, `cops.go`)
 
 VIA1 lines: port A carries data both ways; CA1 means "the COPS put a byte on port A";
@@ -400,6 +406,30 @@ revision 1-A.4.4 (`widgetsrc.zip`), both on Bitsavers under `pdf/apple/disk/widg
   Floppy controller).
 - **The startup menu** with an installed Widget: a key pressed during the self test, as on
   the 2/5.
+
+### Macintosh XL (`video.go`, `rom.go`)
+
+- **The boot ROM 3A** is 341-0347-A for the high bytes and 341-0346-A for the low ones;
+  merged, its version at $3FFC reads `$03 $41`, "3A", and its checksum `$D905`, as
+  LisaEm's `has_xl_screenmod` reads them. It is downloaded by `DownloadRom3A`.
+- **The screen kit** is a new video state PROM, 341-0348-A for the Lisa's 341-0229-A,
+  and a change to the CRT's deflection: 608 by 431, 76 bytes a line, 32756 bytes. The
+  PROMs, on Bitsavers' `firmware/video`, are 256 bytes, 4 blocks of 64 by the video
+  address bits 15 and 9; each address a word time, 4 CPU cycles. Bit 0 ends the line,
+  bit 2 fetches a word, bit 4 low is the horizontal sync, bit 1 low the vertical one,
+  bit 3 ends the frame. Stepping them: the Lisa's line is 56 word times, 45 shown, the
+  sync in the 46th to 50th, and 371 lines a frame to the end mark, 364 shown and the
+  vertical sync for 7; the XL's 48, 38 shown, the sync in the 39th to 42nd, 437 lines,
+  431 shown and the sync for 6. The Lisa's real frame is 379 lines, which LisaTest
+  counts, 8 more than the PROM's end mark; the XL gets the same 8 more, 445 lines of 192
+  cycles, 59.6 frames a second against the Lisa's 60.0. MacWorks does not count them.
+  The speaker's samples stay one a Lisa line, 224 cycles.
+- **MacWorks XL** asks the floppy controller if the diskette is write protected with a
+  routine of its own that calls ReadWp in the controller's ROM (see Floppy controller):
+  without it, it waits forever with the happy Mac on the screen.
+- **The mouse** under MacWorks moves the pointer a pixel for a count both ways, and the
+  Mac doubles a move of more than a few counts in a tick: the operator moves it 2 counts
+  a frame each way on the XL.
 
 ### Speaker (`speaker.go`)
 
@@ -614,14 +644,19 @@ Facts of the Office System found on the way:
     at `$0800`, the VIAs' fast timers, and the Widget, with its own commands and spare
     table, on the built-in port (see Widget). The Sony is the same drive `$80` as on the
     2/5 (LisaEm and the boot ROM agree), not another one. LisaTest's short test passes.
+14. **Macintosh XL — done.** `-model xl`: the 2/10 with the boot ROM 3A, the screen kit's
+    608 by 431 square pixels and its video timing, and MacWorks' write protect routine.
+    MacWorks XL 3.0 starts from its diskette, installs itself on the Widget with Hard
+    Disk Install, and starts the Finder from it (see the activity).
 
 ## Next
 
 1. **Release.** Confirm the window on a display (see milestone 5) and tag `v0.1.0`; the
    release workflow makes a draft with the Linux, Windows and macOS builds. Then perhaps
    a Homebrew formula in the tap, and its workflow, as izmac's.
-2. **Macintosh XL.** Boot ROM 3A, the screen kit's square pixels, and MacWorks, which
-   runs Mac software. It builds on the 2/10.
+2. **Macintosh XL.** Mac applications to run on it: Bitsavers has none, only MacWorks XL
+   and its System Disk. MacWorks Plus, also on Bitsavers, needs the 3A ROM too and an
+   800K drive; untried.
 3. **The 2/10**: whether its boot beep is really an octave above the 2/5's (see Clocks),
    and an activity for it.
 4. **Smaller gaps.**

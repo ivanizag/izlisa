@@ -17,8 +17,9 @@ then its data, from block 0 on. 5,175,296 bytes is a 5 MB ProFile and
 |---|---|
 | `-model 2/5` | the default: a Lisa 2/5, with a ProFile on its parallel connector |
 | `-model 2/10` | a Lisa 2/10, with the 10 MB Widget hard disk inside, on the built-in parallel port |
+| `-model xl` | a Macintosh XL: a 2/10 with the boot ROM 3A and the screen kit, 608 by 431 square pixels. It runs MacWorks XL, and nothing else of the Lisa |
 
-On a 2/10 the hard disk is `-widget FILE`, made blank if the file is missing,
+On a 2/10 and an XL the hard disk is `-widget FILE`, made blank if the file is missing,
 and `-profile` and `-parallel-printer` are refused: the built-in port is the
 Widget's. A ProFile or a printer goes on a 2-port card in a slot, as below.
 The Office System installs on the Widget as on a ProFile, choosing the disk on
@@ -29,10 +30,10 @@ the internal connector.
 | Option | |
 |---|---|
 | `-profile FILE` | the ProFile on the built-in parallel port. A blank one is made if the file is missing |
-| `-widget FILE` | the 2/10's Widget, as `-profile` |
+| `-widget FILE` | the Widget of the 2/10 and the XL, as `-profile` |
 | `-profilesize 5` | a blank ProFile of 5 MB, not 10. An image that exists keeps its size |
 | `-ram KB` | 512, 1024 (the default), 1536 or 2048 |
-| `-rom FILE` | the boot ROM, 16 KB; revision H is downloaded if missing |
+| `-rom FILE` | the boot ROM, 16 KB; by default the model's, revision H, or 3A for the XL, downloaded if missing |
 | `-pram FILE` | the parameter memory, kept between runs: the startup disk and the preferences. `izlisa_pram.bin` by default; `-pram ""` starts blank each time, as with a flat battery |
 
 With a blank ProFile the boot ROM stops with error 84: press Apple-3, Startup

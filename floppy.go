@@ -156,6 +156,20 @@ const (
 	fdDiagFirstLow         = (5 + 128*5) * 5 / 2
 	fdDiagHigh             = (2 + 16*(256*5+5) + 12) * 5 / 2
 	fdDiagSecondLow        = (256*(256*16+5) + 10) * 5 / 2
+
+	/*
+		MacWorks XL asks if the diskette is write protected with a routine
+		of its own at $0200: JSR ReadWp, of the controller's ROM, $1302 on
+		the 88 and $1320 on the A8, which leaves the carry set when the
+		diskette is not protected; then LDA #0, TAX, BCS +1, DEX, STX $08,
+		STA $06, RTS: the byte 8 is 0 if not protected and $FF if it is,
+		and the byte 6, that MacWorks waits on, is cleared. The ROM 88's
+		sources on Bitsavers name ReadWp, and the A8 ROM has it at $1320.
+	*/
+	fdJSR                                = 0x20
+	fdReadWpLisa2, fdReadWpLisa210       = 0x1320, 0x1302
+	fdMacWorksWpRoutine                  = "\xa9\x00\xaa\xb0\x01\xca\x86\x08\x85\x06\x60"
+	fdMacWorksWpResult, fdMacWorksWpDone = 0x08, 0x06
 )
 
 type floppyController struct {
@@ -205,7 +219,7 @@ func (f *floppyController) reset() {
 	f.shared[fdDriveType] = driveTypeOneSony
 	f.shared[fdSelfTest] = 0
 	f.shared[fdRomVer] = romVersionLisa2
-	if f.lisa.config.Model == Model210 {
+	if f.lisa.config.hasWidget() {
 		f.shared[fdRomVer] = romVersionLisa210
 	}
 	f.shared[fdMotor] = 0xff
@@ -265,7 +279,7 @@ func (f *floppyController) access(offset uint32, write bool, value uint8) uint8 
 func (f *floppyController) startCold() {
 	f.reset()
 	f.selfTestAt = f.lisa.cycles + fdSelfTestCycles
-	if f.lisa.config.Model == Model210 {
+	if f.lisa.config.hasWidget() {
 		f.readyUntil = f.lisa.cycles + fdColdReadyCycles
 		f.selfTestAt += fdColdReadyCycles
 	}
@@ -336,13 +350,22 @@ func (f *floppyController) command(cmd uint8) {
 		f.looping = true
 	case fdCmdCall:
 		at := (uint16(f.shared[fdFunction]) | uint16(f.shared[fdDrive])<<8) & (floppySharedSize - 1)
-		code := f.shared[at:min(int(at)+3, floppySharedSize)]
-		page := uint8(fdIOPageLisa2)
-		if f.lisa.config.Model == Model210 {
-			page = fdIOPageLisa210
+		code := f.shared[at:min(int(at)+3+len(fdMacWorksWpRoutine), floppySharedSize)]
+		page, readWp := uint8(fdIOPageLisa2), uint16(fdReadWpLisa2)
+		if f.lisa.config.hasWidget() {
+			page, readWp = fdIOPageLisa210, fdReadWpLisa210
 		}
 		switch {
-		case len(code) < 3 || code[2] != page:
+		case len(code) < 3:
+		case code[0] == fdJSR && uint16(code[1])|uint16(code[2])<<8 == readWp &&
+			string(code[3:]) == fdMacWorksWpRoutine:
+			result := uint8(0)
+			if f.disk == nil || f.disk.readOnly {
+				result = 0xff
+			}
+			f.shared[fdMacWorksWpResult] = result
+			f.shared[fdMacWorksWpDone] = 0
+		case code[2] != page:
 		case code[0] == fdTakeRAM0 && code[1] == fdTakeRAM1:
 			f.awayUntil = f.lisa.cycles + fdTakeRAMCycles
 		case code[0] == fdDiagLow0 && code[1] == fdDiagLow1 && page == fdIOPageLisa210:

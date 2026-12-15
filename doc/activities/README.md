@@ -30,6 +30,9 @@ cpm68kmac:
 - **Lisa Xenix 3.0**, from
   [`xenix_3.0_rel1.0`](https://bitsavers.org/bits/Apple/Lisa/xenix_3.0_rel1.0/),
   a boot diskette and seven of the system.
+- **MacWorks XL 3.0**, from
+  [`macworks_xl`](https://bitsavers.org/bits/Apple/Lisa/macworks_xl/),
+  the MacWorks diskette and its System Disk, for the Macintosh XL.
 - **CP/M-68K for the Lisa**, from the
   [v1.2 release](https://github.com/ivanizag/cpm68kmac/releases/tag/v1.2) of
   [cpm68kmac](https://github.com/ivanizag/cpm68kmac):
@@ -168,6 +171,14 @@ a program written in MicroEMACS, compiled and run.
 
 Infocom's game of words, in its version for CP/M: the white house, the
 mailbox and the kitchen, and the game saved and restored.
+
+### [The Macintosh XL](macintosh-xl.md)
+
+<a href="macintosh-xl.md"><img src="images/macintosh-xl/calculator.png" width="320" alt="The Macintosh XL with its desk accessories"></a>
+
+The Lisa as a Mac: the boot ROM 3A and its square pixels, MacWorks XL from
+its diskette, installed on the hard disk with Hard Disk Install, the Finder
+started up from there, and the desk accessories.
 
 ## The machine
 

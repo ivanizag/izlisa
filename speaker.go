@@ -8,11 +8,12 @@ timer. The volume is the bits 1 to 3 of the port B of the same VIA, into a
 3 bit DAC. Any other mode of the shift register leaves the speaker silent:
 that is how the ROM ends a beep.
 
-A sample is made for each scan line, the average of the speaker over it, as
-the VIA moves CB2 more often than that.
+A sample is made for each scan line of the Lisa, the average of the speaker
+over it, as the VIA moves CB2 more often than that. The Macintosh XL's lines
+are shorter, and its samples are as the Lisa's.
 */
 
-// SoundSampleRateHz is the rate of the samples, one a scan line
+// SoundSampleRateHz is the rate of the samples, one a scan line of the Lisa
 const SoundSampleRateHz = CPUClockHz / cyclesPerLine
 
 // AudioSink takes the sound of the Lisa as it is made
@@ -56,24 +57,20 @@ func (s *speaker) level() float64 {
 	return volume
 }
 
-// add counts the level for some cycles
+// add counts the level for some cycles, and hands over a sample each line
 func (s *speaker) add(cycles uint64) {
 	if s.sink == nil {
 		return
 	}
-	s.sum += s.level() * float64(cycles)
-	s.cycles += cycles
-}
-
-// endLine hands over the sample of a scan line
-func (s *speaker) endLine() {
-	if s.sink == nil {
-		return
+	level := s.level()
+	for cycles > 0 {
+		n := min(cycles, cyclesPerLine-s.cycles)
+		s.sum += level * float64(n)
+		s.cycles += n
+		cycles -= n
+		if s.cycles == cyclesPerLine {
+			s.sink.PushSample(float32(s.sum / cyclesPerLine * speakerLevel))
+			s.sum, s.cycles = 0, 0
+		}
 	}
-	sample := 0.0
-	if s.cycles > 0 {
-		sample = s.sum / float64(s.cycles)
-	}
-	s.sink.PushSample(float32(sample * speakerLevel))
-	s.sum, s.cycles = 0, 0
 }
