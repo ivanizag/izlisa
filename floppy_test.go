@@ -86,6 +86,36 @@ func TestDisketteWritesBack(t *testing.T) {
 	}
 }
 
+func TestDskDisketteWritesBackBare(t *testing.T) {
+	// A .dsk of the Macintosh: the 409,600 bytes of the blocks, no header,
+	// no tags, and it stays so when written back
+	filename := filepath.Join(t.TempDir(), "macpaint.dsk")
+	if err := os.WriteFile(filename, make([]uint8, 800*blockSize), 0644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := loadDiskette(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.sides != 1 {
+		t.Errorf("%v sides, a 400K diskette has 1", d.sides)
+	}
+	tag := make([]uint8, disketteTagSize)
+	data := make([]uint8, blockSize)
+	data[0], data[blockSize-1] = 0x4c, 0x59
+	d.write(799, tag, data)
+	if err := d.flush(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 800*blockSize || raw[799*blockSize] != 0x4c || raw[len(raw)-1] != 0x59 {
+		t.Errorf("written back as %v bytes, not the bare blocks", len(raw))
+	}
+}
+
 // floppyCommand writes the go byte as the processor does and runs until the
 // controller has taken it
 func floppyCommand(t *testing.T, l *Lisa, cmd uint8) {

@@ -648,6 +648,10 @@ Facts of the Office System found on the way:
     608 by 431 square pixels and its video timing, and MacWorks' write protect routine.
     MacWorks XL 3.0 starts from its diskette, installs itself on the Widget with Hard
     Disk Install, and starts the Finder from it (see the activity).
+15. **Macintosh software unchanged — done.** MacPaint 1.5's stock 400K `.dsk` (System
+    2.0, Finder 4.1) starts under MacWorks XL as its System disk, and MacPaint draws and
+    saves back to it. A `.dsk` is bare blocks with no tags, which the image code already
+    read and wrote back as such; only a test and the docs were added.
 
 ## Next
 

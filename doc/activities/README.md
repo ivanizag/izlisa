@@ -33,6 +33,8 @@ cpm68kmac:
 - **MacWorks XL 3.0**, from
   [`macworks_xl`](https://bitsavers.org/bits/Apple/Lisa/macworks_xl/),
   the MacWorks diskette and its System Disk, for the Macintosh XL.
+- **MacPaint 1.5**, [`Paint_2.dsk`](https://archive.org/download/mac_Paint_2/Paint_2.dsk)
+  at the Internet Archive, a startup diskette of the Macintosh.
 - **CP/M-68K for the Lisa**, from the
   [v1.2 release](https://github.com/ivanizag/cpm68kmac/releases/tag/v1.2) of
   [cpm68kmac](https://github.com/ivanizag/cpm68kmac):
@@ -179,6 +181,14 @@ mailbox and the kitchen, and the game saved and restored.
 The Lisa as a Mac: the boot ROM 3A and its square pixels, MacWorks XL from
 its diskette, installed on the hard disk with Hard Disk Install, the Finder
 started up from there, and the desk accessories.
+
+### [MacPaint on the Macintosh XL](macpaint.md)
+
+<a href="macpaint.md"><img src="images/macpaint/drawing.png" width="320" alt="MacPaint on the Macintosh XL"></a>
+
+A diskette of the Macintosh, unchanged, on the XL: MacPaint 1.5 and its
+System started by MacWorks, a drawing of patterns and text, and the drawing
+saved back on the diskette.
 
 ## The machine
 
