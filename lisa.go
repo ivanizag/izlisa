@@ -57,6 +57,13 @@ const (
 	// signal E; the parallel card's manual says the same of the Lisa's).
 	viaCycleDivider = 10
 
+	// viaCycleDividerFast is the VIAs of the 2/10's I/O board, its "fast
+	// timers", at 1.27MHz: LisaTest's copy of the I/O board check for the
+	// 2/10 counts 2.25 times as many timer periods to a time as its copy for
+	// the 2/5, for the same count; and LisaEm clocks them so. The processor
+	// accesses them in step with that clock.
+	viaCycleDividerFast = 4
+
 	// via2PortBDiskDiag is DSKDIAG, the floppy controller ready
 	via2PortBDiskDiag = 1 << 6
 )
@@ -91,6 +98,10 @@ type Lisa struct {
 	cycles     uint64
 	lineCycles uint64
 	viaCycles  uint64
+	cardCycles uint64
+
+	// viaDivider is viaCycleDivider, or viaCycleDividerFast on a 2/10
+	viaDivider uint64
 	line       int
 	frames     uint64
 
@@ -136,6 +147,14 @@ func NewLisa(config *Configuration) (*Lisa, error) {
 		l.profile.image = image
 		l.parallel.update()
 	}
+	if config.Widget != "" {
+		image, err := openWidget(config.Widget)
+		if err != nil {
+			return nil, err
+		}
+		l.profile.image = image
+		l.parallel.update()
+	}
 	if err := l.attachSerialPorts(); err != nil {
 		return nil, err
 	}
@@ -152,6 +171,11 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 		via2:   &component.MOS6522{},
 		scc:    component.NewSCC8530(CPUClockHz),
 		serial: defaultSerialNumber(),
+
+		viaDivider: viaCycleDivider,
+	}
+	if config.Model == Model210 {
+		l.viaDivider = viaCycleDividerFast
 	}
 	l.speaker.lisa = l
 	configureSerialClocks(l.scc)
@@ -161,6 +185,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 	l.parallel.otherInputs = l.floppyLines
 	l.parallel.resetLine = l.cops.profileReset
 	l.profile = newProfile(l.parallel)
+	l.profile.widget = config.Model == Model210
 	l.parallel.device = l.profile
 	l.mm = newMemoryManager(l, rom, config.RamKb)
 	l.cpu = iz68000.NewM68000(l.mm)
@@ -202,7 +227,7 @@ func (l *Lisa) RunFrames(frames uint64) {
 func (l *Lisa) step() {
 	before := l.cpu.GetCycles()
 	l.mm.lastIO = noIO
-	l.mm.viaCycle = false
+	l.mm.viaSync = 0
 	l.cpu.ExecuteInstruction()
 	if l.cpu.IsHalted() {
 		// A double bus fault resets the Lisa, as the reset button does
@@ -216,14 +241,15 @@ func (l *Lisa) step() {
 	elapsed = (elapsed + machineCycle - 1) / machineCycle * machineCycle
 	elapsed += l.mm.stall
 	l.mm.stall = 0
-	if l.mm.viaCycle {
+	if sync := l.mm.viaSync; sync != 0 {
 		// The VIAs are 6800 peripherals: the 68000 accesses them in step with
-		// the E clock, and the access ends on one of its edges, every 10
-		// cycles. The memory goes on at the next machine cycle. LisaTest
-		// times the VIA's timers with a loop that reads one, and wants 80
-		// cycles from it, which would be 76 out of step.
+		// their clock, the E clock but on the 2/10's I/O board, and the
+		// access ends on one of its edges, every 10 cycles. The memory goes
+		// on at the next machine cycle. LisaTest times the VIA's timers with
+		// a loop that reads one, and wants 80 cycles from it, which would be
+		// 76 out of step.
 		end := l.cycles + elapsed
-		end = (end + viaCycleDivider - 1) / viaCycleDivider * viaCycleDivider
+		end = (end + sync - 1) / sync * sync
 		end = (end + machineCycle - 1) / machineCycle * machineCycle
 		elapsed = end - l.cycles
 	}
@@ -231,10 +257,15 @@ func (l *Lisa) step() {
 	l.scc.Tick(elapsed)
 
 	l.viaCycles += elapsed
-	if ticks := l.viaCycles / viaCycleDivider; ticks > 0 {
-		l.viaCycles -= ticks * viaCycleDivider
+	if ticks := l.viaCycles / l.viaDivider; ticks > 0 {
+		l.viaCycles -= ticks * l.viaDivider
 		l.via1.Tick(ticks)
 		l.via2.Tick(ticks)
+	}
+	// The cards' VIAs are on the E clock of the 68000, on every model
+	l.cardCycles += elapsed
+	if ticks := l.cardCycles / viaCycleDivider; ticks > 0 {
+		l.cardCycles -= ticks * viaCycleDivider
 		for _, c := range l.cards {
 			if c != nil {
 				c.tickVias(ticks)
@@ -315,8 +346,8 @@ func (l *Lisa) cardInterrupt() uint8 {
 
 // Summary describes the machine and where its processor is
 func (l *Lisa) Summary() string {
-	return fmt.Sprintf("Lisa 2/5, %vKb, frame %v, PC $%06x, setup %v, halted %v",
-		l.config.RamKb, l.frames, l.cpu.GetPC(), l.mm.setup, l.cpu.IsHalted())
+	return fmt.Sprintf("Lisa %v, %vKb, frame %v, PC $%06x, setup %v, halted %v",
+		l.config.Model, l.config.RamKb, l.frames, l.cpu.GetPC(), l.mm.setup, l.cpu.IsHalted())
 }
 
 // Disasm disassembles count instructions from an address

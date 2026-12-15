@@ -47,6 +47,7 @@ const (
 
 type game struct {
 	l        *izlisa.Lisa
+	model    string
 	pix      []uint8
 	screen   *ebiten.Image
 	keyboard *ebitenKeyboard
@@ -194,7 +195,7 @@ func (g *game) saveScreen() {
 }
 
 func (g *game) title() string {
-	title := "izlisa - Lisa 2/5"
+	title := "izlisa - Lisa " + g.model
 	switch {
 	case g.paused:
 		return title + " - PAUSED"
@@ -268,6 +269,7 @@ func run() error {
 
 	g := &game{
 		l:        l,
+		model:    config.Model,
 		pix:      make([]uint8, izlisa.ScreenWidth*izlisa.ScreenHeight*4),
 		screen:   ebiten.NewImage(izlisa.ScreenWidth, izlisa.ScreenHeight),
 		keyboard: newEbitenKeyboard(l),

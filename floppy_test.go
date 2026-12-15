@@ -260,3 +260,85 @@ func TestFloppyTakesEvenByteWrites(t *testing.T) {
 		t.Errorf("a word write left $%02x, want its low byte", l.floppy.shared[fdSide])
 	}
 }
+
+func testLisa210(t *testing.T) *Lisa {
+	t.Helper()
+	config := NewConfiguration()
+	config.Model = Model210
+	return newLisa(config, make([]uint8, romSize))
+}
+
+// floppyRun lets the time pass for the controller
+func floppyRun(l *Lisa, cycles uint64) {
+	for end := l.cycles + cycles; l.cycles < end; {
+		l.cycles += cyclesPerLine
+		l.floppy.tick()
+	}
+}
+
+// After the cold start the controller of the 2/10 keeps DSKDIAG high, then
+// drops it for its self test, and raises it again: LisaTest waits for each
+func TestFloppyColdStartOnThe210(t *testing.T) {
+	l := testLisa210(t)
+	f := l.floppy
+	floppyCommand(t, l, fdCmdWaitInROM)
+	f.access(1, true, fdColdStart1)
+	f.access(1, true, fdColdStart2)
+	floppyRun(l, fdColdReadyCycles/2)
+	if !f.alive() {
+		t.Error("DSKDIAG low before the self test")
+	}
+	floppyRun(l, fdColdReadyCycles/2+cyclesPerLine)
+	if f.alive() {
+		t.Error("DSKDIAG high during the self test")
+	}
+	floppyRun(l, fdSelfTestCycles)
+	if !f.alive() {
+		t.Error("DSKDIAG low after the self test")
+	}
+	if f.shared[fdRomVer] != romVersionLisa210 {
+		t.Errorf("ROM version $%02x", f.shared[fdRomVer])
+	}
+}
+
+// LisaTest's routine for the 2/10 drops DSKDIAG, raises it, drops it again
+// for long, and raises it, with the go byte there until it returns
+func TestFloppyDiagRoutineOnThe210(t *testing.T) {
+	l := testLisa210(t)
+	f := l.floppy
+	copy(f.shared[0x300:], []uint8{0x8d, 0x1c, 0x08, 0xa2, 0x80, 0x86, 0x00})
+	f.shared[fdFunction] = 0x00
+	f.shared[fdDrive] = 0x03
+	f.access(1, true, fdCmdCall)
+	var levels []bool
+	for f.shared[fdGoByte] != 0 && l.cycles < 10*CPUClockHz {
+		if alive := f.alive(); len(levels) == 0 || levels[len(levels)-1] != alive {
+			levels = append(levels, alive)
+		}
+		floppyRun(l, machineCycle*100)
+	}
+	if f.shared[fdGoByte] != 0 || !f.alive() {
+		t.Fatal("the routine does not end")
+	}
+	if want := []bool{false, true, false}; len(levels) != len(want) ||
+		levels[0] != want[0] || levels[1] != want[1] || levels[2] != want[2] {
+		t.Errorf("DSKDIAG went %v, want low, high, low and then high", levels)
+	}
+}
+
+// The controller of the 2/10 has its I/O at $0800: its routine to take the
+// RAM starts with STA $0819
+func TestFloppyTakesItsRAMAwayOnThe210(t *testing.T) {
+	l := testLisa210(t)
+	f := l.floppy
+	copy(f.shared[0x1f4:], []uint8{0x8d, 0x19, 0x08, 0xa2, 0xff, 0xca, 0xd0, 0xfd, 0x8d, 0x18, 0x08, 0x60})
+	f.shared[fdFunction] = 0xf4
+	f.shared[fdDrive] = 0x01
+	f.access(1, true, fdCmdCall)
+	for i := 0; i < 1000 && !f.away(); i++ {
+		floppyRun(l, cyclesPerLine)
+	}
+	if !f.away() {
+		t.Error("the 2/10's controller keeps its RAM")
+	}
+}

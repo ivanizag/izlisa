@@ -116,6 +116,7 @@ type cops struct {
 	// is not read
 	handedOver   bool
 	handedOverAt uint64
+	handedByte   uint8
 
 	// poweredOff is set when the system asks the COPS to switch it off
 	poweredOff bool
@@ -162,6 +163,7 @@ func (c *cops) update() {
 	if resetLine && !c.inReset {
 		c.inReset = true
 		c.queue = c.queue[:0]
+		c.handedOver = false
 	} else if !resetLine && c.inReset {
 		c.inReset = false
 		c.queue = append(c.queue, copsReset, c.keyboardId)
@@ -240,18 +242,20 @@ func (c *cops) tick() {
 		port and then clears the flag itself would lose a byte that came
 		between the two.
 
-		The COPS doesn't wait for the read, though: a byte left unread for
-		its time is replaced by the next, as the port shows what the COPS
-		drives. It matters after a reset that nobody reads: the ROM resets
-		the COPS before it boots and leaves the $80 of the reset report
-		there, and the keyboard id that follows takes its place. Xenix's boot
-		program, if it got the $80, would take it for the $00 of a mouse
-		report, as it sign-extends it, and the id and the first key typed
-		for the movement.
+		The COPS waits for the read, as the VIA's CA2 is its handshake: a key
+		pressed while the boot ROM tests the machine is there for it when it
+		looks for one, the startup menu. A reset forgets the byte left
+		unread, though, and the $80 of the reset report that follows is
+		replaced by the keyboard id after its time, if unread: the ROM resets
+		the COPS before it boots and never reads them. Xenix's boot program,
+		if it got the $80, would take it for the $00 of a mouse report, as it
+		sign-extends it, and the id and the first key typed for the
+		movement.
 	*/
 	const ifrCA1 = 1 << 1
 	if c.handedOver {
-		if via.Read(13)&ifrCA1 != 0 && now < c.handedOverAt+copsByteTime {
+		unread := via.Read(13)&ifrCA1 != 0
+		if unread && (c.handedByte != copsReset || len(c.queue) == 0 || now < c.handedOverAt+copsByteTime) {
 			return
 		}
 		c.handedOver = false
@@ -260,6 +264,7 @@ func (c *cops) tick() {
 	if len(c.queue) == 0 || now < c.nextByteAt {
 		return
 	}
+	c.handedByte = c.queue[0]
 	via.SetInputA(c.queue[0])
 	c.queue = c.queue[1:]
 	active := c.pcr&0x01 != 0
