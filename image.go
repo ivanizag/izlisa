@@ -53,6 +53,9 @@ type blockImage struct {
 
 	// diskFormat is the byte 80 of the Disk Copy header
 	diskFormat uint8
+
+	// accesses counts the blocks read and written, see DiskAccesses
+	accesses uint64
 }
 
 func newBlockImage(blocks int, tagSize int) *blockImage {
@@ -156,11 +159,13 @@ func (b *blockImage) parse(raw []uint8) error {
 }
 
 func (b *blockImage) read(block int, tag []uint8, data []uint8) {
+	b.accesses++
 	copy(tag, b.tags[block*b.tagSize:(block+1)*b.tagSize])
 	copy(data, b.data[block*blockSize:(block+1)*blockSize])
 }
 
 func (b *blockImage) write(block int, tag []uint8, data []uint8) {
+	b.accesses++
 	copy(b.tags[block*b.tagSize:(block+1)*b.tagSize], tag)
 	copy(b.data[block*blockSize:(block+1)*blockSize], data)
 	b.dirty = true

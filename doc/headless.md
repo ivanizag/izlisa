@@ -24,6 +24,7 @@ go run ./frontend/headless -frames 120 -png screen.png -wav sound.wav
 | Step | |
 |---|---|
 | a number | run that many frames |
+| `idle=N,MAX` | run until the disks (ProFile, card ProFile or diskette) have been used and then not read or written for N frames, and MAX frames at most: to wait for a long job, such as a build, without guessing how long it takes. The quiet counts from the first use, as a job may compute a while before it reaches a disk |
 | `click=X,Y`, `dclick=X,Y` | click or double-click a point of the screen |
 | `down=X,Y`, `up=X,Y` | press and let go the button |
 | `hold`, `release` | press and let go the button where the pointer is |

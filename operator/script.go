@@ -14,6 +14,7 @@ RunScript runs steps separated by spaces, as the -script of the headless
 frontend takes them:
 
 	N               run N frames
+	idle=N,MAX      run until the disks, once used, are quiet N frames; MAX at most
 	click=X,Y       click at a point of the screen
 	dclick=X,Y      double click
 	drag=X,Y,X2,Y2  press at a point, move to another and let go
@@ -97,6 +98,10 @@ func (o *Operator) RunScript(script string, png func(name string) error, other f
 			}
 		case "close":
 			err = o.CloseMenu()
+		case "idle":
+			if p, err = point(step, 2); err == nil {
+				o.RunUntilIdle(p[0], p[1])
+			}
 		case "png":
 			err = png(arg)
 		case "disk":

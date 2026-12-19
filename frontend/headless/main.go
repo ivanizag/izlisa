@@ -36,6 +36,7 @@ func run(name string, args []string) error {
 	after := fs.Uint64("after", 600, "frames to run after -floppyboot")
 	script := fs.String("script", "",
 		"steps to run after the frames, separated by spaces: a number of frames,\n"+
+			"idle=N,MAX to run until the disks, once used, are quiet N frames, MAX at most,\n"+
 			"cmd-N to press Command and a digit, click=X,Y to click the mouse on a\n"+
 			"point of the screen, key=K+K to press keys together, named as on the\n"+
 			"layout (Apple+Shift+S), down=X,Y and up=X,Y to press and let go the\n"+

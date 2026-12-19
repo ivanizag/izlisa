@@ -307,3 +307,29 @@ func TestProfileWholeImageOfAnOddSize(t *testing.T) {
 		t.Error("1000 bytes taken for a ProFile")
 	}
 }
+
+func TestDiskAccessesCountReadsAndWrites(t *testing.T) {
+	p := newProfileHost(t, profileBlocks)
+	before := p.l.DiskAccesses()
+	p.readBlock(10)
+	if got := p.l.DiskAccesses(); got != before+1 {
+		t.Errorf("after a read %v accesses, want %v", got, before+1)
+	}
+
+	tag := make([]uint8, profileTagSize)
+	data := make([]uint8, blockSize)
+	p.command(profileCmdWrite, 11)
+	p.send(append(tag, data...)...)
+	p.handshake(profileReplyWrite)
+	p.receive(4)
+	if got := p.l.DiskAccesses(); got != before+2 {
+		t.Errorf("after a write %v accesses, want %v", got, before+2)
+	}
+}
+
+func TestDiskAccessesWithoutDisks(t *testing.T) {
+	l := testLisa(t)
+	if got := l.DiskAccesses(); got != 0 {
+		t.Errorf("%v accesses with no disk", got)
+	}
+}
