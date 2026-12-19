@@ -449,6 +449,36 @@ func (l *Lisa) PowerKey() {
 	l.cops.powerKey()
 }
 
+/*
+DiskAccesses counts the blocks read and written on the disks: the ProFile or
+Widget, the ProFiles on cards, and the diskette in the drive. A diskette
+takes its count with it when it goes, so only a change in it tells anything:
+that the disks are in use.
+*/
+func (l *Lisa) DiskAccesses() uint64 {
+	images := []*blockImage{l.profile.image}
+	for _, c := range l.cards {
+		if c == nil {
+			continue
+		}
+		for _, port := range c.ports {
+			if p, ok := port.device.(*profile); ok {
+				images = append(images, p.image)
+			}
+		}
+	}
+	if l.floppy.disk != nil {
+		images = append(images, l.floppy.disk.blockImage)
+	}
+	var n uint64
+	for _, image := range images {
+		if image != nil {
+			n += image.accesses
+		}
+	}
+	return n
+}
+
 // IsPoweredOff tells if the system has switched itself off
 func (l *Lisa) IsPoweredOff() bool {
 	return l.cops.poweredOff

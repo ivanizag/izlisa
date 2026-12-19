@@ -61,6 +61,32 @@ func (o *Operator) Run(frames int) {
 	o.l.RunFrames(uint64(frames))
 }
 
+/*
+RunUntilIdle lets the machine run until the disks have been used and then
+not read or written for idle frames, or for most frames at the most, and
+tells how many it ran: to wait for a long job, a build or a copy, without
+guessing how long it takes. A job may compute a while before it reaches a
+disk, as the boot ROM's tests do, so the quiet counts from the first use.
+*/
+func (o *Operator) RunUntilIdle(idle int, most int) int {
+	last := o.l.DiskAccesses()
+	used := false
+	quiet := 0
+	ran := 0
+	for ran < most && !(used && quiet >= idle) {
+		o.l.RunFrames(1)
+		ran++
+		if n := o.l.DiskAccesses(); n != last {
+			last = n
+			used = true
+			quiet = 0
+		} else {
+			quiet++
+		}
+	}
+	return ran
+}
+
 const (
 	// mouseStep is the most the mouse moves in a frame, small to keep clear
 	// of the acceleration of the pointer
