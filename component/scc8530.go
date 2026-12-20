@@ -235,6 +235,11 @@ func NewSCC8530(cyclesPerSecond uint64) *SCC8530 {
 
 // Tick advances both channels by the cycles the last instruction took
 func (s *SCC8530) Tick(cycles uint64) {
+	if !s.accessed && s.sinceAccess >= s.recoveryCycles &&
+		s.channels[0].quiet() && s.channels[1].quiet() {
+		// Nothing to advance, the time of most instructions
+		return
+	}
 	if s.accessed {
 		s.accessed = false
 		if s.accessedTwice || s.accessGap+cycles < s.recoveryCycles {
@@ -485,6 +490,13 @@ func (c *channel) tick(cycles uint64) {
 		return
 	}
 	c.dry()
+}
+
+// quiet tells a channel that a tick would leave as it is: nothing being sent,
+// not in SDLC mode, and no byte on its way in
+func (c *channel) quiet() bool {
+	return c.txCycles == 0 && !c.isSdlc() && c.rxCycles == 0 &&
+		(len(c.rxAsync) == 0 || !c.receiving())
 }
 
 // dry is the transmitter with nothing left to send, which ends a frame in

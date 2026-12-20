@@ -193,6 +193,48 @@ func (mm *memoryManager) WriteBus(fc iz68000.FunctionCode, address uint32, value
 	return ok
 }
 
+/*
+ReadBusWord and WriteBusWord take a word of the RAM in one access, see
+iz68000.WordBus: the two bytes are on the same page, so one translation serves
+both. Anything else, or a word the parity logic has to see, goes through the
+byte accesses.
+*/
+func (mm *memoryManager) ReadBusWord(fc iz68000.FunctionCode, address uint32) (uint16, bool) {
+	at, ok := mm.plainRAM(fc, address&0xff_ffff, false)
+	if !ok {
+		return 0, false
+	}
+	mm.lastRAM = at + 1
+	return uint16(mm.ram[at])<<8 | uint16(mm.ram[at+1]), true
+}
+
+func (mm *memoryManager) WriteBusWord(fc iz68000.FunctionCode, address uint32, value uint16) bool {
+	if mm.diag1 || mm.diag2 {
+		return false
+	}
+	at, ok := mm.plainRAM(fc, address&0xff_ffff, true)
+	if !ok {
+		return false
+	}
+	mm.lastRAM = at + 1
+	mm.ram[at] = uint8(value >> 8)
+	mm.ram[at+1] = uint8(value)
+	return true
+}
+
+// plainRAM is the physical address of a word of fitted RAM with no parity
+// errors to keep track of, or false
+func (mm *memoryManager) plainRAM(fc iz68000.FunctionCode, address uint32, write bool) (uint32, bool) {
+	if (mm.setup && address&setupMapped == 0) || len(mm.badParity) != 0 {
+		return 0, false
+	}
+	kind, at := mm.mmu.translate(mm.context(fc), address, write)
+	if kind != targetRAM || at < mm.ramStart || at+1 >= mm.ramEnd {
+		return 0, false
+	}
+	return at, true
+}
+
 func (mm *memoryManager) access(fc iz68000.FunctionCode, address uint32, write bool, value uint8) (uint8, bool) {
 	if mm.setup && address&setupMapped == 0 {
 		if address&setupRegisters == 0 {

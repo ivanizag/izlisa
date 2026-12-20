@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/png"
 	"os"
+	"runtime/pprof"
 	"strconv"
 	"strings"
 
@@ -47,8 +48,20 @@ func run(name string, args []string) error {
 			"the pointer again from the corner, as the system puts it back in the\n"+
 			"middle when it starts")
 
+	cpuProfile := fs.String("cpuprofile", "", "file to write a CPU profile of the run to")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *cpuProfile != "" {
+		f, err := os.Create(*cpuProfile)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if err := pprof.StartCPUProfile(f); err != nil {
+			return err
+		}
+		defer pprof.StopCPUProfile()
 	}
 	if err := config.AddFiles(fs.Args()); err != nil {
 		return err

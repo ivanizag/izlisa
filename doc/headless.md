@@ -14,6 +14,7 @@ go run ./frontend/headless -frames 120 -png screen.png -wav sound.wav
 | `-wav FILE` | the sound, as a WAV |
 | `-floppyboot` | press Apple-2 at the boot menu once the frames have run, and run `-after N` frames more |
 | `-disasm ADDRESS` | disassemble at a hex address at the end, `-disasmcount N` instructions |
+| `-cpuprofile FILE` | a CPU profile of the run, for `go tool pprof` |
 | `-script STEPS` | steps to run after the frames |
 
 ## Scripts
