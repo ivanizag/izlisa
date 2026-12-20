@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/hajimehoshi/ebiten/v2 v2.9.9
-	github.com/ivanizag/iz68000 v1.1.1
+	github.com/ivanizag/iz68000 v1.1.2
 	golang.org/x/image v0.31.0
 )
 

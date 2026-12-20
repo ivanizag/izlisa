@@ -219,6 +219,7 @@ func (l *Lisa) insertCards() error {
 			}
 		}
 		l.cards[slot] = c
+		l.hasCards = true
 	}
 	return nil
 }

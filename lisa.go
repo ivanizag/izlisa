@@ -74,9 +74,11 @@ type Lisa struct {
 	profile  *profile
 
 	// cards are the cards in the three expansion slots, nil for none
-	cards   [slotCount]*parallelCard
-	serial  *serialNumber
-	speaker speaker
+	cards [slotCount]*parallelCard
+	// hasCards is a card in any slot, to skip them all when there is none
+	hasCards bool
+	serial   *serialNumber
+	speaker  speaker
 
 	serialPorts    []*serialPort
 	serialPrinters []*printer
@@ -248,18 +250,22 @@ func (l *Lisa) step() {
 	l.scc.Tick(elapsed)
 
 	l.viaCycles += elapsed
-	if ticks := l.viaCycles / l.viaDivider; ticks > 0 {
+	if l.viaCycles >= l.viaDivider {
+		ticks := l.viaCycles / l.viaDivider
 		l.viaCycles -= ticks * l.viaDivider
 		l.via1.Tick(ticks)
 		l.via2.Tick(ticks)
 	}
 	// The cards' VIAs are on the E clock of the 68000, on every model
-	l.cardCycles += elapsed
-	if ticks := l.cardCycles / viaCycleDivider; ticks > 0 {
-		l.cardCycles -= ticks * viaCycleDivider
-		for _, c := range l.cards {
-			if c != nil {
-				c.tickVias(ticks)
+	if l.hasCards {
+		l.cardCycles += elapsed
+		if l.cardCycles >= viaCycleDivider {
+			ticks := l.cardCycles / viaCycleDivider
+			l.cardCycles -= ticks * viaCycleDivider
+			for _, c := range l.cards {
+				if c != nil {
+					c.tickVias(ticks)
+				}
 			}
 		}
 	}
@@ -315,7 +321,7 @@ func (l *Lisa) updateInterrupts() {
 		level = 7
 	case l.scc.InterruptAsserted():
 		level = 6
-	case l.cardInterrupt() != 0:
+	case l.hasCards && l.cardInterrupt() != 0:
 		level = l.cardInterrupt()
 	case l.via1.InterruptAsserted():
 		level = 2
