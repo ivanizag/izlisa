@@ -11,8 +11,8 @@ way.
 
 Each page says what you need. izlisa downloads the boot ROM by itself; the
 disks of Apple's and Microsoft's software come from
-[Bitsavers](https://bitsavers.org/bits/Apple/Lisa/), and those of CP/M from
-cpm68kmac:
+[Bitsavers](https://bitsavers.org/bits/Apple/Lisa/), those of CP/M from
+cpm68kmac, and EhBASIC from EhBasicLisa:
 
 - **The Lisa Office System 3.1**,
   [`Lisa_Office_System_3.1.7z`](https://bitsavers.org/bits/Apple/Lisa/office_3.x/Lisa_Office_System_3.1.7z),
@@ -40,6 +40,11 @@ cpm68kmac:
   [cpm68kmac](https://github.com/ivanizag/cpm68kmac):
   `cpm68klisa_floppy.dc42`, its boot diskette, and
   `cpm68klisa_software.image`, a ProFile of CP/M software.
+- **EhBASIC for the Office System**, from the
+  [v1.0 release](https://github.com/ivanizag/EhBasicLisa/releases/tag/v1.0) of
+  [EhBasicLisa](https://github.com/ivanizag/EhBasicLisa): `EhBASIC.image`, a
+  ProFile with the Office System and EhBASIC installed, and `EhBASIC.dc42`,
+  its tool diskette.
 
 The pictures of these pages are made by izlisa itself, by a test that goes
 through each page as written:
@@ -136,6 +141,14 @@ editor, compiled, linked with the library of Pascal, and run.
 
 BASIC-Plus and the Workshop it comes with, installed on a ProFile: a program
 of numbered lines typed in, run, and saved.
+
+### [EhBASIC in the Office System](ehbasic.md)
+
+<a href="ehbasic.md"><img src="images/ehbasic/drawing.png" width="320" alt="A drawing of EhBASIC in the Office System"></a>
+
+Lee Davison's Enhanced BASIC as a tool of the desktop, built with QuickPort:
+a program run in its window, another that draws with QuickDraw, and the
+program saved and loaded.
 
 ## Other systems
 
