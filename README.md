@@ -16,6 +16,11 @@ The serial ports talk to files or to the network, and an ImageWriter on a
 serial or parallel port turns what the Lisa prints into images. The Lisa Office
 System, the Workshop, BASIC-Plus, Xenix, LisaTest and CP/M-68K run on it.
 
+To find out what using a Lisa was like, start with
+[Things to do with a Lisa](doc/activities/README.md): step by step pages for
+the Office System and its tools, programming in Pascal and BASIC, Xenix,
+CP/M-68K and the Macintosh XL, each with the disks it needs.
+
 The development was assisted by Claude Code, based on the architecture of my
 previous emulator [izmac](https://github.com/ivanizag/izmac).
 
@@ -72,7 +77,7 @@ Apple key, and diskette images go in by dropping them on the window.
 
 | | |
 |---|---|
-| [Things to do with a Lisa](doc/activities/README.md) | step by step: installing the Office System, its tools, LisaGuide, printing, the Workshop, BASIC, Xenix, CP/M-68K and LisaTest |
+| [Things to do with a Lisa](doc/activities/README.md) | step by step: installing the Office System, its tools, LisaGuide, printing, the Workshop, BASIC, EhBASIC, Xenix, CP/M-68K, the Macintosh XL and LisaTest |
 | [Keyboard, mouse and window](doc/controls.md) | driving the Lisa and driving the emulator |
 | [Command line options](doc/options.md) | disks, memory, serial ports, expansion cards and printers |
 | [The headless frontend](doc/headless.md) | running without a window, and scripting the Lisa |
