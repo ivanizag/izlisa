@@ -46,6 +46,7 @@ func TestActivityScreenshots(t *testing.T) {
 	t.Run("two-profiles", twoProfilesScreenshots)
 	t.Run("workshop", workshopScreenshots)
 	t.Run("basic", basicScreenshots)
+	t.Run("ehbasic", ehBasicScreenshots)
 	t.Run("xenix", xenixScreenshots)
 	t.Run("cpm", cpmScreenshots)
 	t.Run("cpm-wordstar", cpmWordStarScreenshots)
