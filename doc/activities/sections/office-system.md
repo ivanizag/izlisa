@@ -46,6 +46,14 @@ The Lisa started with the keyboards of Germany, Spain, France and Sweden: the
 boot ROM's menu in their languages, and a letter in LisaWrite with each, some
 of its accented letters typed with a key and then the letter.
 
+### [The serial number and the copy protection](../serial.md)
+
+<a href="../serial.md"><img src="../images/serial/not-licensed.png" width="320" alt="LisaCalc refused on another Lisa"></a>
+
+LisaCalc installed on a Lisa numbered 00424242, whose first copy ties it to
+that Lisa: the same ProFile on another Lisa can't open it, and `praminfo`
+shows the serial numbers the Lisa writes on its disks.
+
 ### [Printing on an ImageWriter](../printing.md)
 
 <a href="../printing.md"><img src="../images/printing/page.png" width="240" alt="A page printed on the ImageWriter"></a>

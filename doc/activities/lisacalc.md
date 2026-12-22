@@ -31,7 +31,8 @@ the Disk.
 
 LisaCalc, unlike LisaWrite 3.1, is copy protected. The first copy of the tool
 ties it to the Lisa that makes it, by its serial number: the copy, and all the
-copies after it, only run on that Lisa. **Click Copy.**
+copies after it, only run on that Lisa; [The serial number and the copy
+protection](serial.md) shows what that means. **Click Copy.**
 
 ![The first copy](images/lisacalc/first-copy.png)
 
