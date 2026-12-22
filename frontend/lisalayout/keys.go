@@ -12,6 +12,9 @@ type Key struct {
 	Name  string
 	Label string
 	Parts []Rect
+	// Caps is what the key types on its keyboard, as in keycaps; nil for
+	// the keys that type no character
+	Caps *[6]string
 }
 
 // Rect is a part of a key, the gap around it included

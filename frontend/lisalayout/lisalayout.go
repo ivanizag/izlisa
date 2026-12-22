@@ -7,11 +7,18 @@ main block.
 
 The keyboard has a main block of 15 units and a keypad of 4 to its right, in
 five rows. The bottom row is shorter than the others and centred under them:
-Option, the Apple key, the space bar, Enter and another Option. The keycodes are the boot ROM's, by position (AsciiTable,
-ROM H $38BC); the ROM leaves out the four keys it has no use for: Enter $46,
-the right Option $4E, backslash $42 and backquote $7C.
+Option, the Apple key, the space bar, Enter and another Option.
+
+The keycodes are those of the "Final US Layout" of LIBHW's LEGENDS, which
+has the whole matrix: the boot ROM's AsciiTable (ROM H $38BC) has most of
+them by position, but none for the keys it has no use for, Enter $46, the
+right Option $4E, backslash $42, the left Option $7C and backquote $68. The
+two last are the other way round on the old US keyboard, and the system
+swaps them for it.
 */
 package lisalayout
+
+import "strings"
 
 const (
 	// MainWidth is the width of the main block
@@ -46,11 +53,11 @@ var Codes = map[string]uint8{
 	"[": 0x56, "]": 0x57, "M": 0x58, "L": 0x59, ";": 0x5a, "'": 0x5b,
 	"Space": 0x5c, ",": 0x5d, ".": 0x5e, "O": 0x5f,
 	"E": 0x60, "6": 0x61, "7": 0x62, "8": 0x63, "5": 0x64, "R": 0x65,
-	"T": 0x66, "Y": 0x67, "Option": 0x68, "F": 0x69, "G": 0x6a, "H": 0x6b,
+	"T": 0x66, "Y": 0x67, "`": 0x68, "F": 0x69, "G": 0x6a, "H": 0x6b,
 	"V": 0x6c, "C": 0x6d, "B": 0x6e, "N": 0x6f,
 	"A": 0x70, "2": 0x71, "3": 0x72, "4": 0x73, "1": 0x74, "Q": 0x75,
 	"S": 0x76, "W": 0x77, "Tab": 0x78, "Z": 0x79, "X": 0x7a, "D": 0x7b,
-	"`": 0x7c, "AlphaLock": 0x7d, "Shift": 0x7e, "Apple": 0x7f,
+	"<>": 0x43, "Option": 0x7c, "AlphaLock": 0x7d, "Shift": 0x7e, "Apple": 0x7f,
 }
 
 type spec struct {
@@ -101,6 +108,69 @@ func Lisa() []Key {
 	add(row(0, 3, wide("Shift", "Shift", 2.25), k("Z"), k("X"), k("C"),
 		k("V"), k("B"), k("N"), k("M"), k(","), k("."), k("/"),
 		wide("Shift", "Shift", 2.75)))
+	return append(keys, bottomAndKeypad()...)
+}
+
+/*
+European is the keyboard of the Lisa 2 sold in Europe, 77 keys, one more
+than the US one: the < > key, $43, between a shorter left Shift and Z. The
+top row starts half a key in, with a shorter Backspace; Return is two rows
+tall and narrow, at the right end of the rows of Tab and Alpha Lock, which
+are as wide as each other; and the backslash key, $42, is the last of the
+row of Alpha Lock, before Return. Its keycaps are the country's, which the
+keys are named after the US ones of the same keycodes. From a photograph of
+a French Lisa 2: the widths are those of the nearest quarter of a key.
+*/
+func European() []Key {
+	var keys []Key
+	add := func(k []Key) { keys = append(keys, k...) }
+
+	add(row(0.5, 0, k("`"), k("1"), k("2"), k("3"), k("4"), k("5"), k("6"),
+		k("7"), k("8"), k("9"), k("0"), k("-"), k("="),
+		wide("Backspace", "Backspace", 1.5)))
+	add(row(0, 1, wide("Tab", "Tab", 2), k("Q"), k("W"), k("E"), k("R"),
+		k("T"), k("Y"), k("U"), k("I"), k("O"), k("P"), k("["), k("]")))
+	add(row(0, 2, wide("AlphaLock", "Alpha Lock", 2), k("A"), k("S"),
+		k("D"), k("F"), k("G"), k("H"), k("J"), k("K"), k("L"), k(";"),
+		k("'"), k("\\")))
+	keys = append(keys, Key{
+		Name:  "Return",
+		Label: "Return",
+		Parts: []Rect{{X: 14, Y: 1, W: 1, H: 2}},
+	})
+	add(row(0, 3, wide("Shift", "Shift", 1.25), wide("<>", "<", 1), k("Z"),
+		k("X"), k("C"), k("V"), k("B"), k("N"), k("M"), k(","), k("."),
+		k("/"), wide("Shift", "Shift", 2.75)))
+	return append(keys, bottomAndKeypad()...)
+}
+
+// ForKeyboard is the layout of a keyboard of the -keyboard option, with
+// what its keys type: the US one for us, and the European one for the
+// others, the UK's too
+func ForKeyboard(name string) []Key {
+	if name == "" {
+		name = "us"
+	}
+	keys := European()
+	if name == "us" {
+		keys = Lisa()
+	}
+	for i, key := range keys {
+		caps, ok := keycaps[name][key.Name]
+		if !ok {
+			caps, ok = keycaps["us"][key.Name]
+		}
+		if ok {
+			keys[i].Caps = &caps
+		}
+	}
+	return keys
+}
+
+// bottomAndKeypad are the bottom row and the keypad, the same on both
+func bottomAndKeypad() []Key {
+	var keys []Key
+	add := func(k []Key) { keys = append(keys, k...) }
 	add(row(BottomRowStart, 4, wide("Option", "Option", 1.25),
 		wide("Apple", "Apple", 1.25), wide("Space", "", 7.25),
 		wide("Enter", "Enter", 1.5), wide("OptionRight", "Option", 1.25)))
@@ -131,21 +201,62 @@ var Shifted = map[string]string{
 }
 
 /*
-Typed is what a key types, to label it with: a letter in small or capital,
-by Shift and Alpha Lock, which on the Lisa capitalizes the letters only, and
-the other character of a key of the main block with Shift. The keys that
-type no character, and those of the keypad, keep their label.
+Typed is what a key types, to label it with, by Shift, Alpha Lock and
+Option, as the Lisa picks it: Shift wins over Alpha Lock, which capitalizes
+the letters only. A key that types nothing so, as the keypad's arrows alone,
+shows what it types with Shift; an accent that waits for the next key shows
+alone; and the keys that type no character keep their name.
 */
-func (key Key) Typed(shift bool, alphaLock bool) string {
-	name := key.Name
-	if len(name) == 1 && name[0] >= 'A' && name[0] <= 'Z' {
-		if shift || alphaLock {
-			return name
-		}
-		return string(name[0] + 'a' - 'A')
+func (key Key) Typed(shift, alphaLock, option bool) string {
+	if key.Caps == nil {
+		return key.Label
 	}
-	if shifted, ok := Shifted[name]; ok && shift {
-		return shifted
+	layer := 0
+	if option {
+		layer = 3
 	}
-	return key.Label
+	plane := layer
+	if shift {
+		plane += 2
+	} else if alphaLock {
+		plane++
+	}
+	typed := key.Caps[plane]
+	if typed == "" {
+		typed = key.Caps[layer+2]
+	}
+	if accent, ok := accents[typed]; ok {
+		return accent
+	}
+	return strings.TrimSpace(typed)
+}
+
+// accents are the accents that wait for the next key, by their combining
+// marks, as they show alone
+var accents = map[string]string{
+	"\u0300": "`", "\u0301": "´", "\u0302": "^", "\u0303": "~", "\u0308": "¨",
+}
+
+// Dead is whether the key types, with Shift and Option so, an accent that
+// waits for the next key
+func (key Key) Dead(shift, option bool) bool {
+	if key.Caps == nil {
+		return false
+	}
+	plane := 0
+	if option {
+		plane = 3
+	}
+	if shift {
+		plane += 2
+	}
+	_, ok := accents[key.Caps[plane]]
+	return ok
+}
+
+// HasKeycaps is whether there is what the keys type for a keyboard of the
+// -keyboard option
+func HasKeycaps(name string) bool {
+	_, ok := keycaps[name]
+	return ok
 }

@@ -86,9 +86,11 @@ is best the same as the Lisa's. The boot ROM's messages are in German with
 `de` and `ch-de`, in French with `fr` and `ch-fr`, and in English, French and
 German with the other European keyboards.
 
-The European keyboards have one key more than the US one, `<` `>`, which
-izlisa doesn't have yet, and the keyboard under the screen still shows the US
-keycaps.
+All but `us` have the European keyboard of the Lisa, with one key more than
+the US one: `<` `>`, left of Z, which is that key of an ISO keyboard. Its
+Return is two rows tall, and the key left of it is the backslash key of the US
+keyboard. The keyboard under the screen has that shape, and shows what the keys
+of the chosen keyboard type.
 
 ## Serial ports
 
