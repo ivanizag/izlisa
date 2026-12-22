@@ -121,3 +121,31 @@ func Lisa() []Key {
 	})
 	return keys
 }
+
+// Shifted are the characters the keys of the main block type with Shift, by
+// the key's name. The letters type their capital.
+var Shifted = map[string]string{
+	"`": "~", "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^",
+	"7": "&", "8": "*", "9": "(", "0": ")", "-": "_", "=": "+", "[": "{",
+	"]": "}", "\\": "|", ";": ":", "'": "\"", ",": "<", ".": ">", "/": "?",
+}
+
+/*
+Typed is what a key types, to label it with: a letter in small or capital,
+by Shift and Alpha Lock, which on the Lisa capitalizes the letters only, and
+the other character of a key of the main block with Shift. The keys that
+type no character, and those of the keypad, keep their label.
+*/
+func (key Key) Typed(shift bool, alphaLock bool) string {
+	name := key.Name
+	if len(name) == 1 && name[0] >= 'A' && name[0] <= 'Z' {
+		if shift || alphaLock {
+			return name
+		}
+		return string(name[0] + 'a' - 'A')
+	}
+	if shifted, ok := Shifted[name]; ok && shift {
+		return shifted
+	}
+	return key.Label
+}

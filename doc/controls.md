@@ -39,7 +39,9 @@ a real Lisa with 1 MB, runs at full speed, and so does the shutdown for a
 closed window, below. `-noaccel` keeps both at the speed of a Lisa.
 
 On the keyboard under the screen, Shift, Option and Apple stay down until the
-next key is clicked, and Alpha Lock locks.
+next key is clicked, and Alpha Lock locks. The keys show what they type: the
+letters small, capital with Shift or Alpha Lock, and the upper character of the
+others with Shift, held there or on the keyboard of the computer.
 
 **Closing the window** presses the power switch, so the Office System can save
 its work and switch off. Meanwhile the emulator runs at full speed and the
