@@ -244,16 +244,6 @@ func TestKeycapsAreOnTheKeyboard(t *testing.T) {
 	}
 }
 
-// Shifted, which the operator types with, is what the US keyboard types
-// with Shift
-func TestShiftedIsTheUSKeyboard(t *testing.T) {
-	for name, shifted := range Shifted {
-		if caps, ok := keycaps["us"][name]; !ok || caps[2] != shifted {
-			t.Errorf("%q types %q with Shift, Shifted says %q", name, caps[2], shifted)
-		}
-	}
-}
-
 // The backquote and the left Option are those of the final US keyboard, as
 // LIBHW's LEGENDS has them: the other way round they type ` with Option
 func TestBackquoteAndOption(t *testing.T) {

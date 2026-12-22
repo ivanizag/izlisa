@@ -33,7 +33,7 @@ go run ./frontend/headless -frames 120 -png screen.png -wav sound.wav
 | `menu=X` and `close` | open the menu whose title is at X, and close it |
 | `key=Apple+S` | press keys together, named as on the layout |
 | `cmd-N` | Apple and a digit |
-| `type=TEXT` | type, with `_` for a space and `\|` for Return |
+| `type=TEXT` | type, with `_` for a space and `\|` for Return, on the keyboard of `-keyboard`, with Shift and Option as it takes, and an accented letter no key has as its accent and the letter |
 | `disk=FILE` | insert a diskette once the drive is empty |
 | `png=FILE` | the screen, at that point |
 | `power` | press the power switch |

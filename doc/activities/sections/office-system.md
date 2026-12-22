@@ -38,6 +38,14 @@ order, and the dates that LisaProject works out from them.
 A small database: its columns named, its rows typed in, and the list shown in
 order.
 
+### [The Lisa in German, Spanish, French and Swedish](../international.md)
+
+<a href="../international.md"><img src="../images/international/es-letter.png" width="320" alt="A letter in Spanish in LisaWrite"></a>
+
+The Lisa started with the keyboards of Germany, Spain, France and Sweden: the
+boot ROM's menu in their languages, and a letter in LisaWrite with each, some
+of its accented letters typed with a key and then the letter.
+
 ### [Printing on an ImageWriter](../printing.md)
 
 <a href="../printing.md"><img src="../images/printing/page.png" width="240" alt="A page printed on the ImageWriter"></a>

@@ -42,6 +42,7 @@ func TestActivityScreenshots(t *testing.T) {
 	t.Run("lisadraw", lisaDrawScreenshots)
 	t.Run("lisaproject", lisaProjectScreenshots)
 	t.Run("lisalist", lisaListScreenshots)
+	t.Run("international", internationalScreenshots)
 	t.Run("printing", printingScreenshots)
 	t.Run("two-profiles", twoProfilesScreenshots)
 	t.Run("workshop", workshopScreenshots)

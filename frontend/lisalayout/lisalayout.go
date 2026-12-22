@@ -192,14 +192,6 @@ func bottomAndKeypad() []Key {
 	return keys
 }
 
-// Shifted are the characters the keys of the main block type with Shift, by
-// the key's name. The letters type their capital.
-var Shifted = map[string]string{
-	"`": "~", "1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^",
-	"7": "&", "8": "*", "9": "(", "0": ")", "-": "_", "=": "+", "[": "{",
-	"]": "}", "\\": "|", ";": ":", "'": "\"", ",": "<", ".": ">", "/": "?",
-}
-
 /*
 Typed is what a key types, to label it with, by Shift, Alpha Lock and
 Option, as the Lisa picks it: Shift wins over Alpha Lock, which capitalizes

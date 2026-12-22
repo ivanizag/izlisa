@@ -291,48 +291,19 @@ func (o *Operator) Chord(keys string) error {
 	return o.PressKeys(strings.Split(keys, "+")...)
 }
 
-// shifted are the characters typed with Shift, by the key they are on
-var shifted = func() map[rune]string {
-	keys := map[rune]string{}
-	for name, typed := range lisalayout.Shifted {
-		keys[rune(typed[0])] = name
-	}
-	return keys
-}()
-
-// keysFor are the keys that type a character
-func keysFor(r rune) ([]string, bool) {
-	switch {
-	case r == '\n':
-		return []string{"Return"}, true
-	case r == ' ':
-		return []string{"Space"}, true
-	case r == '\t':
-		return []string{"Tab"}, true
-	case r >= 'a' && r <= 'z':
-		return []string{strings.ToUpper(string(r))}, true
-	case r >= 'A' && r <= 'Z':
-		return []string{"Shift", string(r)}, true
-	}
-	if key, ok := shifted[r]; ok {
-		return []string{"Shift", key}, true
-	}
-	if _, ok := lisalayout.Codes[string(r)]; ok {
-		return []string{string(r)}, true
-	}
-	return nil, false
-}
-
-// TypeString types text on the keyboard, a key at a time; a new line is
-// Return
+// TypeString types text on the keyboard the Lisa has, a key at a time, with
+// Shift and Option as it takes, and a letter with an accent no key has as
+// the accent and the letter; a new line is Return
 func (o *Operator) TypeString(text string) error {
 	for _, r := range text {
-		keys, ok := keysFor(r)
+		chords, ok := lisalayout.Typing(o.l.Keyboard(), r)
 		if !ok {
-			return fmt.Errorf("no key types %q", r)
+			return fmt.Errorf("no key of the %v keyboard types %q", o.l.Keyboard(), r)
 		}
-		if err := o.PressKeys(keys...); err != nil {
-			return err
+		for _, chord := range chords {
+			if err := o.PressKeys(chord...); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
