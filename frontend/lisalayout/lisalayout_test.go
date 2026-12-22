@@ -154,3 +154,12 @@ func TestShiftedKeysAreOnTheKeyboard(t *testing.T) {
 		}
 	}
 }
+
+// The backquote and the left Option are those of the final US keyboard, as
+// LIBHW's LEGENDS has them: the other way round they type ` with Option
+func TestBackquoteAndOption(t *testing.T) {
+	if Codes["`"] != 0x68 || Codes["Option"] != 0x7c || Codes["OptionRight"] != 0x4e {
+		t.Errorf("` is $%02x, Option $%02x and the right Option $%02x",
+			Codes["`"], Codes["Option"], Codes["OptionRight"])
+	}
+}

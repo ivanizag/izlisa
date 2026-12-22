@@ -7,9 +7,14 @@ main block.
 
 The keyboard has a main block of 15 units and a keypad of 4 to its right, in
 five rows. The bottom row is shorter than the others and centred under them:
-Option, the Apple key, the space bar, Enter and another Option. The keycodes are the boot ROM's, by position (AsciiTable,
-ROM H $38BC); the ROM leaves out the four keys it has no use for: Enter $46,
-the right Option $4E, backslash $42 and backquote $7C.
+Option, the Apple key, the space bar, Enter and another Option.
+
+The keycodes are those of the "Final US Layout" of LIBHW's LEGENDS, which
+has the whole matrix: the boot ROM's AsciiTable (ROM H $38BC) has most of
+them by position, but none for the keys it has no use for, Enter $46, the
+right Option $4E, backslash $42, the left Option $7C and backquote $68. The
+two last are the other way round on the old US keyboard, and the system
+swaps them for it.
 */
 package lisalayout
 
@@ -46,11 +51,11 @@ var Codes = map[string]uint8{
 	"[": 0x56, "]": 0x57, "M": 0x58, "L": 0x59, ";": 0x5a, "'": 0x5b,
 	"Space": 0x5c, ",": 0x5d, ".": 0x5e, "O": 0x5f,
 	"E": 0x60, "6": 0x61, "7": 0x62, "8": 0x63, "5": 0x64, "R": 0x65,
-	"T": 0x66, "Y": 0x67, "Option": 0x68, "F": 0x69, "G": 0x6a, "H": 0x6b,
+	"T": 0x66, "Y": 0x67, "`": 0x68, "F": 0x69, "G": 0x6a, "H": 0x6b,
 	"V": 0x6c, "C": 0x6d, "B": 0x6e, "N": 0x6f,
 	"A": 0x70, "2": 0x71, "3": 0x72, "4": 0x73, "1": 0x74, "Q": 0x75,
 	"S": 0x76, "W": 0x77, "Tab": 0x78, "Z": 0x79, "X": 0x7a, "D": 0x7b,
-	"`": 0x7c, "AlphaLock": 0x7d, "Shift": 0x7e, "Apple": 0x7f,
+	"Option": 0x7c, "AlphaLock": 0x7d, "Shift": 0x7e, "Apple": 0x7f,
 }
 
 type spec struct {
