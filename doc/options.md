@@ -72,6 +72,24 @@ were made on, which started up from a card in slot 2. After installing, choose
 the ProFile on the parallel connector in Preferences, Select Defaults, Start Up
 From, or the next start stops with error 90.
 
+## The keyboard
+
+| Option | |
+|---|---|
+| `-keyboard us` | the keyboard the Lisa has, by its keycaps: `us` (the default), `uk`, `de` German, `fr` French, `it` Italian, `es` Spanish and Latin American, `se` Swedish, `dk` Danish, `nl` Dutch, `ch-de` Swiss German, `ch-fr` Swiss French, `ca-fr` French Canadian |
+
+The keyboard tells the Lisa what it is when it starts, and the system types
+the characters of its keycaps: with `-keyboard de`, the key of Y types z, and
+the keys right of L type ö and ä. The keys of the computer are where they are
+on the Lisa's keyboard, whatever they print, so the keyboard of the computer
+is best the same as the Lisa's. The boot ROM's messages are in German with
+`de` and `ch-de`, in French with `fr` and `ch-fr`, and in English, French and
+German with the other European keyboards.
+
+The European keyboards have one key more than the US one, `<` `>`, which
+izlisa doesn't have yet, and the keyboard under the screen still shows the US
+keycaps.
+
 ## Serial ports
 
 `-serial-a` and `-serial-b` say what is on each port:
