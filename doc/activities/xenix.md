@@ -32,8 +32,12 @@ Control**.
 
    ![boot](images/xenix/boot.png)
 
-2. **Type `fd(2,0)xenix` and press Return**: the kernel `xenix` on the
-   diskette, `fd`, in the drive 2, the Sony. (Return alone starts the same.)
+2. **Press Shift, then type `fd(2,0)xenix` and press Return**: the kernel
+   `xenix` on the diskette, `fd`, in the drive 2, the Sony. (Return alone
+   starts the same.) The boot program swallows the first key pressed after
+   the start: it takes the report the keyboard sends when the boot ROM resets
+   it for the movement of the mouse. Shift types nothing, so it is the key to
+   give it.
 
    ![The kernel to start](images/xenix/boot-floppy-kernel.png)
 
@@ -62,8 +66,8 @@ Control**.
 
 1. **Take the diskette out and switch the Lisa off and on.** The boot ROM
    now starts up from the ProFile, with the boot program hdinit put there.
-   It would still start the kernel on the diskette: **type `pf(0,0)xenix`**,
-   the one on the ProFile, `pf`.
+   It would still start the kernel on the diskette: **press Shift and type
+   `pf(0,0)xenix`**, the one on the ProFile, `pf`.
 
    ![The ProFile kernel](images/xenix/boot-profile.png)
 
@@ -90,7 +94,7 @@ Control**.
 ## Using Xenix
 
 1. **Switch the Lisa off and on**, and start `pf(0,0)xenix` from the boot
-   program as before. (Return alone does it too now: the installed boot
+   program as before, Shift first. (Return alone does it too now: the installed boot
    program starts the ProFile's kernel.)
 
 2. **Press Apple-D**, Control-D, to start the system normally. It asks for

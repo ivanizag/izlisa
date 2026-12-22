@@ -35,8 +35,8 @@ func TestCopsKeepsAKeyUntilRead(t *testing.T) {
 	copsHas(t, l, 0x70)
 }
 
-// The ROM resets the COPS before it boots and reads nothing: the key it left
-// unread goes, and the $80 of the reset report gives way to the keyboard id
+// A reset forgets the key left unread, and the reset report waits to be read:
+// the boot ROM's keyboard test reads it 1.6 seconds after the reset
 func TestCopsResetForgetsWhatWasNotRead(t *testing.T) {
 	l := testLisa(t)
 	l.cops.keyEvent(0x71, false)
@@ -49,6 +49,8 @@ func TestCopsResetForgetsWhatWasNotRead(t *testing.T) {
 	if got := l.via1.Read(15); got != copsReset {
 		t.Fatalf("$%02x on the port after the reset, want $%02x", got, copsReset)
 	}
-	copsRun(l, copsByteTime+copsByteGap)
+	copsRun(l, CPUClockHz*2)
+	copsHas(t, l, copsReset)
+	copsRun(l, copsByteGap+cyclesPerLine)
 	copsHas(t, l, keyboardIdUS)
 }

@@ -57,6 +57,12 @@ func xenixScreenshots(t *testing.T) {
 		must(t, o.TypeString(text))
 		o.Run(frames)
 	}
+	// The boot program swallows the first key pressed, with the reset
+	// report the boot ROM leaves it: Shift, which types nothing, goes first
+	shift := func() {
+		must(t, o.PressKeys("Shift"))
+		o.Run(60)
+	}
 
 	// Started up from the diskette, as the ProFile is blank: the boot
 	// program, and its kernel
@@ -66,6 +72,7 @@ func xenixScreenshots(t *testing.T) {
 	must(t, o.Chord("Apple+2"))
 	o.Run(3000)
 	snap("boot")
+	shift()
 	typed("fd(2,0)xenix", 300)
 	snap("boot-floppy-kernel")
 	typed("\n", 9000)
@@ -81,6 +88,7 @@ func xenixScreenshots(t *testing.T) {
 	// The system installed on it, started from the ProFile: its boot
 	// program, from the kernel on it, pf(0,0)xenix
 	restart()
+	shift()
 	typed("pf(0,0)xenix", 300)
 	snap("boot-profile")
 	typed("\n", 9000)
@@ -105,6 +113,7 @@ func xenixScreenshots(t *testing.T) {
 
 	// Xenix, from the ProFile
 	restart()
+	shift()
 	typed("pf(0,0)xenix\n", 9000)
 	snap("control-d")
 	must(t, o.Chord("Apple+D"))

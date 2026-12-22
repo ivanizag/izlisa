@@ -253,11 +253,15 @@ in between. The COPS waits for the read, as the VIA's CA2 is its handshake (PCR 
 `$C9`, CA2 handshake output, wired to the COPS, Hardware Manual 6.6.2): a key pressed
 while the self test runs is there when the ROM scans the keyboard after its second click,
 and a key down asks for the startup menu (the mouse button doesn't: the ROM keeps it for
-its burn-in cycling). A reset forgets a byte left unread, and the $80 of the reset report
-gives way to the keyboard ID if not read within 2 ms. That matters after the reset the ROM
-gives the COPS just before it boots: nobody reads that reset report, and Xenix's boot
-program sign-extends what it reads, takes a $80 for the $00 of a mouse report, and then
-swallowed the ID and the first key typed.
+its burn-in cycling). A reset forgets a byte left unread, and the reset report that follows
+waits to be read like any other byte. The boot ROM's keyboard test (`$FE09C2`) releases the
+reset, waits 1.6 s, and only then reads: without the $80 before the ID it sets bit 23 of D7
+(`$FE0A4E`), the keyboard unplugged, shows its icon, and tries again some 6 s later. A COPS
+that gave up on an unread $80 after 2 ms did that on every start. The ROM resets the COPS
+again just before it boots and leaves that report for the system: the Office System reads
+it, and Xenix's boot program sign-extends what it reads, takes the $80 for the $00 of a
+mouse report, and swallows the ID and the first key pressed, judged real behaviour: the
+Xenix activity presses Shift first.
 
 ### Clock (`clock.go`)
 
