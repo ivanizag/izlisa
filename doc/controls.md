@@ -35,6 +35,11 @@ looked: the Lisa's pixels are taller than they are wide.
 
 The title bar shows the speed in MHz: 5.09 is a real Lisa.
 
+**The lights** on the bottom left of the screen are the disks in use: green for
+the floppy and, on its right, red for the hard disks, the ProFiles or the
+Widget. They show only while there is something to tell, and are not in the
+screens saved with F12. `-noleds` leaves them out.
+
 **The memory test** that the boot ROM runs at every start, some 20 seconds of
 a real Lisa with 1 MB, runs at full speed, and so does the shutdown for a
 closed window, below. `-noaccel` keeps both at the speed of a Lisa.

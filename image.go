@@ -54,7 +54,8 @@ type blockImage struct {
 	// diskFormat is the byte 80 of the Disk Copy header
 	diskFormat uint8
 
-	// accesses counts the blocks read and written, see DiskAccesses
+	// accesses counts the blocks read and written, and the formats of a
+	// diskette, see DiskAccesses
 	accesses uint64
 }
 

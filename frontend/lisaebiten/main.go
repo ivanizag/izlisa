@@ -52,6 +52,7 @@ type game struct {
 	keyboard *ebitenKeyboard
 	mouse    *ebitenMouse
 	diagram  *keyboardDiagram
+	leds     *diskLeds
 
 	// the screen of the model, and the pixels of the window for each of it
 	screenWidth, screenHeight int
@@ -89,6 +90,7 @@ func (g *game) Update() error {
 	if !g.paused {
 		g.run()
 	}
+	g.leds.update()
 	g.l.DrawScreen(g.pix)
 	g.screen.WritePixels(g.pix)
 	ebiten.SetWindowTitle(g.title())
@@ -245,6 +247,7 @@ func (g *game) Draw(dst *ebiten.Image) {
 		op.ColorScale.Scale(shutdownDim, shutdownDim, shutdownDim, 1)
 	}
 	dst.DrawImage(g.screen, op)
+	g.leds.draw(dst)
 	g.diagram.draw(dst)
 }
 
@@ -298,6 +301,8 @@ func run() error {
 	config.AddFlags(fs)
 	noAccel := fs.Bool("noaccel", false,
 		"run the boot ROM's memory test and the shutdown for a closed window at the speed of a Lisa, not at full speed")
+	noLeds := fs.Bool("noleds", false,
+		"don't show the lights of the disks in use on the bottom left of the screen")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
 	}
@@ -329,6 +334,8 @@ func run() error {
 		lisalayout.ForKeyboard(config.Keyboard), g.layoutHeight(), g.layoutWidth()); err != nil {
 		return err
 	}
+
+	g.leds = newDiskLeds(l, g.layoutHeight(), !*noLeds)
 
 	sound, err := newEbitenAudio(l)
 	if err != nil {

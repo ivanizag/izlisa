@@ -471,6 +471,7 @@ func (f *floppyController) executeOnDisk(function uint8) uint8 {
 		clear(d.data)
 		clear(d.tags)
 		d.dirty = true
+		d.accesses++
 
 	case fdFuncUnclamp:
 		f.eject()

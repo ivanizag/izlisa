@@ -210,6 +210,7 @@ every start, and the shutdown for a closed window (see
 | Option | |
 |---|---|
 | `-noaccel` | the memory test and the shutdown at the speed of a Lisa too. Only for the window: the headless frontend has no speed to keep, it runs as fast as it can |
+| `-noleds` | no [lights of the disks in use](controls.md#the-emulator) on the screen. Only for the window too |
 
 ## Debugging
 
