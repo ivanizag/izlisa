@@ -1,5 +1,11 @@
 package izlisa
 
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
 /*
 The serial number of the Lisa is in the video state machine PROM, and the
 processor reads it one bit at a time as the video scans: the bit 15 of a word
@@ -85,9 +91,15 @@ func (s *serialNumber) nextBit() bool {
 // it starts on, reading the block as a circle, so a bit set at the end of a
 // block would join the sync and move it.
 func defaultSerialNumber() *serialNumber {
+	return serialNumberWith(defaultSerialDigits)
+}
+
+// serialNumberWith is the serial number with the eight digits the Lisa OS
+// takes at the start of its second block
+func serialNumberWith(digits [8]uint8) *serialNumber {
 	return newSerialNumber(
 		[12]uint8{0x0, 0x2, 0x1, 0x0, 0x8, 0x3, 0x0, 0x4, 0x1, 0x9, 0x8, 0x4},
-		defaultSerialDigits, 0x8)
+		digits, 0x8)
 }
 
 // defaultSerialDigits are the eight digits of the serial number the Lisa OS
@@ -96,17 +108,63 @@ var defaultSerialDigits = [8]uint8{0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8}
 
 /*
 OSSerialNumber is the serial number of the emulated Lisa as the Lisa OS has
-it, and keeps it on its disks: its SERNUM reads the eight digits that start
-the second block, and makes the first three the high word and the last five
-the low word, 12345678 as $007BB26E.
+it by default, and keeps it on its disks: its SERNUM reads the eight digits
+that start the second block, and makes the first three the high word and
+the last five the low word, 12345678 as $007BB26E.
 */
 func OSSerialNumber() uint32 {
+	return osSerialOf(defaultSerialDigits)
+}
+
+func osSerialOf(digits [8]uint8) uint32 {
 	high, low := uint32(0), uint32(0)
-	for _, d := range defaultSerialDigits[:3] {
+	for _, d := range digits[:3] {
 		high = high*10 + uint32(d)
 	}
-	for _, d := range defaultSerialDigits[3:] {
+	for _, d := range digits[3:] {
 		low = low*10 + uint32(d)
 	}
 	return high<<16 | low
+}
+
+/*
+parseSerial is the serial number of -serial: its eight digits, 00100168, or
+the number the Lisa OS keeps, $000100A8 or 0x000100a8, as praminfo shows
+them. The first digit is 0 to 7: right after the sync, an 8 or a 9 would
+start with a bit set and join it, and the ROM, LisaTest and the OS would find
+the sync one bit early.
+*/
+func parseSerial(text string) ([8]uint8, error) {
+	var digits [8]uint8
+	hex := ""
+	switch {
+	case strings.HasPrefix(text, "$"):
+		hex = text[1:]
+	case strings.HasPrefix(text, "0x"), strings.HasPrefix(text, "0X"):
+		hex = text[2:]
+	}
+	if hex != "" {
+		id, err := strconv.ParseUint(hex, 16, 32)
+		if err != nil {
+			return digits, fmt.Errorf("the serial number %q is not a number in hex", text)
+		}
+		high, low := id>>16, id&0xffff
+		if high > 999 {
+			return digits, fmt.Errorf("the serial number %v: its high word, %v, is more than 3 digits", text, high)
+		}
+		text = fmt.Sprintf("%03d%05d", high, low)
+	}
+	if len(text) != 8 {
+		return digits, fmt.Errorf("the serial number is 8 digits, as 12345678, or in hex as $007BB26E, not %q", text)
+	}
+	for i, c := range text {
+		if c < '0' || c > '9' {
+			return digits, fmt.Errorf("the serial number is 8 digits, not %q", text)
+		}
+		digits[i] = uint8(c - '0')
+	}
+	if digits[0] > 7 {
+		return digits, fmt.Errorf("the serial number %v: izlisa takes a first digit of 0 to 7", text)
+	}
+	return digits, nil
 }

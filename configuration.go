@@ -51,6 +51,10 @@ type Configuration struct {
 	// keyboardLayouts.go
 	Keyboard string
 
+	// Serial is the serial number of the Lisa, its eight digits or the
+	// number the Lisa OS keeps, see parseSerial; 12345678 if empty
+	Serial string
+
 	// ClockStart is the time the clock of the Lisa starts at; the zero time
 	// is the host's time when the machine is made
 	ClockStart time.Time
@@ -113,6 +117,9 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 	fs.StringVar(&c.Keyboard, "keyboard", c.Keyboard,
 		"the keyboard the Lisa has, by its keycaps: "+KeyboardNames()+";\n"+
 			"us by default. Its keys are where they are on the computer's")
+	fs.StringVar(&c.Serial, "serial", c.Serial,
+		"the serial number of the Lisa, as 00100168 or $000100A8, as praminfo shows it;\n"+
+			"12345678 by default. The tools installed on a Lisa open only on its number")
 	fs.IntVar(&c.ProfileMb, "profilesize", c.ProfileMb,
 		"size in Mb of the blank ProFile made when its file is missing: 5 or 10;\n"+
 			"an image there already keeps its size")
@@ -271,6 +278,9 @@ func (c *Configuration) Validate() error {
 	if _, err := keyboardId(c.Keyboard); err != nil {
 		return err
 	}
+	if _, err := c.serialDigits(); err != nil {
+		return err
+	}
 	if c.ProfileMb != 5 && c.ProfileMb != 10 {
 		return fmt.Errorf("the ProFile is 5 or 10 Mb, not %v", c.ProfileMb)
 	}
@@ -284,4 +294,12 @@ func (c *Configuration) Validate() error {
 		return nil
 	}
 	return fmt.Errorf("the Lisa takes 512, 1024, 1536 or 2048 Kb of RAM, not %v", c.RamKb)
+}
+
+// serialDigits are the digits of the serial number of -serial
+func (c *Configuration) serialDigits() ([8]uint8, error) {
+	if c.Serial == "" {
+		return defaultSerialDigits, nil
+	}
+	return parseSerial(c.Serial)
 }

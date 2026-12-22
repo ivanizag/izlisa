@@ -167,6 +167,9 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 
 		viaDivider: viaCycleDivider,
 	}
+	if digits, err := config.serialDigits(); err == nil {
+		l.serial = serialNumberWith(digits)
+	}
 	if config.hasWidget() {
 		l.viaDivider = viaCycleDividerFast
 	}

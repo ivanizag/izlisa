@@ -411,7 +411,7 @@ func (p *PramInfo) Describe(w io.Writer) {
 func serialName(id uint32) string {
 	name := fmt.Sprintf("%03d%05d ($%08X)", id>>16, id&0xffff, id)
 	if id == OSSerialNumber() {
-		name += ", the one izlisa emulates"
+		name += ", izlisa's by default"
 	}
 	return name
 }
