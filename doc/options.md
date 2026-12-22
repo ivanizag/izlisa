@@ -112,8 +112,11 @@ For a disk it also tells the serial numbers it carries: of the Lisa that
 formatted it, of the Lisa its copy of the memory is of, and of the Lisa each
 file protected against copying opens on. The tools of the Office System are
 protected so: the file of a tool on its diskette, such as `{T3}obj` for
-LisaCalc, is a master copy, which opens on any Lisa, and installing it makes
-a copy that opens only on the Lisa it was installed on. izlisa's Lisa has the
+LisaCalc, is a master. Its first copy asks "The Lisa is about to make the
+first copy..." and ties the master to that Lisa, and every copy then opens
+only on it: on another Lisa, "This copy of the tool is not licensed for use on
+this Lisa". A tool with no protected file, such as LisaWrite 3.1, copies and
+opens anywhere. izlisa's Lisa has the
 serial number 12345678, so a hard disk installed on a real Lisa has its tools
 tied to another number, and the OS will not open them.
 
