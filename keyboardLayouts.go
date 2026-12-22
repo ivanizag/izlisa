@@ -62,3 +62,11 @@ func KeyboardNames() string {
 	sort.Strings(names)
 	return strings.Join(names, ", ")
 }
+
+// Keyboard is the keyboard the Lisa has, by the name of -keyboard
+func (l *Lisa) Keyboard() string {
+	if l.config.Keyboard == "" {
+		return DefaultKeyboard
+	}
+	return l.config.Keyboard
+}
