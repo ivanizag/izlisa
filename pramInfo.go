@@ -431,8 +431,14 @@ protected and a master copy:
 	70  killed, safety on, protected, master: a byte each
 
 The tools' files on their diskettes, {T3}obj for LisaCalc, are protected
-masters, which open on any Lisa; installing makes a copy protected for the
-Lisa it is installed on.
+masters, which open on any Lisa. The first copy of a tool, by the Desktop
+Manager, asks first ("The Lisa is about to make the first copy...", alert
+246) and protects the master for the Lisa making it, its serial number in
+the header (DeflowerMasterTool, APDM DOC); every copy is then protected for
+that serial number, whatever Lisa makes it. A copy on another Lisa does not
+open ("This copy of the tool is not licensed for use on this Lisa", alert
+441). A tool whose files are not protected, as LisaWrite 3.1 and
+LisaProject 3.1, copies and opens anywhere.
 */
 
 const (
@@ -494,8 +500,11 @@ func (p *PramInfo) describeProtected(w io.Writer) {
 	}
 	fmt.Fprintln(w, "\n  Protected against copying:")
 	for _, f := range p.Protected {
-		if f.Master {
-			fmt.Fprintf(w, "    %-16s a master copy, opens on any Lisa\n", f.Name)
+		if f.Master && f.MachineID == 0 {
+			fmt.Fprintf(w, "    %-16s a master, not copied yet: its first copy ties it to the Lisa that makes it\n", f.Name)
+		} else if f.Master {
+			fmt.Fprintf(w, "    %-16s a master, tied to the Lisa %v: its copies open only there\n",
+				f.Name, serialName(f.MachineID))
 		} else {
 			fmt.Fprintf(w, "    %-16s opens only on the Lisa %v\n", f.Name, serialName(f.MachineID))
 		}
