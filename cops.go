@@ -77,10 +77,6 @@ const (
 	// copsByteGap is the least time between two bytes to the processor
 	copsByteGap = 200 * CPUClockHz / 1_000_000
 
-	// copsByteTime is how long a byte stays on the port unread before the
-	// next replaces it
-	copsByteTime = 2 * CPUClockHz / 1000
-
 	// copsMouseTick is the unit of the mouse report interval, 4ms
 	copsMouseTick = 4 * CPUClockHz / 1000
 )
@@ -112,11 +108,8 @@ type cops struct {
 
 	clock copsClock
 
-	// handedOver is set while the byte last handed over, at handedOverAt,
-	// is not read
-	handedOver   bool
-	handedOverAt uint64
-	handedByte   uint8
+	// handedOver is set while the byte last handed over is not read
+	handedOver bool
 
 	// poweredOff is set when the system asks the COPS to switch it off
 	poweredOff bool
@@ -245,17 +238,18 @@ func (c *cops) tick() {
 		The COPS waits for the read, as the VIA's CA2 is its handshake: a key
 		pressed while the boot ROM tests the machine is there for it when it
 		looks for one, the startup menu. A reset forgets the byte left
-		unread, though, and the $80 of the reset report that follows is
-		replaced by the keyboard id after its time, if unread: the ROM resets
-		the COPS before it boots and never reads them. Xenix's boot program,
-		if it got the $80, would take it for the $00 of a mouse report, as it
-		sign-extends it, and the id and the first key typed for the
-		movement.
+		unread, and the reset report that follows waits as any other: the
+		boot ROM's keyboard test releases the reset, waits 1.6 seconds and
+		only then reads the $80 and the keyboard id, and without the $80 it
+		takes the keyboard for unplugged. The ROM resets the COPS again
+		before it boots and leaves that report for the system: Xenix's boot
+		program takes its $80 for a mouse report and swallows the id and the
+		first key typed.
 	*/
 	const ifrCA1 = 1 << 1
 	if c.handedOver {
 		unread := via.Read(13)&ifrCA1 != 0
-		if unread && (c.handedByte != copsReset || len(c.queue) == 0 || now < c.handedOverAt+copsByteTime) {
+		if unread {
 			return
 		}
 		c.handedOver = false
@@ -264,14 +258,12 @@ func (c *cops) tick() {
 	if len(c.queue) == 0 || now < c.nextByteAt {
 		return
 	}
-	c.handedByte = c.queue[0]
 	via.SetInputA(c.queue[0])
 	c.queue = c.queue[1:]
 	active := c.pcr&0x01 != 0
 	via.SetCA1(!active)
 	via.SetCA1(active)
 	c.handedOver = true
-	c.handedOverAt = now
 	c.nextByteAt = now + copsByteGap
 }
 
