@@ -31,6 +31,7 @@ and a few lines on it.
 - [A schedule in LisaProject](lisaproject.md): tasks linked in order, and the dates LisaProject works out from them
 - [A list in LisaList](lisalist.md): a small database, its columns named, its rows typed in and put in order
 - [The Lisa in German, Spanish, French and Swedish](international.md): the boot ROM in German and French, and letters typed with the keyboards of four countries
+- [The serial number and the copy protection](serial.md): LisaCalc installed on one Lisa, refused on another, and how `-serial` and `praminfo` deal with it
 - [Printing on an ImageWriter](printing.md): a letter printed from LisaWrite, and the page that comes out of the printer
 
 ## [Programming](sections/programming.md)

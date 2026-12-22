@@ -44,13 +44,18 @@ Disk. For most tools that is the first copy, and the Lisa asks to tie it to
 this Lisa; LisaWrite 3.1 doesn't ask.
 */
 func installTool(t *testing.T, o *operator.Operator, tool officeTool, album *Album) {
+	installToolFrom(t, o, tool, officeDiskette(t, tool.diskette), album)
+}
+
+// installToolFrom installs a tool from a diskette image of the caller's
+func installToolFrom(t *testing.T, o *operator.Operator, tool officeTool, diskette string, album *Album) {
 	l := o.Lisa()
 	snap := func(name string) {
 		if album != nil {
 			must(t, album.Screenshot(l, name))
 		}
 	}
-	must(t, l.InsertDiskette(officeDiskette(t, tool.diskette)))
+	must(t, l.InsertDiskette(diskette))
 	o.Run(1500)
 	snap("diskette")
 	must(t, o.DoubleClickAt(tool.icon.x, tool.icon.y))
