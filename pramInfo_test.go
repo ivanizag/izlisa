@@ -138,6 +138,18 @@ func TestPramInfoSnapshot(t *testing.T) {
 	if !p.Snapshot || p.MachineID != 0x7bb26e || !p.Valid() || !strings.Contains(p.Where, `"Test", block 28`) {
 		t.Errorf("got %+v", p)
 	}
+	if p.LeftMounted {
+		t.Error("left in use")
+	}
+
+	// Stopped without shutting down
+	mddf[mddfMounted] = 1
+	if err := os.WriteFile(filename, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if p, err = ReadPramInfo(filename); err != nil || !p.LeftMounted {
+		t.Errorf("not left in use, %v", err)
+	}
 
 	empty := filepath.Join(t.TempDir(), "empty.dsk")
 	if err := os.WriteFile(empty, make([]uint8, disketteBytes400K), 0644); err != nil {

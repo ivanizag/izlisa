@@ -117,6 +117,11 @@ a copy that opens only on the Lisa it was installed on. izlisa's Lisa has the
 serial number 12345678, so a hard disk installed on a real Lisa has its tools
 tied to another number, and the OS will not open them.
 
+It also tells a disk left in use, when the Lisa stopped without shutting
+down: started from it, the Office System first shows "The startup disk was in
+use when the Lisa failed". Closing izlisa's window shuts the Lisa down, but
+stopping the headless frontend, or a crash, leaves the disk so.
+
 The OS puts the copy on its startup disk back only when the memory is not
 valid. When the memory is valid but the copy's time stamp or serial number
 differs, it writes the memory over the copy. A disk with no Lisa file system, such as one of

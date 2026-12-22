@@ -26,6 +26,11 @@ byte 80 the serial number of the Lisa that formatted it, at 84 the one of a
 master copy, 0 if none (FSINIT, "until theft protection"). At byte 204 the serial number of the Lisa the snapshot is of, at 206 a word for
 the OS, and at 210 the 64 bytes of the memory.
 
+At byte 312, vol_mounted: the OS sets it as it mounts the volume and puts
+it back as it unmounts it (SFILEIO2). Set as the OS starts, the Lisa was
+stopped without shutting down, and the Desktop Manager asks whether to
+check the disk, its alert 104 (APDM DESK, ALERT).
+
 The 64 bytes, the system's area, $FCC181 on (STARTUP's pmem):
 
 	0   the version of the layout, 4 since Office System 2
@@ -59,6 +64,10 @@ const (
 	mddfMasterID   = 84
 	mddfPramID     = 204
 	mddfPram       = 210
+	// mddfMounted is vol_mounted, the last field of the MDDF of the Office
+	// System 2 and 3, 314 bytes
+	mddfMounted     = 312
+	mddfMountedSize = 314
 )
 
 // PramInfo is a parameter memory found in a file
@@ -72,6 +81,8 @@ type PramInfo struct {
 	// FormattedOn is the serial number of the Lisa that formatted the
 	// disk, and MasterOf the one a master copy is for, 0 if none
 	FormattedOn, MasterOf uint32
+	// LeftMounted is a volume the OS was using when the Lisa stopped
+	LeftMounted bool
 	// Protected are the files on the disk protected against copying
 	Protected []ProtectedFile
 	// ROMArea is the boot ROM's own area, only in a file of izlisa's
@@ -122,6 +133,8 @@ func ReadPramInfo(filename string) (*PramInfo, error) {
 			MachineID:   binary.BigEndian.Uint32(data[mddfPramID:]),
 			FormattedOn: binary.BigEndian.Uint32(data[mddfInitID:]),
 			MasterOf:    binary.BigEndian.Uint32(data[mddfMasterID:]),
+			LeftMounted: binary.BigEndian.Uint16(data[mddfSize:]) >= mddfMountedSize &&
+				data[mddfMounted] != 0,
 		}
 		copy(p.PM[:], data[mddfPram:])
 		p.Protected = protectedFiles(image)
@@ -297,6 +310,10 @@ func (p *PramInfo) Describe(w io.Writer) {
 			fmt.Fprintf(w, "A master copy for the Lisa %v.\n", serialName(p.MasterOf))
 		}
 		fmt.Fprintf(w, "The copy the Lisa OS keeps, of the Lisa %v.\n", serialName(p.MachineID))
+		if p.LeftMounted {
+			fmt.Fprintln(w, "Left in use: the Lisa stopped without shutting down. As the startup disk, the")
+			fmt.Fprintln(w, "next start shows \"The startup disk was in use when the Lisa failed\".")
+		}
 	}
 	if p.ROMArea != nil {
 		if bytes.Count(p.ROMArea, []uint8{pramBlank}) == len(p.ROMArea) {
