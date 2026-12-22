@@ -147,3 +147,33 @@ func TestPramInfoSnapshot(t *testing.T) {
 		t.Error("a diskette with no Lisa file system had a copy")
 	}
 }
+
+// The header of a tool's file installed on a ProFile, and of the master on
+// its diskette
+func TestProtectedFiles(t *testing.T) {
+	image := newBlockImage(4, disketteTagSize)
+	header := func(block int, name string, id uint32, master bool) {
+		h := image.data[block*blockSize:]
+		h[0] = uint8(len(name))
+		copy(h[1:], name)
+		h[42] = uint8(block)
+		h[hentryType] = userFileType
+		binary.BigEndian.PutUint32(h[hentryMachineID:], id)
+		h[hentryProtected] = 1
+		if master {
+			h[hentryMaster] = 1
+		}
+	}
+	header(1, "{T3}obj", 0x7bb26e, false)
+	header(3, "{T4}obj", 0, true)
+	files := protectedFiles(image)
+	want := []ProtectedFile{{"{T3}obj", 0x7bb26e, false}, {"{T4}obj", 0, true}}
+	if len(files) != len(want) {
+		t.Fatalf("got %+v", files)
+	}
+	for i := range want {
+		if files[i] != want[i] {
+			t.Errorf("got %+v, not %+v", files[i], want[i])
+		}
+	}
+}

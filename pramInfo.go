@@ -22,7 +22,8 @@ copies the one of its diskette to the ProFile.
 The MDDF (VMSTUFF's MDDFdb) is the first block of the volume: its file
 system version, 14 to 17, in its first word, the size of the data of a
 block, 512, at byte 126, its own page, 0, at 130, and its size at 134. At
-byte 204 the serial number of the Lisa the snapshot is of, at 206 a word for
+byte 80 the serial number of the Lisa that formatted it, at 84 the one of a
+master copy, 0 if none (FSINIT, "until theft protection"). At byte 204 the serial number of the Lisa the snapshot is of, at 206 a word for
 the OS, and at 210 the 64 bytes of the memory.
 
 The 64 bytes, the system's area, $FCC181 on (STARTUP's pmem):
@@ -54,6 +55,8 @@ const (
 	mddfAddr       = 130
 	mddfSize       = 134
 	mddfVolumeName = 12
+	mddfInitID     = 80
+	mddfMasterID   = 84
 	mddfPramID     = 204
 	mddfPram       = 210
 )
@@ -66,6 +69,11 @@ type PramInfo struct {
 	// whose serial number is MachineID
 	Snapshot  bool
 	MachineID uint32
+	// FormattedOn is the serial number of the Lisa that formatted the
+	// disk, and MasterOf the one a master copy is for, 0 if none
+	FormattedOn, MasterOf uint32
+	// Protected are the files on the disk protected against copying
+	Protected []ProtectedFile
 	// ROMArea is the boot ROM's own area, only in a file of izlisa's
 	ROMArea []uint8
 	PM      [pmSize]uint8
@@ -110,10 +118,13 @@ func ReadPramInfo(filename string) (*PramInfo, error) {
 		p := &PramInfo{
 			Where: fmt.Sprintf("the volume header of the %v %q, block %v",
 				disk, volumeName(data), block),
-			Snapshot:  true,
-			MachineID: binary.BigEndian.Uint32(data[mddfPramID:]),
+			Snapshot:    true,
+			MachineID:   binary.BigEndian.Uint32(data[mddfPramID:]),
+			FormattedOn: binary.BigEndian.Uint32(data[mddfInitID:]),
+			MasterOf:    binary.BigEndian.Uint32(data[mddfMasterID:]),
 		}
 		copy(p.PM[:], data[mddfPram:])
+		p.Protected = protectedFiles(image)
 		return p, nil
 	}
 	return nil, fmt.Errorf("%v: no Lisa file system on the %v, so no copy of the parameter memory",
@@ -280,7 +291,11 @@ func (d PramDevice) place() string {
 func (p *PramInfo) Describe(w io.Writer) {
 	fmt.Fprintf(w, "In %v.\n", p.Where)
 	if p.Snapshot {
-		fmt.Fprintf(w, "The copy the Lisa OS keeps, of the Lisa with the serial number $%08X.\n", p.MachineID)
+		fmt.Fprintf(w, "Formatted on the Lisa %v.\n", serialName(p.FormattedOn))
+		if p.MasterOf != 0 {
+			fmt.Fprintf(w, "A master copy for the Lisa %v.\n", serialName(p.MasterOf))
+		}
+		fmt.Fprintf(w, "The copy the Lisa OS keeps, of the Lisa %v.\n", serialName(p.MachineID))
 	}
 	if p.ROMArea != nil {
 		if bytes.Count(p.ROMArea, []uint8{pramBlank}) == len(p.ROMArea) {
@@ -291,6 +306,7 @@ func (p *PramInfo) Describe(w io.Writer) {
 	}
 	if p.Blank() {
 		fmt.Fprintln(w, "Blank, as after the battery ran out: the boot ROM starts up from the ProFile, else the diskette.")
+		p.describeProtected(w)
 		return
 	}
 	if !pmChecksumValid(p.PM[:]) {
@@ -305,6 +321,7 @@ func (p *PramInfo) Describe(w io.Writer) {
 
 	if p.version() != pmVersion {
 		fmt.Fprintf(w, "  %-22s % X\n", "Bytes", p.PM[:])
+		p.describeProtected(w)
 		return
 	}
 	pm := p.PM[:]
@@ -367,5 +384,102 @@ func (p *PramInfo) Describe(w io.Writer) {
 	}
 	if err != nil {
 		fmt.Fprintf(w, "    %v\n", err)
+	}
+	p.describeProtected(w)
+}
+
+// serialName is a serial number as the Lisa OS keeps it, in digits as on
+// the Lisa, and said if it is the emulated Lisa's
+func serialName(id uint32) string {
+	name := fmt.Sprintf("%03d%05d ($%08X)", id>>16, id&0xffff, id)
+	if id == OSSerialNumber() {
+		name += ", the one izlisa emulates"
+	}
+	return name
+}
+
+/*
+The protection against copying, of the tools of the Office System: the
+header of a file, its hentry (FSPRIM), first in its first page of hints,
+has the serial number of the Lisa that may open it, and whether it is
+protected and a master copy:
+
+	0   the name, a string of up to 32 characters
+	34  its unique id, 8 bytes
+	42  its version
+	44  its type, 14 for a file of the user
+	46  the dates created, accessed, modified, backed up and scavenged
+	66  the serial number of the Lisa that may open it
+	70  killed, safety on, protected, master: a byte each
+
+The tools' files on their diskettes, {T3}obj for LisaCalc, are protected
+masters, which open on any Lisa; installing makes a copy protected for the
+Lisa it is installed on.
+*/
+
+const (
+	hentryType      = 44
+	hentryMachineID = 66
+	hentryKilled    = 70
+	hentrySafety    = 71
+	hentryProtected = 72
+	hentryMaster    = 73
+	userFileType    = 14
+)
+
+// ProtectedFile is a file protected against copying: it opens on the Lisa
+// with the serial number MachineID only, or on any if Master
+type ProtectedFile struct {
+	Name      string
+	MachineID uint32
+	Master    bool
+}
+
+// protectedFiles finds the headers of the protected files: blocks that
+// start with a name and have the type of a file of the user and the flags
+// of protection in place
+func protectedFiles(image *blockImage) []ProtectedFile {
+	var files []ProtectedFile
+	seen := map[string]bool{}
+	for block := 0; block < image.blocks; block++ {
+		h := image.data[block*blockSize : (block+1)*blockSize]
+		length := int(h[0])
+		if length == 0 || length > 32 || h[hentryType] != userFileType || h[hentryType+1] != 0 ||
+			h[hentryProtected] != 1 || h[hentryMaster] > 1 || h[hentryKilled] > 1 || h[hentrySafety] > 1 {
+			continue
+		}
+		name := h[1 : 1+length]
+		if bytes.IndexFunc(name, func(r rune) bool { return r < ' ' || r > '~' }) >= 0 {
+			continue
+		}
+		key := string(h[:42])
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		files = append(files, ProtectedFile{
+			Name:      string(name),
+			MachineID: binary.BigEndian.Uint32(h[hentryMachineID:]),
+			Master:    h[hentryMaster] == 1,
+		})
+	}
+	return files
+}
+
+func (p *PramInfo) describeProtected(w io.Writer) {
+	if !p.Snapshot {
+		return
+	}
+	if len(p.Protected) == 0 {
+		fmt.Fprintln(w, "\n  No file protected against copying.")
+		return
+	}
+	fmt.Fprintln(w, "\n  Protected against copying:")
+	for _, f := range p.Protected {
+		if f.Master {
+			fmt.Fprintf(w, "    %-16s a master copy, opens on any Lisa\n", f.Name)
+		} else {
+			fmt.Fprintf(w, "    %-16s opens only on the Lisa %v\n", f.Name, serialName(f.MachineID))
+		}
 	}
 }

@@ -88,7 +88,8 @@ go run ./frontend/praminfo izlisa_pram.bin lisa.image disk.dc42
 ```
 lisa.image
 In the volume header of the hard disk "AOS 3.0", block 46.
-The copy the Lisa OS keeps, of the Lisa with the serial number $007BB26E.
+Formatted on the Lisa 12345678 ($007BB26E), the one izlisa emulates.
+The copy the Lisa OS keeps, of the Lisa 12345678 ($007BB26E), the one izlisa emulates.
 Valid: the checksum and the version are right.
 
   Version                4
@@ -101,7 +102,20 @@ Valid: the checksum and the version are right.
     #2       2 Port Card (driver 34), on the card in slot 2
     #11      Profile (driver 35), on the parallel port
     ...
+
+  Protected against copying:
+    {T3}obj          opens only on the Lisa 12345678 ($007BB26E), the one izlisa emulates
+    ...
 ```
+
+For a disk it also tells the serial numbers it carries: of the Lisa that
+formatted it, of the Lisa its copy of the memory is of, and of the Lisa each
+file protected against copying opens on. The tools of the Office System are
+protected so: the file of a tool on its diskette, such as `{T3}obj` for
+LisaCalc, is a master copy, which opens on any Lisa, and installing it makes
+a copy that opens only on the Lisa it was installed on. izlisa's Lisa has the
+serial number 12345678, so a hard disk installed on a real Lisa has its tools
+tied to another number, and the OS will not open them.
 
 The OS puts the copy on its startup disk back only when the memory is not
 valid. When the memory is valid but the copy's time stamp or serial number
