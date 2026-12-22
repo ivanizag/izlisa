@@ -89,8 +89,8 @@ German with the other European keyboards.
 All but `us` have the European keyboard of the Lisa, with one key more than
 the US one: `<` `>`, left of Z, which is that key of an ISO keyboard. Its
 Return is two rows tall, and the key left of it is the backslash key of the US
-keyboard. The keyboard under the screen has that shape, but still shows the US
-keycaps.
+keyboard. The keyboard under the screen has that shape, and shows what the keys
+of the chosen keyboard type.
 
 ## Serial ports
 

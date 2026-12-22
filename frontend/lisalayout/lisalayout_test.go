@@ -150,41 +150,106 @@ func TestAtFindsTheKeyUnderThePoint(t *testing.T) {
 	}
 }
 
-// The labels are what the keys type, with Shift and Alpha Lock
+// The labels are what the keys type, with Shift, Alpha Lock and Option
 func TestTyped(t *testing.T) {
-	byName := map[string]Key{}
-	for _, key := range Lisa() {
-		byName[key.Name] = key
-	}
 	for _, c := range []struct {
-		name             string
-		shift, alphaLock bool
-		want             string
+		keyboard, name           string
+		shift, alphaLock, option bool
+		want                     string
 	}{
-		{"A", false, false, "a"},
-		{"A", true, false, "A"},
-		{"A", false, true, "A"},
-		{"1", false, false, "1"},
-		{"1", true, false, "!"},
-		{"1", false, true, "1"},
-		{"'", true, false, "\""},
-		{"\\", true, false, "|"},
-		{"Return", true, false, "Return"},
-		{"Pad7", true, false, "7"},
-		{"Space", true, false, ""},
+		{"us", "A", false, false, false, "a"},
+		{"us", "A", true, false, false, "A"},
+		{"us", "A", false, true, false, "A"},
+		{"us", "1", false, false, false, "1"},
+		{"us", "1", true, false, false, "!"},
+		{"us", "1", false, true, false, "1"},
+		{"us", "'", true, false, false, "\""},
+		{"us", "\\", true, false, false, "|"},
+		{"us", "Return", true, false, false, "Return"},
+		{"us", "Pad7", true, false, false, "7"},
+		{"us", "Space", true, false, false, ""},
+		{"us", "S", false, false, true, "ß"},
+		{"us", "E", false, false, true, "´"},
+		{"us", "A", false, true, true, "Å"},
+		{"us", "`", false, false, false, "`"},
+		{"us", "`", true, false, false, "~"},
+		// The keypad's arrows show what the keys type with Shift
+		{"us", "Pad+", false, false, false, "+"},
+		{"us", "Pad,", false, false, false, ","},
+		// German: QWERTZ, the umlauts, and the keys that differ by Shift
+		{"de", "Y", false, false, false, "z"},
+		{"de", "Z", true, false, false, "Y"},
+		{"de", "[", false, false, false, "ü"},
+		{"de", "[", false, true, false, "Ü"},
+		{"de", "2", true, false, false, "\""},
+		{"de", "-", false, false, false, "ß"},
+		{"de", "=", false, false, false, "´"},
+		{"de", "`", false, false, false, "@"},
+		{"de", "<>", true, false, false, ">"},
+		{"de", "Pad.", false, false, false, ","},
+		{"de", "Pad,", false, false, false, "."},
+		// French: AZERTY, with the digits by Shift
+		{"fr", "Q", false, false, false, "a"},
+		{"fr", "A", false, false, false, "q"},
+		{"fr", "2", false, false, false, "é"},
+		{"fr", "2", true, false, false, "2"},
+		// The UK's < > key is the backslash key of the US keyboard
+		{"uk", "<>", false, false, false, "\\"},
+		{"uk", "3", true, false, false, "£"},
+		{"es", ";", false, false, false, "ñ"},
 	} {
-		if got := byName[c.name].Typed(c.shift, c.alphaLock); got != c.want {
-			t.Errorf("%q with shift %v and alpha lock %v types %q, want %q",
-				c.name, c.shift, c.alphaLock, got, c.want)
+		byName := map[string]Key{}
+		for _, key := range ForKeyboard(c.keyboard) {
+			byName[key.Name] = key
+		}
+		key, ok := byName[c.name]
+		if !ok {
+			t.Errorf("%v has no %q", c.keyboard, c.name)
+			continue
+		}
+		if got := key.Typed(c.shift, c.alphaLock, c.option); got != c.want {
+			t.Errorf("%v: %q with shift %v, alpha lock %v and option %v types %q, want %q",
+				c.keyboard, c.name, c.shift, c.alphaLock, c.option, got, c.want)
 		}
 	}
 }
 
-// Every key of Shifted is on the keyboard
-func TestShiftedKeysAreOnTheKeyboard(t *testing.T) {
-	for name := range Shifted {
-		if _, ok := Codes[name]; !ok {
-			t.Errorf("%q has no keycode", name)
+// The accents that wait for the next key are told apart
+func TestDead(t *testing.T) {
+	byName := map[string]Key{}
+	for _, key := range ForKeyboard("de") {
+		byName[key.Name] = key
+	}
+	if !byName["="].Dead(false, false) || !byName["="].Dead(true, false) ||
+		byName["-"].Dead(false, false) {
+		t.Error("the accents of the German keyboard")
+	}
+}
+
+// Every keyboard of -keyboard has its keycaps, on keys of its layout
+func TestKeycapsAreOnTheKeyboard(t *testing.T) {
+	for name, caps := range keycaps {
+		onIt := map[string]bool{}
+		for _, key := range ForKeyboard(name) {
+			onIt[key.Name] = true
+		}
+		for key := range caps {
+			if !onIt[key] {
+				t.Errorf("%v: %q is not on its keyboard", name, key)
+			}
+		}
+	}
+	if len(keycaps) != 12 {
+		t.Errorf("%v keyboards", len(keycaps))
+	}
+}
+
+// Shifted, which the operator types with, is what the US keyboard types
+// with Shift
+func TestShiftedIsTheUSKeyboard(t *testing.T) {
+	for name, shifted := range Shifted {
+		if caps, ok := keycaps["us"][name]; !ok || caps[2] != shifted {
+			t.Errorf("%q types %q with Shift, Shifted says %q", name, caps[2], shifted)
 		}
 	}
 }
