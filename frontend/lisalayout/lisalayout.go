@@ -55,7 +55,7 @@ var Codes = map[string]uint8{
 	"V": 0x6c, "C": 0x6d, "B": 0x6e, "N": 0x6f,
 	"A": 0x70, "2": 0x71, "3": 0x72, "4": 0x73, "1": 0x74, "Q": 0x75,
 	"S": 0x76, "W": 0x77, "Tab": 0x78, "Z": 0x79, "X": 0x7a, "D": 0x7b,
-	"Option": 0x7c, "AlphaLock": 0x7d, "Shift": 0x7e, "Apple": 0x7f,
+	"<>": 0x43, "Option": 0x7c, "AlphaLock": 0x7d, "Shift": 0x7e, "Apple": 0x7f,
 }
 
 type spec struct {
@@ -106,6 +106,55 @@ func Lisa() []Key {
 	add(row(0, 3, wide("Shift", "Shift", 2.25), k("Z"), k("X"), k("C"),
 		k("V"), k("B"), k("N"), k("M"), k(","), k("."), k("/"),
 		wide("Shift", "Shift", 2.75)))
+	return append(keys, bottomAndKeypad()...)
+}
+
+/*
+European is the keyboard of the Lisa 2 sold in Europe, 77 keys, one more
+than the US one: the < > key, $43, between a shorter left Shift and Z. The
+top row starts half a key in, with a shorter Backspace; Return is two rows
+tall and narrow, at the right end of the rows of Tab and Alpha Lock, which
+are as wide as each other; and the backslash key, $42, is the last of the
+row of Alpha Lock, before Return. Its keycaps are the country's, which the
+keys are named after the US ones of the same keycodes. From a photograph of
+a French Lisa 2: the widths are those of the nearest quarter of a key.
+*/
+func European() []Key {
+	var keys []Key
+	add := func(k []Key) { keys = append(keys, k...) }
+
+	add(row(0.5, 0, k("`"), k("1"), k("2"), k("3"), k("4"), k("5"), k("6"),
+		k("7"), k("8"), k("9"), k("0"), k("-"), k("="),
+		wide("Backspace", "Backspace", 1.5)))
+	add(row(0, 1, wide("Tab", "Tab", 2), k("Q"), k("W"), k("E"), k("R"),
+		k("T"), k("Y"), k("U"), k("I"), k("O"), k("P"), k("["), k("]")))
+	add(row(0, 2, wide("AlphaLock", "Alpha Lock", 2), k("A"), k("S"),
+		k("D"), k("F"), k("G"), k("H"), k("J"), k("K"), k("L"), k(";"),
+		k("'"), k("\\")))
+	keys = append(keys, Key{
+		Name:  "Return",
+		Label: "Return",
+		Parts: []Rect{{X: 14, Y: 1, W: 1, H: 2}},
+	})
+	add(row(0, 3, wide("Shift", "Shift", 1.25), wide("<>", "<", 1), k("Z"),
+		k("X"), k("C"), k("V"), k("B"), k("N"), k("M"), k(","), k("."),
+		k("/"), wide("Shift", "Shift", 2.75)))
+	return append(keys, bottomAndKeypad()...)
+}
+
+// ForKeyboard is the layout of a keyboard of the -keyboard option: the US
+// one for us, and the European one for the others, the UK's too
+func ForKeyboard(name string) []Key {
+	if name == "" || name == "us" {
+		return Lisa()
+	}
+	return European()
+}
+
+// bottomAndKeypad are the bottom row and the keypad, the same on both
+func bottomAndKeypad() []Key {
+	var keys []Key
+	add := func(k []Key) { keys = append(keys, k...) }
 	add(row(BottomRowStart, 4, wide("Option", "Option", 1.25),
 		wide("Apple", "Apple", 1.25), wide("Space", "", 7.25),
 		wide("Enter", "Enter", 1.5), wide("OptionRight", "Option", 1.25)))
@@ -151,6 +200,9 @@ func (key Key) Typed(shift bool, alphaLock bool) string {
 	}
 	if shifted, ok := Shifted[name]; ok && shift {
 		return shifted
+	}
+	if name == "<>" && shift {
+		return ">"
 	}
 	return key.Label
 }

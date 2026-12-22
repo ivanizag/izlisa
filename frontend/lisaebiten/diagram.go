@@ -76,7 +76,7 @@ var diagramModifiers = map[string]bool{
 	"Shift": true, "Option": true, "OptionRight": true, "Apple": true,
 }
 
-func newKeyboardDiagram(l *izlisa.Lisa, keyboard *ebitenKeyboard,
+func newKeyboardDiagram(l *izlisa.Lisa, keyboard *ebitenKeyboard, layout []lisalayout.Key,
 	top int, width int) (*keyboardDiagram, error) {
 	source, err := text.NewGoTextFaceSource(bytes.NewReader(fonts.MPlus1pRegular_ttf))
 	if err != nil {
@@ -86,7 +86,7 @@ func newKeyboardDiagram(l *izlisa.Lisa, keyboard *ebitenKeyboard,
 		l:        l,
 		keyboard: keyboard,
 		face:     &text.GoTextFace{Source: source, Size: diagramTextSize},
-		keys:     lisalayout.Lisa(),
+		keys:     layout,
 		top:      top,
 		width:    width,
 		clicked:  -1,

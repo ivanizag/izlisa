@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ivanizag/izlisa"
+	"github.com/ivanizag/izlisa/frontend/lisalayout"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -324,7 +325,8 @@ func run() error {
 	g.pix = make([]uint8, g.screenWidth*g.screenHeight*4)
 	g.screen = ebiten.NewImage(g.screenWidth, g.screenHeight)
 	g.mouse = newEbitenMouse(l, g.pixelWidth, g.pixelHeight, g.layoutHeight())
-	if g.diagram, err = newKeyboardDiagram(l, g.keyboard, g.layoutHeight(), g.layoutWidth()); err != nil {
+	if g.diagram, err = newKeyboardDiagram(l, g.keyboard,
+		lisalayout.ForKeyboard(config.Keyboard), g.layoutHeight(), g.layoutWidth()); err != nil {
 		return err
 	}
 
