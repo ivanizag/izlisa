@@ -44,8 +44,8 @@ next key is clicked, and Alpha Lock locks. The keys show what they type on the
 keyboard of [`-keyboard`](options.md#the-keyboard), with Shift, Alpha Lock and
 Option, held there or on the keyboard of the computer: the letters small, or
 capital with Shift or Alpha Lock, and the other characters with Shift and
-Option. A key with an accent over a dotted square types the accent on the next
-letter, as Option-E and then E types é.
+Option. A key that shows an accent alone types it on the next letter, as
+Option-E and then E types é.
 
 **Closing the window** presses the power switch, so the Office System can save
 its work and switch off. Meanwhile the emulator runs at full speed and the
