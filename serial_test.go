@@ -137,3 +137,11 @@ func TestSerialNumberPassesTheLisaTestCheck(t *testing.T) {
 		t.Fatalf("LisaTest would reject %x", nibbles)
 	}
 }
+
+// The Lisa OS takes 12345678, the digits that start the second block, as
+// $007BB26E: the disks formatted in izlisa carry it
+func TestOSSerialNumber(t *testing.T) {
+	if got := OSSerialNumber(); got != 0x007bb26e {
+		t.Errorf("$%08X", got)
+	}
+}

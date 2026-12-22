@@ -18,7 +18,7 @@ The PROM and the timing are not emulated: the reads walk through a stream
 built from a serial number, restarted whenever the vertical retrace interrupt
 is touched, which RDSERN does right before reading.
 
-TODO: the Office System reads the serial number too, maybe differently.
+The Lisa OS reads it with its own SERNUM, see OSSerialNumber.
 */
 
 const (
@@ -87,6 +87,26 @@ func (s *serialNumber) nextBit() bool {
 func defaultSerialNumber() *serialNumber {
 	return newSerialNumber(
 		[12]uint8{0x0, 0x2, 0x1, 0x0, 0x8, 0x3, 0x0, 0x4, 0x1, 0x9, 0x8, 0x4},
-		[8]uint8{0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8},
-		0x8)
+		defaultSerialDigits, 0x8)
+}
+
+// defaultSerialDigits are the eight digits of the serial number the Lisa OS
+// takes, the start of the second block
+var defaultSerialDigits = [8]uint8{0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8}
+
+/*
+OSSerialNumber is the serial number of the emulated Lisa as the Lisa OS has
+it, and keeps it on its disks: its SERNUM reads the eight digits that start
+the second block, and makes the first three the high word and the last five
+the low word, 12345678 as $007BB26E.
+*/
+func OSSerialNumber() uint32 {
+	high, low := uint32(0), uint32(0)
+	for _, d := range defaultSerialDigits[:3] {
+		high = high*10 + uint32(d)
+	}
+	for _, d := range defaultSerialDigits[3:] {
+		low = low*10 + uint32(d)
+	}
+	return high<<16 | low
 }
