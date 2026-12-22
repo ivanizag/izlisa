@@ -196,9 +196,10 @@ var startupDevices = map[int]string{
 }
 
 // driverNames are the configurable drivers of Office System 3.1, by their
-// ids, from its list of drivers
+// ids, from the list of drivers on its first diskette
 var driverNames = map[uint32]string{
 	32: "Serial Cable",
+	33: "Parallel Cable",
 	34: "2 Port Card",
 	35: "Profile",
 	36: "Sony",
