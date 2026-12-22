@@ -50,9 +50,7 @@ const (
 	copsMouse    = 0x00
 	copsPowerKey = 0xfb
 
-	// keyboardIdUS is the final US keyboard. The boot ROM masks the top
-	// two bits, the manufacturer, and reads $3x as US: $3D is Canadian,
-	// $2F British, $2E German, $2D French. TODO: verify the top bits.
+	// keyboardIdUS is the final US keyboard, see keyboardLayouts.go
 	keyboardIdUS = 0xbf
 
 	copsPortBReset = 1 << 0
@@ -120,9 +118,13 @@ func newCops(lisa *Lisa) *cops {
 	if start.IsZero() {
 		start = time.Now()
 	}
+	id, err := keyboardId(lisa.config.Keyboard)
+	if err != nil {
+		id = keyboardIdUS
+	}
 	return &cops{
 		lisa:       lisa,
-		keyboardId: keyboardIdUS,
+		keyboardId: id,
 		clock:      newCopsClock(start),
 	}
 }

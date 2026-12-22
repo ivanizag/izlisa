@@ -47,6 +47,10 @@ type Configuration struct {
 	Slots       [slotCount]string
 	CardRomFile string
 
+	// Keyboard is the keyboard, by its legends: us, uk, de, fr... See
+	// keyboardLayouts.go
+	Keyboard string
+
 	// ClockStart is the time the clock of the Lisa starts at; the zero time
 	// is the host's time when the machine is made
 	ClockStart time.Time
@@ -106,6 +110,9 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 	}
 	fs.StringVar(&c.CardRomFile, "cardrom", c.CardRomFile,
 		"ROM of the 2-port parallel card, 341-0193-A; downloaded if missing")
+	fs.StringVar(&c.Keyboard, "keyboard", c.Keyboard,
+		"the keyboard the Lisa has, by its keycaps: "+KeyboardNames()+";\n"+
+			"us by default. Its keys are where they are on the computer's")
 	fs.IntVar(&c.ProfileMb, "profilesize", c.ProfileMb,
 		"size in Mb of the blank ProFile made when its file is missing: 5 or 10;\n"+
 			"an image there already keeps its size")
@@ -260,6 +267,9 @@ func (c *Configuration) Validate() error {
 		}
 	default:
 		return fmt.Errorf("the model is 2/5, 2/10 or xl, not %v", c.Model)
+	}
+	if _, err := keyboardId(c.Keyboard); err != nil {
+		return err
 	}
 	if c.ProfileMb != 5 && c.ProfileMb != 10 {
 		return fmt.Errorf("the ProFile is 5 or 10 Mb, not %v", c.ProfileMb)

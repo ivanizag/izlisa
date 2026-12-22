@@ -244,8 +244,11 @@ VIA1 lines: port A carries data both ways; CA1 means "the COPS put a byte on por
 PB0 out (low holds the keyboard and mouse in reset); PB4 in FDIR; PB6 in CRDY (low = ready
 for a command). To send a command: put it in ORA, wait for CRDY low, set DDRA=$FF, wait for
 CRDY high, set DDRA=0. When the reset line is released, the COPS sends $80 and the keyboard
-ID: $BF is the final US keyboard, and the ROM masks it with $3F. Commands, reset codes,
-mouse (`00 dx dy`) and clock (`80 Ey dd dh hm ms st`) are documented in `cops.go`.
+ID: $BF is the final US keyboard, Keytronics, and `-keyboard` sends the others
+(`keyboardLayouts.go`, from LIBHW's LEGENDS: manufacturer, layout and legends). The system
+picks its translation of the keycodes by the low six bits, and the ROM the language of its
+messages: German for $2E/$26, French for $2D/$27, all three for the other European ones.
+Commands, reset codes, mouse (`00 dx dy`) and clock (`80 Ey dd dh hm ms st`) are documented in `cops.go`.
 
 The queue hands a byte over once the last one is read, with a gap after the read too: a
 program that reads port A and then clears CA1 itself would otherwise lose a byte that came
