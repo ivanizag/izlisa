@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image/color"
 	"math"
+	"unicode/utf8"
 
 	"github.com/ivanizag/izlisa"
 	"github.com/ivanizag/izlisa/frontend/lisalayout"
@@ -34,7 +35,8 @@ of a key with Shift, held on either keyboard.
 type keyboardDiagram struct {
 	l        *izlisa.Lisa
 	keyboard *ebitenKeyboard
-	face     *text.GoTextFace
+	source   *text.GoTextFaceSource
+	faces    map[float64]*text.GoTextFace
 	keys     []lisalayout.Key
 
 	shown bool
@@ -58,8 +60,14 @@ type keyboardDiagram struct {
 }
 
 const (
-	diagramMargin   = 16
-	diagramTextSize = 17
+	diagramMargin = 16
+
+	// The labels are a share of the key's size: a character large, as on
+	// the keycaps, and a word as Backspace smaller, and smaller still if it
+	// doesn't fit in the key with diagramLabelMargin on each side
+	diagramCharSize    = 0.42
+	diagramWordSize    = 0.26
+	diagramLabelMargin = 0.1
 )
 
 var (
@@ -85,7 +93,8 @@ func newKeyboardDiagram(l *izlisa.Lisa, keyboard *ebitenKeyboard,
 	d := &keyboardDiagram{
 		l:        l,
 		keyboard: keyboard,
-		face:     &text.GoTextFace{Source: source, Size: diagramTextSize},
+		source:   source,
+		faces:    map[float64]*text.GoTextFace{},
 		keys:     lisalayout.Lisa(),
 		top:      top,
 		width:    width,
@@ -237,10 +246,39 @@ func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, label s
 	}
 
 	x, y, w, h := d.place(key.Parts[len(key.Parts)-1])
+	face := d.labelFace(label, w)
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(x+w/2, y+h/2)
 	op.PrimaryAlign = text.AlignCenter
 	op.SecondaryAlign = text.AlignCenter
 	op.ColorScale.ScaleWithColor(ink)
-	text.Draw(dst, label, d.face, op)
+	text.Draw(dst, label, face, op)
+}
+
+// labelFace is the face of a label on a key of a width: large for a
+// character, smaller for a word, and as small as it takes to fit
+func (d *keyboardDiagram) labelFace(label string, width float64) *text.GoTextFace {
+	size := math.Round(d.unit * diagramWordSize)
+	if utf8.RuneCountInString(label) == 1 {
+		size = math.Round(d.unit * diagramCharSize)
+	}
+	room := width - 2*diagramLabelMargin*d.unit
+	for size > 1 {
+		face := d.face(size)
+		if w, _ := text.Measure(label, face, 0); w <= room {
+			return face
+		}
+		size--
+	}
+	return d.face(size)
+}
+
+// face is the font of the labels at a size, kept for the next frames
+func (d *keyboardDiagram) face(size float64) *text.GoTextFace {
+	face, ok := d.faces[size]
+	if !ok {
+		face = &text.GoTextFace{Source: d.source, Size: size}
+		d.faces[size] = face
+	}
+	return face
 }
