@@ -464,12 +464,26 @@ func (l *Lisa) PowerKey() {
 }
 
 /*
-DiskAccesses counts the blocks read and written on the disks: the ProFile or
-Widget, the ProFiles on cards, and the diskette in the drive. A diskette
-takes its count with it when it goes, so only a change in it tells anything:
-that the disks are in use.
+DiskAccesses counts the blocks read and written on the disks, the hard disks
+and the diskette in the drive. A diskette takes its count with it when it
+goes, so only a change in it tells anything: that the disks are in use.
 */
 func (l *Lisa) DiskAccesses() uint64 {
+	return l.FloppyAccesses() + l.HardDiskAccesses()
+}
+
+// FloppyAccesses counts the blocks read and written, and the formats, of the
+// diskette in the drive: another diskette has another count
+func (l *Lisa) FloppyAccesses() uint64 {
+	if l.floppy.disk == nil {
+		return 0
+	}
+	return l.floppy.disk.accesses
+}
+
+// HardDiskAccesses counts the blocks read and written on the hard disks: the
+// ProFile or Widget, and the ProFiles on cards
+func (l *Lisa) HardDiskAccesses() uint64 {
 	images := []*blockImage{l.profile.image}
 	for _, c := range l.cards {
 		if c == nil {
@@ -480,9 +494,6 @@ func (l *Lisa) DiskAccesses() uint64 {
 				images = append(images, p.image)
 			}
 		}
-	}
-	if l.floppy.disk != nil {
-		images = append(images, l.floppy.disk.blockImage)
 	}
 	var n uint64
 	for _, image := range images {

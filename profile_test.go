@@ -327,6 +327,35 @@ func TestDiskAccessesCountReadsAndWrites(t *testing.T) {
 	}
 }
 
+func TestAccessesTellTheDisksApart(t *testing.T) {
+	p := newProfileHost(t, profileBlocks)
+	l := p.l
+	l.floppy.insert(blankDiskette(1))
+	p.readBlock(10)
+	if f, h := l.FloppyAccesses(), l.HardDiskAccesses(); f != 0 || h != 1 {
+		t.Errorf("after a read of the ProFile %v and %v accesses, want 0 and 1", f, h)
+	}
+
+	l.floppy.shared[fdConfirm] = 0xff
+	for i, function := range []uint8{fdFuncRead, fdFuncWrite, fdFuncFormat} {
+		if status := l.floppy.executeOnDisk(function); status != 0 {
+			t.Fatalf("function %v fails with %v", function, status)
+		}
+		want := uint64(i + 1)
+		if f, h := l.FloppyAccesses(), l.HardDiskAccesses(); f != want || h != 1 {
+			t.Errorf("after the function %v %v and %v accesses, want %v and 1", function, f, h, want)
+		}
+	}
+	if got := l.DiskAccesses(); got != 4 {
+		t.Errorf("%v accesses in all, want 4", got)
+	}
+
+	l.floppy.eject()
+	if got := l.FloppyAccesses(); got != 0 {
+		t.Errorf("%v accesses with no diskette", got)
+	}
+}
+
 func TestDiskAccessesWithoutDisks(t *testing.T) {
 	l := testLisa(t)
 	if got := l.DiskAccesses(); got != 0 {
