@@ -292,11 +292,13 @@ func (o *Operator) Chord(keys string) error {
 }
 
 // shifted are the characters typed with Shift, by the key they are on
-var shifted = map[rune]string{
-	'!': "1", '@': "2", '#': "3", '$': "4", '%': "5", '^': "6", '&': "7",
-	'*': "8", '(': "9", ')': "0", '_': "-", '+': "=", '{': "[", '}': "]",
-	'|': "\\", ':': ";", '"': "'", '<': ",", '>': ".", '?': "/", '~': "`",
-}
+var shifted = func() map[rune]string {
+	keys := map[rune]string{}
+	for name, typed := range lisalayout.Shifted {
+		keys[rune(typed[0])] = name
+	}
+	return keys
+}()
 
 // keysFor are the keys that type a character
 func keysFor(r rune) ([]string, bool) {

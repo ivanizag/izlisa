@@ -115,3 +115,42 @@ func TestAtFindsTheKeyUnderThePoint(t *testing.T) {
 		}
 	}
 }
+
+// The labels are what the keys type, with Shift and Alpha Lock
+func TestTyped(t *testing.T) {
+	byName := map[string]Key{}
+	for _, key := range Lisa() {
+		byName[key.Name] = key
+	}
+	for _, c := range []struct {
+		name             string
+		shift, alphaLock bool
+		want             string
+	}{
+		{"A", false, false, "a"},
+		{"A", true, false, "A"},
+		{"A", false, true, "A"},
+		{"1", false, false, "1"},
+		{"1", true, false, "!"},
+		{"1", false, true, "1"},
+		{"'", true, false, "\""},
+		{"\\", true, false, "|"},
+		{"Return", true, false, "Return"},
+		{"Pad7", true, false, "7"},
+		{"Space", true, false, ""},
+	} {
+		if got := byName[c.name].Typed(c.shift, c.alphaLock); got != c.want {
+			t.Errorf("%q with shift %v and alpha lock %v types %q, want %q",
+				c.name, c.shift, c.alphaLock, got, c.want)
+		}
+	}
+}
+
+// Every key of Shifted is on the keyboard
+func TestShiftedKeysAreOnTheKeyboard(t *testing.T) {
+	for name := range Shifted {
+		if _, ok := Codes[name]; !ok {
+			t.Errorf("%q has no keycode", name)
+		}
+	}
+}

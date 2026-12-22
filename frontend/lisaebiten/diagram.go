@@ -27,7 +27,9 @@ until it is clicked again, as the real key does, and is the same lock as the
 caps lock of the host.
 
 Keys held on the keyboard of the host are drawn down too, so it shows which
-key of the Lisa a key of the host is.
+key of the Lisa a key of the host is. Each key shows what it types: the
+letters small, or capital with Shift or Alpha Lock, and the other character
+of a key with Shift, held on either keyboard.
 */
 type keyboardDiagram struct {
 	l        *izlisa.Lisa
@@ -212,14 +214,16 @@ func (d *keyboardDiagram) draw(dst *ebiten.Image) {
 	vector.FillRect(dst, 0, float32(d.top), float32(d.width), float32(d.height),
 		diagramCaseColor, false)
 
+	// The keys show what they type, with Shift down on either keyboard
 	held := d.keyboard.held()
+	shift := d.latched["Shift"] || held[d.code("Shift")]
 	for i, key := range d.keys {
 		down := i == d.clicked || d.latched[key.Name] || held[d.code(key.Name)]
-		d.drawKey(dst, key, down)
+		d.drawKey(dst, key, key.Typed(shift, d.keyboard.alphaLock), down)
 	}
 }
 
-func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, down bool) {
+func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, label string, down bool) {
 	fill, ink := diagramKeyColor, diagramLabelColor
 	if down {
 		fill, ink = diagramDownColor, diagramDownLabel
@@ -238,5 +242,5 @@ func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, down bo
 	op.PrimaryAlign = text.AlignCenter
 	op.SecondaryAlign = text.AlignCenter
 	op.ColorScale.ScaleWithColor(ink)
-	text.Draw(dst, key.Label, d.face, op)
+	text.Draw(dst, label, d.face, op)
 }
