@@ -81,6 +81,7 @@ Apple key, and diskette images go in by dropping them on the window.
 | [Keyboard, mouse and window](doc/controls.md) | driving the Lisa and driving the emulator |
 | [Command line options](doc/options.md) | disks, memory, serial ports, expansion cards and printers |
 | [The headless frontend](doc/headless.md) | running without a window, and scripting the Lisa |
+| [Documentation about the Lisa](doc/documentation.md) | the manuals, schematics and source code to read |
 
 ## Building it
 
