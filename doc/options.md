@@ -92,6 +92,10 @@ Return is two rows tall, and the key left of it is the backslash key of the US
 keyboard. The keyboard under the screen has that shape, and shows what the keys
 of the chosen keyboard type.
 
+On the Macintosh XL, the boot ROM 3A speaks the keyboard's language too, but
+MacWorks XL types the US keyboard's characters only with `us`: with the
+European keyboards most keys type nothing, and others the wrong character.
+
 ## Serial ports
 
 `-serial-a` and `-serial-b` say what is on each port:
