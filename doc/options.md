@@ -72,6 +72,42 @@ were made on, which started up from a card in slot 2. After installing, choose
 the ProFile on the parallel connector in Preferences, Select Defaults, Start Up
 From, or the next start stops with error 90.
 
+### What a parameter memory says
+
+`praminfo` tells what is in a parameter memory: the startup device, the
+preferences and the devices configured. It reads a file of `-pram`, and also
+the copy the Lisa OS keeps in the volume header of its disks, which it puts
+back when the memory has lost its battery. A disk the OS formatted has the
+memory of the Lisa it was formatted on, and the installer copies the copy of
+its diskette to the ProFile.
+
+```
+go run ./frontend/praminfo izlisa_pram.bin lisa.image disk.dc42
+```
+
+```
+lisa.image
+In the volume header of the hard disk "AOS 3.0", block 46.
+The copy the Lisa OS keeps, of the Lisa with the serial number $007BB26E.
+Valid: the checksum and the version are right.
+
+  Version                4
+  Time stamp             $0659
+  Start up from          7, slot 2, the upper connector of a 2-port card
+  Contrast               1, dimmed 4 (0 to 15)
+  ...
+
+  Devices configured: 7
+    #2       2 Port Card (driver 34), on the card in slot 2
+    #11      Profile (driver 35), on the parallel port
+    ...
+```
+
+The OS puts the copy on its startup disk back only when the memory is not
+valid. When the memory is valid but the copy's time stamp or serial number
+differs, it writes the memory over the copy. A disk with no Lisa file system, such as one of
+MacWorks XL, has no copy.
+
 ## The keyboard
 
 | Option | |

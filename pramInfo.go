@@ -1,0 +1,371 @@
+package izlisa
+
+import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+)
+
+/*
+What a parameter memory says, read from a file of izlisa's, -pram, or from the
+copy the Lisa OS keeps on a disk.
+
+The OS keeps a snapshot of the parameter memory in the volume header, the
+MDDF, of its startup disk, and puts it back at a start if the memory has
+lost its battery (LIBPM's PMdoc). Every Lisa volume has one: a disk the OS
+formats gets the memory of the Lisa it was formatted on, and the installer
+copies the one of its diskette to the ProFile.
+
+The MDDF (VMSTUFF's MDDFdb) is the first block of the volume: its file
+system version, 14 to 17, in its first word, the size of the data of a
+block, 512, at byte 126, its own page, 0, at 130, and its size at 134. At
+byte 204 the serial number of the Lisa the snapshot is of, at 206 a word for
+the OS, and at 210 the 64 bytes of the memory.
+
+The 64 bytes, the system's area, $FCC181 on (STARTUP's pmem):
+
+	0   the version of the layout, 4 since Office System 2
+	2   a time stamp, the snapshot is the memory's if they agree
+	4   the startup device, the boot ROM's number; the contrast
+	5   the dimmed contrast; the beep volume
+	6   bit 7 a mouse, bit 6 the long memory test, bit 5 mouse scaling; the
+	    double click delay
+	7   the time before the screen dims; the delay before keys repeat
+	8   the delay between repeats
+	9   the number of devices configured
+	10  the devices, packed (CDCONFIGASM's crak_pm), to $FF
+	60  memory to leave out, in Kb
+	62  the checksum: the words added and rotated left come to 0
+
+A file of izlisa's has before them the 16 bytes of the boot ROM's own area,
+$FCC161 on.
+*/
+
+const (
+	pmSize      = 64
+	pmVersion   = 4
+	pmDevices   = 10
+	pmDevicesTo = 60
+
+	mddfDataSize   = 126
+	mddfAddr       = 130
+	mddfSize       = 134
+	mddfVolumeName = 12
+	mddfPramID     = 204
+	mddfPram       = 210
+)
+
+// PramInfo is a parameter memory found in a file
+type PramInfo struct {
+	// Where says where it was found
+	Where string
+	// Snapshot is a copy in the volume header of a disk, of the Lisa
+	// whose serial number is MachineID
+	Snapshot  bool
+	MachineID uint32
+	// ROMArea is the boot ROM's own area, only in a file of izlisa's
+	ROMArea []uint8
+	PM      [pmSize]uint8
+}
+
+// ReadPramInfo reads the parameter memory in a file of -pram, or the
+// snapshot on a disk image
+func ReadPramInfo(filename string) (*PramInfo, error) {
+	raw, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) == pramSize {
+		p := &PramInfo{Where: "a parameter memory file of izlisa, as -pram keeps it", ROMArea: raw[:pramSize-pmSize]}
+		copy(p.PM[:], raw[pramSize-pmSize:])
+		return p, nil
+	}
+
+	examined, err := examineFile(filename)
+	if err != nil {
+		return nil, err
+	}
+	var disk string
+	var tagSize int
+	switch examined.kind {
+	case fileDiskette:
+		disk, tagSize = "diskette", disketteTagSize
+	case fileHardDisk:
+		disk, tagSize = "hard disk", profileTagSize
+	default:
+		return nil, fmt.Errorf("%v: a boot ROM has no parameter memory", filename)
+	}
+	image, err := loadBlockImage(filename, tagSize)
+	if err != nil {
+		return nil, fmt.Errorf("%v: %w", filename, err)
+	}
+	for block := 0; block < image.blocks; block++ {
+		data := image.data[block*blockSize : (block+1)*blockSize]
+		if !isMDDF(data) {
+			continue
+		}
+		p := &PramInfo{
+			Where: fmt.Sprintf("the volume header of the %v %q, block %v",
+				disk, volumeName(data), block),
+			Snapshot:  true,
+			MachineID: binary.BigEndian.Uint32(data[mddfPramID:]),
+		}
+		copy(p.PM[:], data[mddfPram:])
+		return p, nil
+	}
+	return nil, fmt.Errorf("%v: no Lisa file system on the %v, so no copy of the parameter memory",
+		filename, disk)
+}
+
+func isMDDF(data []uint8) bool {
+	version := binary.BigEndian.Uint16(data)
+	size := binary.BigEndian.Uint16(data[mddfSize:])
+	return version >= 14 && version <= 17 &&
+		binary.BigEndian.Uint16(data[mddfDataSize:]) == blockSize &&
+		binary.BigEndian.Uint32(data[mddfAddr:]) == 0 &&
+		size >= mddfPram+pmSize+2 && size <= blockSize &&
+		data[mddfVolumeName] <= 32
+}
+
+func volumeName(data []uint8) string {
+	length := int(data[mddfVolumeName])
+	return string(data[mddfVolumeName+1 : mddfVolumeName+1+length])
+}
+
+// pmChecksumValid is the boot ROM's check, the words added and rotated
+// left coming to 0
+func pmChecksumValid(pm []uint8) bool {
+	sum := uint16(0)
+	for i := 0; i < len(pm); i += 2 {
+		sum += binary.BigEndian.Uint16(pm[i:])
+		sum = sum<<1 | sum>>15
+	}
+	return sum == 0
+}
+
+// Blank is a memory that lost its battery
+func (p *PramInfo) Blank() bool {
+	return bytes.Count(p.PM[:], []uint8{pramBlank}) == pmSize
+}
+
+// Valid is whether the boot ROM and the OS take it: its checksum and its
+// version
+func (p *PramInfo) Valid() bool {
+	return pmChecksumValid(p.PM[:]) && p.version() == pmVersion
+}
+
+func (p *PramInfo) version() uint16 {
+	return binary.BigEndian.Uint16(p.PM[0:])
+}
+
+// StartupDevice is the startup device, as the boot ROM numbers it
+func (p *PramInfo) StartupDevice() int {
+	return int(p.PM[4] >> 4)
+}
+
+// startupDevices are the devices of the boot ROM's numbers, per ROM H: 0
+// and 2 the hard disk, 1 the diskette, and three numbers a slot, 3 times
+// the slot for the lower connector of a 2-port card and one more for the
+// upper. 15 is a mode of the ROM's own, not a disk.
+var startupDevices = map[int]string{
+	0:  "the hard disk (the ProFile on the parallel port, or the Widget)",
+	1:  "the diskette",
+	2:  "the ProFile on the parallel port, or the Widget",
+	3:  "slot 1, the lower connector of a 2-port card",
+	4:  "slot 1, the upper connector of a 2-port card",
+	5:  "slot 2",
+	6:  "slot 2, the lower connector of a 2-port card",
+	7:  "slot 2, the upper connector of a 2-port card",
+	8:  "slot 3",
+	9:  "slot 3, the lower connector of a 2-port card",
+	10: "slot 3, the upper connector of a 2-port card",
+}
+
+// driverNames are the configurable drivers of Office System 3.1, by their
+// ids, from its list of drivers
+var driverNames = map[uint32]string{
+	32: "Serial Cable",
+	34: "2 Port Card",
+	35: "Profile",
+	36: "Sony",
+	37: "Priam Card",
+	38: "Priam Disk",
+	39: "Archive Tape",
+	40: "Console",
+	42: "Modem A",
+}
+
+// fadeMinutes are the minutes before the screen dims, by the value kept
+// (LIBPM's FadeConvert)
+var fadeMinutes = map[int]int{1: 1, 2: 2, 3: 5, 4: 10, 5: 15, 6: 30}
+
+// PramDevice is a device the memory configures, where the OS has it:
+// slots 1 to 3 the cards, 10 the serial ports, 11 the parallel port; a
+// connector, chan, of the card and a device on it
+type PramDevice struct {
+	Slot, Chan, Dev int
+	Driver          uint32
+	Extension       []uint16
+}
+
+// Name is the device as the OS names it, #slot#chan#dev
+func (d PramDevice) Name() string {
+	name := ""
+	for _, n := range []int{d.Slot, d.Chan, d.Dev} {
+		if n != 0 {
+			name += fmt.Sprintf("#%v", n)
+		}
+	}
+	return name
+}
+
+// Devices are the devices configured, unpacked as crak_pm does: a byte of
+// the slot, the connector and whether the id of the driver is long; a byte
+// of the device, the number of extension words and the top bit of the id;
+// the rest of the id, one byte or two; the extension words
+func (p *PramInfo) Devices() ([]PramDevice, error) {
+	var devices []PramDevice
+	offset := pmDevices
+	for offset <= pmDevicesTo-3 {
+		b0, b1 := p.PM[offset], p.PM[offset+1]
+		slot := int(b0 >> 4)
+		if slot == 15 {
+			return devices, nil
+		}
+		long := int(b0 & 1)
+		extension := int(b1>>1) & 3
+		size := 3 + long + 2*extension
+		if offset+size > pmDevicesTo {
+			return devices, fmt.Errorf("a device at byte %v runs past the area", offset)
+		}
+		id := uint32(b1&1)<<8 | uint32(p.PM[offset+2])
+		if long == 1 {
+			id = id<<8 | uint32(p.PM[offset+3])
+		}
+		d := PramDevice{
+			Slot:   (slot + 1) % 16,
+			Chan:   (int(b0>>1)&7 + 1) % 8,
+			Dev:    (int(b1>>3) + 1) % 32,
+			Driver: id,
+		}
+		for i := 0; i < extension; i++ {
+			d.Extension = append(d.Extension,
+				binary.BigEndian.Uint16(p.PM[offset+3+long+2*i:]))
+		}
+		devices = append(devices, d)
+		offset += size
+	}
+	return devices, nil
+}
+
+func (d PramDevice) place() string {
+	switch {
+	case d.Slot >= 1 && d.Slot <= 3:
+		if d.Chan == 0 {
+			return fmt.Sprintf("the card in slot %v", d.Slot)
+		}
+		return fmt.Sprintf("connector %v of the card in slot %v", d.Chan, d.Slot)
+	case d.Slot == 10:
+		return "the serial ports"
+	case d.Slot == 11:
+		return "the parallel port"
+	}
+	return ""
+}
+
+// Describe writes what the memory says
+func (p *PramInfo) Describe(w io.Writer) {
+	fmt.Fprintf(w, "In %v.\n", p.Where)
+	if p.Snapshot {
+		fmt.Fprintf(w, "The copy the Lisa OS keeps, of the Lisa with the serial number $%08X.\n", p.MachineID)
+	}
+	if p.ROMArea != nil {
+		if bytes.Count(p.ROMArea, []uint8{pramBlank}) == len(p.ROMArea) {
+			fmt.Fprintln(w, "The boot ROM's own area is blank.")
+		} else {
+			fmt.Fprintf(w, "The boot ROM's own area: % X\n", p.ROMArea)
+		}
+	}
+	if p.Blank() {
+		fmt.Fprintln(w, "Blank, as after the battery ran out: the boot ROM starts up from the ProFile, else the diskette.")
+		return
+	}
+	if !pmChecksumValid(p.PM[:]) {
+		fmt.Fprintln(w, "The checksum is wrong, so the boot ROM and the OS ignore it.")
+	} else if p.version() != pmVersion {
+		fmt.Fprintf(w, "Version %v, not the %v of the Office System 2 and 3, so the OS ignores it.\n",
+			p.version(), pmVersion)
+	} else {
+		fmt.Fprintln(w, "Valid: the checksum and the version are right.")
+	}
+	fmt.Fprintln(w)
+
+	if p.version() != pmVersion {
+		fmt.Fprintf(w, "  %-22s % X\n", "Bytes", p.PM[:])
+		return
+	}
+	pm := p.PM[:]
+	row := func(name string, format string, args ...any) {
+		fmt.Fprintf(w, "  %-22s %v\n", name, fmt.Sprintf(format, args...))
+	}
+	onOff := func(on bool) string {
+		if on {
+			return "on"
+		}
+		return "off"
+	}
+
+	row("Version", "%v", p.version())
+	row("Time stamp", "$%04X", binary.BigEndian.Uint16(pm[2:]))
+	device := p.StartupDevice()
+	if name, ok := startupDevices[device]; ok {
+		row("Start up from", "%v, %v", device, name)
+	} else {
+		row("Start up from", "%v, not a disk", device)
+	}
+	row("Contrast", "%v, dimmed %v (0 to 15)", pm[4]&15, pm[5]>>4)
+	row("Beep volume", "%v (0 to 7)", pm[5]&15)
+	row("Mouse", "%v, scaling %v", onOff(pm[6]&0x80 != 0), onOff(pm[6]&0x20 != 0))
+	row("Double click delay", "%v (2 to 5)", pm[6]&15)
+	if pm[6]&0x40 != 0 {
+		row("Memory test", "long")
+	} else {
+		row("Memory test", "short")
+	}
+	if minutes, ok := fadeMinutes[int(pm[7]>>4)]; ok {
+		row("Screen dims after", "%v min", minutes)
+	} else {
+		row("Screen dims after", "%v, not a value of Preferences", pm[7]>>4)
+	}
+	row("Keys repeat after", "%.1f s, then every %.1f s", float64(pm[7]&15)/10, float64(pm[8]>>4)/10)
+	if loss := binary.BigEndian.Uint16(pm[pmDevicesTo:]); loss != 0 {
+		row("Memory left out", "%v Kb", loss)
+	}
+
+	devices, err := p.Devices()
+	fmt.Fprintf(w, "\n  Devices configured: %v\n", pm[9])
+	for _, d := range devices {
+		driver := fmt.Sprintf("driver %v", d.Driver)
+		if name, ok := driverNames[d.Driver]; ok {
+			driver = fmt.Sprintf("%v (driver %v)", name, d.Driver)
+		}
+		line := fmt.Sprintf("    %-8s %v", d.Name(), driver)
+		if place := d.place(); place != "" {
+			line += ", on " + place
+		}
+		if len(d.Extension) > 0 {
+			words := make([]string, len(d.Extension))
+			for i, e := range d.Extension {
+				words[i] = fmt.Sprintf("$%04X", e)
+			}
+			line += ", extension " + strings.Join(words, " ")
+		}
+		fmt.Fprintln(w, line)
+	}
+	if err != nil {
+		fmt.Fprintf(w, "    %v\n", err)
+	}
+}
