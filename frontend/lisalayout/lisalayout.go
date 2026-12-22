@@ -18,6 +18,8 @@ swaps them for it.
 */
 package lisalayout
 
+import "strings"
+
 const (
 	// MainWidth is the width of the main block
 	MainWidth = 15
@@ -142,13 +144,27 @@ func European() []Key {
 	return append(keys, bottomAndKeypad()...)
 }
 
-// ForKeyboard is the layout of a keyboard of the -keyboard option: the US
-// one for us, and the European one for the others, the UK's too
+// ForKeyboard is the layout of a keyboard of the -keyboard option, with
+// what its keys type: the US one for us, and the European one for the
+// others, the UK's too
 func ForKeyboard(name string) []Key {
-	if name == "" || name == "us" {
-		return Lisa()
+	if name == "" {
+		name = "us"
 	}
-	return European()
+	keys := European()
+	if name == "us" {
+		keys = Lisa()
+	}
+	for i, key := range keys {
+		caps, ok := keycaps[name][key.Name]
+		if !ok {
+			caps, ok = keycaps["us"][key.Name]
+		}
+		if ok {
+			keys[i].Caps = &caps
+		}
+	}
+	return keys
 }
 
 // bottomAndKeypad are the bottom row and the keypad, the same on both
@@ -185,24 +201,62 @@ var Shifted = map[string]string{
 }
 
 /*
-Typed is what a key types, to label it with: a letter in small or capital,
-by Shift and Alpha Lock, which on the Lisa capitalizes the letters only, and
-the other character of a key of the main block with Shift. The keys that
-type no character, and those of the keypad, keep their label.
+Typed is what a key types, to label it with, by Shift, Alpha Lock and
+Option, as the Lisa picks it: Shift wins over Alpha Lock, which capitalizes
+the letters only. A key that types nothing so, as the keypad's arrows alone,
+shows what it types with Shift; an accent that waits for the next key shows
+alone; and the keys that type no character keep their name.
 */
-func (key Key) Typed(shift bool, alphaLock bool) string {
-	name := key.Name
-	if len(name) == 1 && name[0] >= 'A' && name[0] <= 'Z' {
-		if shift || alphaLock {
-			return name
-		}
-		return string(name[0] + 'a' - 'A')
+func (key Key) Typed(shift, alphaLock, option bool) string {
+	if key.Caps == nil {
+		return key.Label
 	}
-	if shifted, ok := Shifted[name]; ok && shift {
-		return shifted
+	layer := 0
+	if option {
+		layer = 3
 	}
-	if name == "<>" && shift {
-		return ">"
+	plane := layer
+	if shift {
+		plane += 2
+	} else if alphaLock {
+		plane++
 	}
-	return key.Label
+	typed := key.Caps[plane]
+	if typed == "" {
+		typed = key.Caps[layer+2]
+	}
+	if accent, ok := accents[typed]; ok {
+		return accent
+	}
+	return strings.TrimSpace(typed)
+}
+
+// accents are the accents that wait for the next key, by their combining
+// marks, as they show alone
+var accents = map[string]string{
+	"\u0300": "`", "\u0301": "´", "\u0302": "^", "\u0303": "~", "\u0308": "¨",
+}
+
+// Dead is whether the key types, with Shift and Option so, an accent that
+// waits for the next key
+func (key Key) Dead(shift, option bool) bool {
+	if key.Caps == nil {
+		return false
+	}
+	plane := 0
+	if option {
+		plane = 3
+	}
+	if shift {
+		plane += 2
+	}
+	_, ok := accents[key.Caps[plane]]
+	return ok
+}
+
+// HasKeycaps is whether there is what the keys type for a keyboard of the
+// -keyboard option
+func HasKeycaps(name string) bool {
+	_, ok := keycaps[name]
+	return ok
 }

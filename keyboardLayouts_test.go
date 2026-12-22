@@ -1,6 +1,10 @@
 package izlisa
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ivanizag/izlisa/frontend/lisalayout"
+)
 
 // The COPS sends the id of the keyboard of the configuration
 func TestKeyboardIdOfTheConfiguration(t *testing.T) {
@@ -38,6 +42,15 @@ func TestKeyboardIdsAreKeytronics(t *testing.T) {
 		layout := id >> 4 & 3
 		if id>>6 != 2 || (layout != 2 && layout != 3) {
 			t.Errorf("%v is $%02x", name, id)
+		}
+	}
+}
+
+// Every keyboard has what its keys type, for the keyboard under the screen
+func TestKeyboardsHaveKeycaps(t *testing.T) {
+	for name := range keyboardIds {
+		if !lisalayout.HasKeycaps(name) {
+			t.Errorf("%v has no keycaps", name)
 		}
 	}
 }

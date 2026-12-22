@@ -214,16 +214,23 @@ func (d *keyboardDiagram) draw(dst *ebiten.Image) {
 	vector.FillRect(dst, 0, float32(d.top), float32(d.width), float32(d.height),
 		diagramCaseColor, false)
 
-	// The keys show what they type, with Shift down on either keyboard
+	// The keys show what they type, with Shift and Option down on either
+	// keyboard
 	held := d.keyboard.held()
 	shift := d.latched["Shift"] || held[d.code("Shift")]
+	option := d.latched["Option"] || d.latched["OptionRight"] ||
+		held[d.code("Option")] || held[d.code("OptionRight")]
 	for i, key := range d.keys {
 		down := i == d.clicked || d.latched[key.Name] || held[d.code(key.Name)]
-		d.drawKey(dst, key, key.Typed(shift, d.keyboard.alphaLock), down)
+		d.drawKey(dst, key, key.Typed(shift, d.keyboard.alphaLock, option),
+			key.Dead(shift, option), down)
 	}
 }
 
-func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, label string, down bool) {
+// drawKey draws a key with its label; an accent that waits for the next key
+// over a dotted square, as on the Lisa's keycaps
+func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, label string,
+	dead bool, down bool) {
 	fill, ink := diagramKeyColor, diagramLabelColor
 	if down {
 		fill, ink = diagramDownColor, diagramDownLabel
@@ -239,8 +246,22 @@ func (d *keyboardDiagram) drawKey(dst *ebiten.Image, key lisalayout.Key, label s
 	x, y, w, h := d.place(key.Parts[len(key.Parts)-1])
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(x+w/2, y+h/2)
+	if dead {
+		op.GeoM.Translate(0, -d.unit*0.1)
+	}
 	op.PrimaryAlign = text.AlignCenter
 	op.SecondaryAlign = text.AlignCenter
 	op.ColorScale.ScaleWithColor(ink)
 	text.Draw(dst, label, d.face, op)
+	if dead {
+		side := d.unit * 0.22
+		left, top := x+w/2-side/2, y+h/2+d.unit*0.05
+		for i := 0.0; i < 4; i++ {
+			at := i * side / 4
+			for _, dot := range [][2]float64{{left + at, top}, {left + side, top + at},
+				{left + side - at, top + side}, {left, top + side - at}} {
+				vector.FillRect(dst, float32(dot[0]), float32(dot[1]), 1.5, 1.5, ink, false)
+			}
+		}
+	}
 }
