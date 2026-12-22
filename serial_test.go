@@ -145,3 +145,35 @@ func TestOSSerialNumber(t *testing.T) {
 		t.Errorf("$%08X", got)
 	}
 }
+
+// A serial number of -serial reads as its digits to the ROM, LisaTest and
+// the Lisa OS, which takes the twelve nibbles after each sync as LisaTest
+func TestSerialOption(t *testing.T) {
+	for _, text := range []string{"00100168", "$000100A8", "0x000100a8"} {
+		digits, err := parseSerial(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := osSerialOf(digits); got != 0x000100a8 {
+			t.Errorf("%v is $%08X", text, got)
+		}
+		s := serialNumberWith(digits)
+		if save, ok := decodeLikeTheRom(t, s); !ok {
+			t.Errorf("the ROM would reject %x", save)
+		}
+		nibbles, ok := decodeLikeLisaTest(t, s)
+		if !ok {
+			t.Errorf("LisaTest would reject %x", nibbles)
+		}
+		for i, d := range digits {
+			if nibbles[12+i] != d {
+				t.Errorf("%v: nibble %v is %v, not %v", text, 12+i, nibbles[12+i], d)
+			}
+		}
+	}
+	for _, bad := range []string{"1234567", "1234567a", "90000000", "$03E80000", "$xyz"} {
+		if _, err := parseSerial(bad); err == nil {
+			t.Errorf("%q taken", bad)
+		}
+	}
+}

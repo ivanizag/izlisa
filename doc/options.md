@@ -62,6 +62,7 @@ the internal connector.
 | `-profilesize 5` | a blank ProFile of 5 MB, not 10. An image that exists keeps its size |
 | `-ram KB` | 512, 1024 (the default), 1536 or 2048 |
 | `-rom FILE` | the boot ROM, 16 KB; by default the model's, revision H, or 3A for the XL, downloaded if missing |
+| `-serial NUMBER` | the serial number of the Lisa: eight digits, as `00100168`, or the number the Lisa OS keeps, as `$000100A8`, both as `praminfo` shows them. `12345678` by default. The first digit is 0 to 7 |
 | `-pram FILE` | the parameter memory, kept between runs: the startup disk and the preferences. `izlisa_pram.bin` by default; `-pram ""` starts blank each time, as with a flat battery |
 
 With a blank ProFile the boot ROM stops with error 84: press Apple-3, Startup
@@ -88,8 +89,8 @@ go run ./frontend/praminfo izlisa_pram.bin lisa.image disk.dc42
 ```
 lisa.image
 In the volume header of the hard disk "AOS 3.0", block 46.
-Formatted on the Lisa 12345678 ($007BB26E), the one izlisa emulates.
-The copy the Lisa OS keeps, of the Lisa 12345678 ($007BB26E), the one izlisa emulates.
+Formatted on the Lisa 12345678 ($007BB26E), izlisa's by default.
+The copy the Lisa OS keeps, of the Lisa 12345678 ($007BB26E), izlisa's by default.
 Valid: the checksum and the version are right.
 
   Version                4
@@ -104,7 +105,7 @@ Valid: the checksum and the version are right.
     ...
 
   Protected against copying:
-    {T3}obj          opens only on the Lisa 12345678 ($007BB26E), the one izlisa emulates
+    {T3}obj          opens only on the Lisa 12345678 ($007BB26E), izlisa's by default
     ...
 ```
 
@@ -118,7 +119,10 @@ only on it: on another Lisa, "This copy of the tool is not licensed for use on
 this Lisa". A tool with no protected file, such as LisaWrite 3.1, copies and
 opens anywhere. izlisa's Lisa has the
 serial number 12345678, so a hard disk installed on a real Lisa has its tools
-tied to another number, and the OS will not open them.
+tied to another number, and the OS will not open them: "this copy of the
+LisaCalc tool is not licensed for use on this Lisa". Start izlisa with
+`-serial` and that Lisa's number, which `praminfo` shows for the tools, and
+they open.
 
 It also tells a disk left in use, when the Lisa stopped without shutting
 down: started from it, the Office System first shows "The startup disk was in
