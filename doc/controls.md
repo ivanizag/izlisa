@@ -15,6 +15,7 @@ looked: the Lisa's pixels are taller than they are wide.
   | Alt or Super | Apple (⌘) |
   | Control | Option |
   | Caps Lock | Alpha Lock, which locks, as the Lisa's |
+  | the key left of Z, on ISO keyboards | `<` `>` of the European keyboards, see [`-keyboard`](options.md#the-keyboard) |
 
 - **Diskettes**: drop a diskette image on the window to insert it. The Lisa
   ejects it itself, as the real one did: there is no eject button. The drive
