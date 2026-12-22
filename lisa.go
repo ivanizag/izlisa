@@ -98,6 +98,10 @@ type Lisa struct {
 	verticalRTPending bool
 
 	video *videoTiming
+
+	// memoryTestFrom and memoryTestTo are where the boot ROM's memory test
+	// is, see memoryTest.go
+	memoryTestFrom, memoryTestTo uint32
 }
 
 // NewLisa builds the machine from a configuration, downloading the default
@@ -181,6 +185,7 @@ func newLisa(config *Configuration, rom []uint8) *Lisa {
 	l.profile.widget = config.hasWidget()
 	l.parallel.device = l.profile
 	l.mm = newMemoryManager(l, rom, config.RamKb)
+	l.memoryTestFrom, l.memoryTestTo = memoryTestIn(rom)
 	l.cpu = iz68000.NewM68000(l.mm)
 	l.cpu.SetTrace(config.Trace)
 	l.reset()

@@ -58,6 +58,9 @@ type game struct {
 
 	fullSpeed bool
 	paused    bool
+	// noAccel keeps the boot ROM's memory test and the shutdown for a
+	// closed window at the speed of a Lisa
+	noAccel bool
 
 	// offAt is when the Lisa was seen switched off; closingAt when the
 	// window was closed and the power switch pressed for it
@@ -92,13 +95,12 @@ func (g *game) Update() error {
 }
 
 func (g *game) run() {
-	// A shutdown for the closed window runs at full speed, to be over soon
-	if !g.fullSpeed && g.closingAt.IsZero() {
+	if !g.atFullSpeed() {
 		g.l.RunFrames(1)
 		g.frames++
 	} else {
 		start := time.Now()
-		for time.Since(start) < fullSpeedBudget {
+		for time.Since(start) < fullSpeedBudget && g.atFullSpeed() {
 			g.l.RunFrames(1)
 			g.frames++
 		}
@@ -112,6 +114,19 @@ func (g *game) run() {
 		g.speedFrames = g.frames
 		g.speedSince = time.Now()
 	}
+}
+
+/*
+atFullSpeed tells if the Lisa runs as fast as it can: with F5, and, unless
+-noaccel, while the boot ROM tests the memory, some 20 seconds of waiting at
+every start, and while the system shuts down for the closed window, to be
+over soon.
+*/
+func (g *game) atFullSpeed() bool {
+	if g.fullSpeed {
+		return true
+	}
+	return !g.noAccel && (!g.closingAt.IsZero() || g.l.TestingMemory())
 }
 
 /*
@@ -280,6 +295,8 @@ func run() error {
 	config := izlisa.NewConfiguration()
 	fs := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	config.AddFlags(fs)
+	noAccel := fs.Bool("noaccel", false,
+		"run the boot ROM's memory test and the shutdown for a closed window at the speed of a Lisa, not at full speed")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
 	}
@@ -300,6 +317,7 @@ func run() error {
 		l:        l,
 		model:    config.MachineName(),
 		keyboard: newEbitenKeyboard(l),
+		noAccel:  *noAccel,
 	}
 	g.screenWidth, g.screenHeight = l.ScreenSize()
 	g.pixelWidth, g.pixelHeight = pixelSize(l)

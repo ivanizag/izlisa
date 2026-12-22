@@ -34,6 +34,10 @@ looked: the Lisa's pixels are taller than they are wide.
 
 The title bar shows the speed in MHz: 5.09 is a real Lisa.
 
+**The memory test** that the boot ROM runs at every start, some 20 seconds of
+a real Lisa with 1 MB, runs at full speed, and so does the shutdown for a
+closed window, below. `-noaccel` keeps both at the speed of a Lisa.
+
 On the keyboard under the screen, Shift, Option and Apple stay down until the
 next key is clicked, and Alpha Lock locks.
 
