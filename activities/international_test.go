@@ -8,10 +8,10 @@ import (
 )
 
 /*
-internationalScreenshots is the Lisa with a German keyboard and then a
-Spanish one: the boot ROM's menu in the keyboard's languages, and a letter
-in LisaWrite with the letters of each language, some typed with an accent
-key and then the letter
+internationalScreenshots is the Lisa with a German keyboard, a Spanish, a
+French and a Swedish one: the boot ROM's menu in the keyboard's languages,
+and a letter in LisaWrite with the letters of each language, some typed with
+an accent key and then the letter
 */
 func internationalScreenshots(t *testing.T) {
 	album := NewAlbum(filepath.Join(activityImages, "international"))
@@ -38,6 +38,30 @@ func internationalScreenshots(t *testing.T) {
 		"Un abrazo,\n"))
 	o.Run(300)
 	must(t, album.Screenshot(o.Lisa(), "es-letter"))
+	switchOff(t, o)
+
+	// French
+	o = startWithKeyboard(t, album, toolsProfile(t), "fr", "fr-")
+	must(t, o.TypeString("Bonjour de Paris\n\n"+
+		"Chère Sophie,\n\n"+
+		"J'écris cette lettre sur un Lisa avec un clavier français. "+
+		"Les lettres é, è, ç, à et ù ont leurs propres touches ; pour ê "+
+		"ou ë, on tape d'abord ^ ou ¨, puis la lettre : fenêtre, Noël.\n\n"+
+		"À bientôt,\n"))
+	o.Run(300)
+	must(t, album.Screenshot(o.Lisa(), "fr-letter"))
+	switchOff(t, o)
+
+	// Swedish
+	o = startWithKeyboard(t, album, toolsProfile(t), "se", "se-")
+	must(t, o.TypeString("Hälsningar från Göteborg\n\n"+
+		"Kära Åsa,\n\n"+
+		"Jag skriver det här brevet på en Lisa med svenskt tangentbord. "+
+		"Å, ä och ö har egna tangenter, och é har också en egen: idé, "+
+		"café.\n\n"+
+		"Med vänliga hälsningar,\n"))
+	o.Run(300)
+	must(t, album.Screenshot(o.Lisa(), "se-letter"))
 	switchOff(t, o)
 }
 

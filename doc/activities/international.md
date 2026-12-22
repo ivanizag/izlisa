@@ -1,4 +1,4 @@
-# The Lisa in German and Spanish
+# The Lisa in German, Spanish, French and Swedish
 
 [Back to the activities](README.md)
 
@@ -7,8 +7,8 @@ were the country's, and the keyboard told the Lisa which it was when it
 started. The boot ROM then spoke the country's language, and the system typed
 the characters of the keycaps. The Office System on Bitsavers is the US one,
 in English, but it types the letters of every keyboard. This page starts the
-Lisa with a German keyboard and then a Spanish one, and writes a letter in
-LisaWrite with each.
+Lisa with a German keyboard, then a Spanish, a French and a Swedish one, and
+writes a letter in LisaWrite with each.
 
 ## What you need
 
@@ -21,7 +21,7 @@ izlisa -keyboard de -profile profile.dc42
 
 `-keyboard` chooses the keyboard, see [Options](../options.md#the-keyboard).
 The keys of your keyboard are where they are on the Lisa's, whatever your
-keycaps say: with a German or Spanish keyboard, most keys type what they
+keycaps say: with a keyboard of the same country, most keys type what they
 print. **Press F9** for the Lisa's keyboard under the screen, which shows what
 each key types; it changes as you hold Shift or Option.
 
@@ -122,11 +122,100 @@ each key types; it changes as you hold Shift or Option.
    The Lisa puts the acute accent on small vowels and on E only: Á, Í, Ó
    and Ú can't be typed.
 
+## A French keyboard
+
+1. **Start izlisa with the French keyboard, and press a key while the Lisa
+   tests itself.** The boot ROM speaks French: *Test*, and then *Démarrer
+   de*. **Press Apple-3**, the ProFile.
+
+   ```bash
+   izlisa -keyboard fr -profile profile.dc42
+   ```
+
+   ![Test](images/international/fr-testing.png)
+
+   ![Démarrer de](images/international/fr-startup-from.png)
+
+2. **Open a sheet of LisaWrite Paper and type a letter in French**:
+
+   ```
+   Bonjour de Paris
+
+   Chère Sophie,
+
+   J'écris cette lettre sur un Lisa avec un clavier français. Les lettres
+   é, è, ç, à et ù ont leurs propres touches ; pour ê ou ë, on tape d'abord
+   ^ ou ¨, puis la lettre : fenêtre, Noël.
+
+   À bientôt,
+   ```
+
+   The French keys, AZERTY:
+
+   | To type | Press |
+   |---|---|
+   | a z | the keys of Q and W of the US keyboard |
+   | q w | the keys of A and Z |
+   | m | the key right of L |
+   | 1 to 0 | Shift with the top row, which alone types & é " ' ( § è ! ç à |
+   | é è ç à | the keys of 2, 7, 9 and 0 |
+   | ù | the key right of m |
+   | , ; : | the keys right of N |
+   | ê â î ô û | ^, right of P, and then the letter |
+   | ë ï ü | Shift-^, which is ¨, and then the letter |
+   | À | \`, right of ù, and then Shift-A |
+   | @ | the key left of 1 |
+
+   ![A letter in French](images/international/fr-letter.png)
+
+## A Swedish keyboard
+
+1. **Start izlisa with the Swedish keyboard, press a key while the Lisa
+   tests itself, and then Apple-3.** The boot ROM speaks its three languages,
+   as for the Spanish keyboard.
+
+   ```bash
+   izlisa -keyboard se -profile profile.dc42
+   ```
+
+   ![Testing, test, es wird getestet](images/international/se-testing.png)
+
+   ![Startup from, démarrer de, starten von](images/international/se-startup-from.png)
+
+2. **Open a sheet of LisaWrite Paper and type a letter in Swedish**:
+
+   ```
+   Hälsningar från Göteborg
+
+   Kära Åsa,
+
+   Jag skriver det här brevet på en Lisa med svenskt tangentbord. Å, ä och
+   ö har egna tangenter, och é har också en egen: idé, café.
+
+   Med vänliga hälsningar,
+   ```
+
+   The Swedish keys:
+
+   | To type | Press |
+   |---|---|
+   | å Å | the key right of P |
+   | ö ä | the keys right of L, and of that |
+   | é É | the key right of +, which is right of 0 |
+   | ü | the key right of å |
+   | á à | ´ or Shift-´, left of 1, and then the vowel |
+   | @ | Option-A |
+
+   ![A letter in Swedish](images/international/se-letter.png)
+
+   The Danish keyboard is the Swedish one with æ and ø in place of ö and ä.
+
 ## More
 
-- The other keyboards of `-keyboard` are UK, French, Italian, Swedish, Danish,
-  Dutch, Swiss German, Swiss French and French Canadian. The ROM speaks
-  French with `fr` and `ch-fr`.
+- The other keyboards of `-keyboard` are UK, Italian, Danish, Dutch, Swiss
+  German, Swiss French and French Canadian. The two Swiss ones are one
+  keyboard with two sets of keycaps, and the ROM speaks German with `ch-de`
+  and French with `ch-fr`.
 - The `type=` steps of the [headless frontend's scripts](../headless.md#scripts)
   type with the keyboard of `-keyboard` too: an accented letter that no key
   has is typed as its accent and the letter.
