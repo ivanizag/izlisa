@@ -268,8 +268,10 @@ Xenix activity presses Shift first.
 
 ### Clock (`clock.go`)
 
-The COPS keeps the date: a year nibble (0–15 from 1980), the day of the year, hours,
-minutes, seconds and tenths, BCD. It starts from the host's time, and then counts
+The COPS keeps the date: a year nibble, the day of the year, hours, minutes, seconds
+and tenths, BCD. Apple's software counts the year from 1980; the clock starts from the
+host's time with the year counted from 2020, as software patched for 2020 to 2035 does,
+and then counts
 emulated cycles, so stopping and setting it and its rollovers are exact. Command `0010
 spmm` sets the modes, and while `s` is on, `0001 nnnn` commands write the nibbles of
 `aaaaa y ddd hh mm ss t` in order, as many as are sent (Hardware Manual, figure 2-9).
@@ -681,8 +683,9 @@ Facts of the Office System found on the way:
 3. **The 2/10**: whether its boot beep is really an octave above the 2/5's (see Clocks),
    and an activity for it.
 4. **Smaller gaps.**
-   - The clock's year wraps after 1995 (0 is 1980), so the host's date shows wrong; the
-     activities set the clock in 1985.
+   - The clock starts with its year counted from 2020, so Apple's software, which counts
+     from 1980, shows the host's date 40 years early; the activities set the clock in
+     1985.
    - The NMI key, Apple-Shift-Enter into the debugger (`cops.go`).
    - Keyboards other than US: what the ID's top bits mean.
    - Unconfirmed: the mouse report period, and the MMU's limits at the edge of stack
