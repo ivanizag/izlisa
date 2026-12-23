@@ -17,8 +17,8 @@ func setClock(k *copsClock, cycles uint64, nibbles []uint8, modes uint8) {
 
 func TestClockReadsTheHostTime(t *testing.T) {
 	k := newCopsClock(time.Date(2026, time.December, 13, 19, 8, 15, 300_000_000, time.UTC))
-	// 2026 is year 14 from 1980, the 13th of December is the day 347
-	want := []uint8{0x80, 0xee, 0x34, 0x71, 0x90, 0x81, 0x53}
+	// 2026 is year 6 from 2020, the 13th of December is the day 347
+	want := []uint8{0x80, 0xe6, 0x34, 0x71, 0x90, 0x81, 0x53}
 	if got := k.read(0); !bytes.Equal(got, want) {
 		t.Errorf("read % x, want % x", got, want)
 	}
@@ -45,7 +45,7 @@ func TestClockRunsWithTheCycles(t *testing.T) {
 
 func TestClockGoesIntoTheNextYear(t *testing.T) {
 	k := newCopsClock(time.Now())
-	// 1981 has 365 days: year 1, day 365, 23:59:59.9
+	// 2021 has 365 days: year 1, day 365, 23:59:59.9
 	setClock(&k, 0, []uint8{0, 0, 0, 0, 0, 1, 3, 6, 5, 2, 3, 5, 9, 5, 9, 9}, 0x25)
 	want := []uint8{0x80, 0xe2, 0x00, 0x10, 0x00, 0x00, 0x00}
 	if got := k.read(CPUClockHz / 10); !bytes.Equal(got, want) {
@@ -57,7 +57,7 @@ func TestClockSetsOnlyTheNibblesSent(t *testing.T) {
 	k := newCopsClock(time.Date(2026, time.December, 13, 19, 8, 15, 300_000_000, time.UTC))
 	// Only the timer, with the clock running
 	setClock(&k, 0, []uint8{0, 0, 0, 0, 2}, 0x25)
-	want := []uint8{0x80, 0xee, 0x34, 0x71, 0x90, 0x81, 0x53}
+	want := []uint8{0x80, 0xe6, 0x34, 0x71, 0x90, 0x81, 0x53}
 	if got := k.read(0); !bytes.Equal(got, want) {
 		t.Errorf("read % x, want % x", got, want)
 	}

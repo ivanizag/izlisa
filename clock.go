@@ -52,17 +52,22 @@ const (
 
 	// The reset code of the timer running out
 	copsTimer = 0xfc
+
+	// clockBaseYear is the year the 0 of the year nibble stands for when the
+	// clock starts from the host's time. Apple's software counts from 1980,
+	// so it can only show 1980 to 1995; from 2020, the host's date is right
+	// for software patched to count from 2020, and its leap years fall as
+	// from 1980
+	clockBaseYear = 2020
 )
 
 /*
 newCopsClock starts the clock at a time of the host, running and with its
-timer stopped.
-
-TODO: which year the 0 of the year is. 1980 for now.
+timer stopped, its year counted from clockBaseYear.
 */
 func newCopsClock(now time.Time) copsClock {
 	return copsClock{
-		year: (now.Year() - 1980) & 0xf,
+		year: (now.Year() - clockBaseYear) & 0xf,
 		tenths: int64(now.YearDay())*tenthsPerDay +
 			int64(now.Hour())*tenthsPerHour + int64(now.Minute())*tenthsPerMinute +
 			int64(now.Second())*10 + int64(now.Nanosecond()/100_000_000),
@@ -72,7 +77,7 @@ func newCopsClock(now time.Time) copsClock {
 }
 
 func daysInYear(year int) int64 {
-	if (1980+year)%4 == 0 {
+	if (clockBaseYear+year)%4 == 0 {
 		return 366
 	}
 	return 365

@@ -66,8 +66,10 @@ var (
 
 // activityStart is the time on the clock of every machine of the activities,
 // so that the pictures are the same on every run: the first of April of 1985,
-// at ten in the morning, the year of the Office System 3.1
-var activityStart = time.Date(1985, time.April, 1, 10, 0, 0, 0, time.UTC)
+// at ten in the morning, the year of the Office System 3.1. The clock counts
+// its year from 2020 and Apple's software from 1980, so 2025 is what it shows
+// as 1985
+var activityStart = time.Date(2025, time.April, 1, 10, 0, 0, 0, time.UTC)
 
 func must(t *testing.T, err error) {
 	t.Helper()
