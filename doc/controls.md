@@ -30,6 +30,7 @@ looked: the Lisa's pixels are taller than they are wide.
 | Ctrl-F2 | reset |
 | F5 | full speed, and back |
 | F8 | type the text of the computer's clipboard on the Lisa, see below; again, or Esc, stops it |
+| Shift-F8 | copy the text of the Clipboard of the Office System to the computer's, see below |
 | F9 | the Lisa's keyboard under the screen, to click its keys |
 | F12 | save the screen as a PNG |
 | Pause | stop the Lisa, and go on |
@@ -60,6 +61,15 @@ After some 25,000 characters typed on the same document, LisaWrite loses one now
 and then: paste a very long text in parts, on several documents.
 Outside the Office System, the characters typed with Option, such as accented
 letters or curly quotes, can come out as others.
+
+**Copying text from the Lisa**: Shift-F8 takes the text of the Clipboard of the
+Office System to the computer's clipboard. The tools only leave it there as text
+when their window is left, so after Copy or Cut click on the desktop, or on
+another window, and then press Shift-F8. The title says how many characters were
+copied, or that there was nothing to copy, and the terminal why. It is read from
+the memory and the disk of the Lisa, so nothing changes there. Only text is
+copied, with no fonts, styles or pictures, and only from the Office System. On
+Linux, the text is in the clipboard while izlisa runs.
 
 On the keyboard under the screen, Shift, Option and Apple stay down until the
 next key is clicked, and Alpha Lock locks. The keys show what they type on the
