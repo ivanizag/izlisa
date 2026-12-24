@@ -147,6 +147,19 @@ func (k *ebitenKeyboard) update() {
 	k.capsDown = caps
 }
 
+// releaseAll lets go of every key, and of Alpha Lock if it is locked
+func (k *ebitenKeyboard) releaseAll() {
+	for code, down := range k.down {
+		if down {
+			k.l.KeyEvent(code, false)
+			k.down[code] = false
+		}
+	}
+	if k.alphaLock {
+		k.toggleAlphaLock()
+	}
+}
+
 // toggleAlphaLock puts the Alpha Lock key down, or up if it is down
 func (k *ebitenKeyboard) toggleAlphaLock() {
 	k.alphaLock = !k.alphaLock
