@@ -54,6 +54,7 @@ type game struct {
 	diagram  *keyboardDiagram
 	leds     *diskLeds
 	paste    *paster
+	copier   *copier
 
 	// the screen of the model, and the pixels of the window for each of it
 	screenWidth, screenHeight int
@@ -83,6 +84,7 @@ func (g *game) Update() error {
 
 	g.functionKeys()
 	g.paste.update()
+	g.copier.update()
 	if !g.paste.typing() {
 		// The keys of a person would mix with the ones of the paste
 		g.keyboard.update()
@@ -181,7 +183,11 @@ func (g *game) functionKeys() {
 		g.paste.stop()
 		g.l.Reset()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF8):
-		g.paste.toggle()
+		if ebiten.IsKeyPressed(ebiten.KeyShift) {
+			g.copier.copy()
+		} else {
+			g.paste.toggle()
+		}
 	case inpututil.IsKeyJustPressed(ebiten.KeyEscape):
 		g.paste.stop()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF9):
@@ -247,6 +253,9 @@ func (g *game) title() string {
 		return title + fmt.Sprintf(" - pasting, %v characters left, Esc stops", g.paste.left())
 	}
 	// speed is in real Lisas: as the emulated cycles a second, in MHz
+	if notice := g.copier.notice(); notice != "" {
+		return title + " - " + notice
+	}
 	title += fmt.Sprintf(" - %.2f MHz", g.speed*izlisa.CPUClockHz/1e6)
 	if g.fullSpeed {
 		title += " full speed"
@@ -292,6 +301,7 @@ const help = `
       F1: The power switch: on the Office System, shuts down
  Ctrl-F2: Reset
       F8: Type the text of the clipboard on the Lisa; again, or Esc, to stop
+      Shift F8: Copy the text of the Lisa's Clipboard, of the Office System, to the clipboard
       F9: Show or hide the keyboard under the screen, to click its keys
       F5: Full speed on and off
      F12: Save the screen to a PNG file
@@ -354,6 +364,7 @@ func run() error {
 		return err
 	}
 
+	g.copier = &copier{l: l}
 	g.paste = &paster{l: l, layout: config.Keyboard, keyboard: g.keyboard, diagram: g.diagram}
 	g.leds = newDiskLeds(l, g.layoutHeight(), !*noLeds)
 

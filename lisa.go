@@ -484,24 +484,31 @@ func (l *Lisa) FloppyAccesses() uint64 {
 // HardDiskAccesses counts the blocks read and written on the hard disks: the
 // ProFile or Widget, and the ProFiles on cards
 func (l *Lisa) HardDiskAccesses() uint64 {
-	images := []*blockImage{l.profile.image}
+	var n uint64
+	for _, image := range l.hardDisks() {
+		n += image.accesses
+	}
+	return n
+}
+
+// hardDisks are the images of the hard disks, first the one inside or on the
+// built-in port
+func (l *Lisa) hardDisks() []*blockImage {
+	var images []*blockImage
+	if l.profile.image != nil {
+		images = append(images, l.profile.image)
+	}
 	for _, c := range l.cards {
 		if c == nil {
 			continue
 		}
 		for _, port := range c.ports {
-			if p, ok := port.device.(*profile); ok {
+			if p, ok := port.device.(*profile); ok && p.image != nil {
 				images = append(images, p.image)
 			}
 		}
 	}
-	var n uint64
-	for _, image := range images {
-		if image != nil {
-			n += image.accesses
-		}
-	}
-	return n
+	return images
 }
 
 // IsPoweredOff tells if the system has switched itself off
