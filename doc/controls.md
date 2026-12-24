@@ -29,6 +29,7 @@ looked: the Lisa's pixels are taller than they are wide.
 | F1 | the power switch |
 | Ctrl-F2 | reset |
 | F5 | full speed, and back |
+| F8 | type the text of the computer's clipboard on the Lisa, see below; again, or Esc, stops it |
 | F9 | the Lisa's keyboard under the screen, to click its keys |
 | F12 | save the screen as a PNG |
 | Pause | stop the Lisa, and go on |
@@ -42,7 +43,21 @@ screens saved with F12. `-noleds` leaves them out.
 
 **The memory test** that the boot ROM runs at every start, some 20 seconds of
 a real Lisa with 1 MB, runs at full speed, and so does the shutdown for a
-closed window, below. `-noaccel` keeps both at the speed of a Lisa.
+closed window and the typing of a paste, below. `-noaccel` keeps them at the
+speed of a Lisa.
+
+**Pasting text**: F8 takes the text of the computer's clipboard and types it on
+the Lisa's keyboard, where the insertion point is. As it only presses keys, it
+works on anything that is typed on: LisaWrite, the editor of the Workshop or
+the shell of Xenix. It types on the keyboard of
+[`-keyboard`](options.md#the-keyboard), so the Lisa has to have that one. Only
+the text goes, with no fonts or styles. Curly quotes and long dashes become
+plain ones on a keyboard that lacks them, and the terminal says which other
+characters no key types: they are left out. Meanwhile the emulator runs at full
+speed, unless `-noaccel`, the keyboard of the computer does nothing, and Alpha
+Lock is let go. It doesn't use the Clipboard of the Office System.
+Outside the Office System, the characters typed with Option, such as accented
+letters or curly quotes, can come out as others.
 
 On the keyboard under the screen, Shift, Option and Apple stay down until the
 next key is clicked, and Alpha Lock locks. The keys show what they type on the

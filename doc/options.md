@@ -247,13 +247,13 @@ Imagewriter on that port. [Printing](activities/printing.md) shows it.
 ## Speed
 
 izlisa runs at the speed of a real Lisa, and F5 switches full speed on and
-off. Two waits run at full speed by themselves: the boot ROM's memory test at
-every start, and the shutdown for a closed window (see
-[the controls](controls.md#the-emulator)).
+off. Three waits run at full speed by themselves: the boot ROM's memory test at
+every start, the typing of a pasted text, and the shutdown for a closed window
+(see [the controls](controls.md#the-emulator)).
 
 | Option | |
 |---|---|
-| `-noaccel` | the memory test and the shutdown at the speed of a Lisa too. Only for the window: the headless frontend has no speed to keep, it runs as fast as it can |
+| `-noaccel` | the memory test, a paste and the shutdown at the speed of a Lisa too. Only for the window: the headless frontend has no speed to keep, it runs as fast as it can |
 | `-noleds` | no [lights of the disks in use](controls.md#the-emulator) on the screen. Only for the window too |
 
 ## Debugging

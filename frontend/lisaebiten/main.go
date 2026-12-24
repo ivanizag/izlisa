@@ -53,6 +53,7 @@ type game struct {
 	mouse    *ebitenMouse
 	diagram  *keyboardDiagram
 	leds     *diskLeds
+	paste    *paster
 
 	// the screen of the model, and the pixels of the window for each of it
 	screenWidth, screenHeight int
@@ -60,8 +61,8 @@ type game struct {
 
 	fullSpeed bool
 	paused    bool
-	// noAccel keeps the boot ROM's memory test and the shutdown for a
-	// closed window at the speed of a Lisa
+	// noAccel keeps the boot ROM's memory test, a paste and the shutdown
+	// for a closed window at the speed of a Lisa
 	noAccel bool
 
 	// offAt is when the Lisa was seen switched off; closingAt when the
@@ -81,8 +82,12 @@ func (g *game) Update() error {
 	}
 
 	g.functionKeys()
-	g.keyboard.update()
-	g.diagram.update()
+	g.paste.update()
+	if !g.paste.typing() {
+		// The keys of a person would mix with the ones of the paste
+		g.keyboard.update()
+		g.diagram.update()
+	}
 	g.mouse.update()
 
 	g.dropped()
@@ -99,13 +104,11 @@ func (g *game) Update() error {
 
 func (g *game) run() {
 	if !g.atFullSpeed() {
-		g.l.RunFrames(1)
-		g.frames++
+		g.runFrame()
 	} else {
 		start := time.Now()
 		for time.Since(start) < fullSpeedBudget && g.atFullSpeed() {
-			g.l.RunFrames(1)
-			g.frames++
+			g.runFrame()
 		}
 	}
 
@@ -119,17 +122,23 @@ func (g *game) run() {
 	}
 }
 
+func (g *game) runFrame() {
+	g.paste.frame()
+	g.l.RunFrames(1)
+	g.frames++
+}
+
 /*
 atFullSpeed tells if the Lisa runs as fast as it can: with F5, and, unless
 -noaccel, while the boot ROM tests the memory, some 20 seconds of waiting at
-every start, and while the system shuts down for the closed window, to be
-over soon.
+every start, while a paste is typed, and while the system shuts down for the
+closed window, to be over soon.
 */
 func (g *game) atFullSpeed() bool {
 	if g.fullSpeed {
 		return true
 	}
-	return !g.noAccel && (!g.closingAt.IsZero() || g.l.TestingMemory())
+	return !g.noAccel && (!g.closingAt.IsZero() || g.l.TestingMemory() || g.paste.typing())
 }
 
 /*
@@ -145,6 +154,7 @@ func (g *game) done() bool {
 		}
 		g.closingAt = time.Now()
 		g.paused = false
+		g.paste.stop()
 		g.l.PowerKey()
 	}
 	if !g.closingAt.IsZero() && time.Since(g.closingAt) > closingTimeout {
@@ -165,9 +175,15 @@ func (g *game) functionKeys() {
 	ctrl := ebiten.IsKeyPressed(ebiten.KeyControl)
 	switch {
 	case inpututil.IsKeyJustPressed(ebiten.KeyF1):
+		g.paste.stop()
 		g.l.PowerKey()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF2) && ctrl:
+		g.paste.stop()
 		g.l.Reset()
+	case inpututil.IsKeyJustPressed(ebiten.KeyF8):
+		g.paste.toggle()
+	case inpututil.IsKeyJustPressed(ebiten.KeyEscape):
+		g.paste.stop()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF9):
 		g.diagram.toggle()
 	case inpututil.IsKeyJustPressed(ebiten.KeyF5):
@@ -227,6 +243,8 @@ func (g *game) title() string {
 		return title + " - PAUSED"
 	case !g.closingAt.IsZero():
 		return title + " - shutting down"
+	case g.paste.typing():
+		return title + fmt.Sprintf(" - pasting, %v characters left, Esc stops", g.paste.left())
 	}
 	// speed is in real Lisas: as the emulated cycles a second, in MHz
 	title += fmt.Sprintf(" - %.2f MHz", g.speed*izlisa.CPUClockHz/1e6)
@@ -273,6 +291,7 @@ func pixelSize(l *izlisa.Lisa) (int, int) {
 const help = `
       F1: The power switch: on the Office System, shuts down
  Ctrl-F2: Reset
+      F8: Type the text of the clipboard on the Lisa; again, or Esc, to stop
       F9: Show or hide the keyboard under the screen, to click its keys
       F5: Full speed on and off
      F12: Save the screen to a PNG file
@@ -300,7 +319,7 @@ func run() error {
 	fs := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	config.AddFlags(fs)
 	noAccel := fs.Bool("noaccel", false,
-		"run the boot ROM's memory test and the shutdown for a closed window at the speed of a Lisa, not at full speed")
+		"run the boot ROM's memory test, a paste and the shutdown for a closed window at the speed of a Lisa, not at full speed")
 	noLeds := fs.Bool("noleds", false,
 		"don't show the lights of the disks in use on the bottom left of the screen")
 	if err := fs.Parse(os.Args[1:]); err != nil {
@@ -335,6 +354,7 @@ func run() error {
 		return err
 	}
 
+	g.paste = &paster{l: l, layout: config.Keyboard, keyboard: g.keyboard, diagram: g.diagram}
 	g.leds = newDiskLeds(l, g.layoutHeight(), !*noLeds)
 
 	sound, err := newEbitenAudio(l)
