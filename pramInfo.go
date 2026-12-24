@@ -83,6 +83,10 @@ type PramInfo struct {
 	FormattedOn, MasterOf uint32
 	// LeftMounted is a volume the OS was using when the Lisa stopped
 	LeftMounted bool
+	// DesktopName is the name of the disk on the Desktop of the Office
+	// System, if HasDesktopName: a disk it has not used has none
+	DesktopName    string
+	HasDesktopName bool
 	// Protected are the files on the disk protected against copying
 	Protected []ProtectedFile
 	// ROMArea is the boot ROM's own area, only in a file of izlisa's
@@ -137,6 +141,7 @@ func ReadPramInfo(filename string) (*PramInfo, error) {
 				data[mddfMounted] != 0,
 		}
 		copy(p.PM[:], data[mddfPram:])
+		p.DesktopName, p.HasDesktopName = desktopName(image, block)
 		p.Protected = protectedFiles(image)
 		return p, nil
 	}
@@ -305,6 +310,14 @@ func (d PramDevice) place() string {
 func (p *PramInfo) Describe(w io.Writer) {
 	fmt.Fprintf(w, "In %v.\n", p.Where)
 	if p.Snapshot {
+		switch {
+		case !p.HasDesktopName:
+			fmt.Fprintln(w, "No name on the Desktop: it has no catalog of the Office System.")
+		case p.DesktopName == "":
+			fmt.Fprintln(w, "Its name on the Desktop is empty.")
+		default:
+			fmt.Fprintf(w, "On the Desktop it is \"%v\".\n", p.DesktopName)
+		}
 		fmt.Fprintf(w, "Formatted on the Lisa %v.\n", serialName(p.FormattedOn))
 		if p.MasterOf != 0 {
 			fmt.Fprintf(w, "A master copy for the Lisa %v.\n", serialName(p.MasterOf))
