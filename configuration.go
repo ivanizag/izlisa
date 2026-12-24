@@ -118,7 +118,7 @@ func (c *Configuration) AddFlags(fs *flag.FlagSet) {
 		"the keyboard the Lisa has, by its keycaps: "+KeyboardNames()+";\n"+
 			"us by default. Its keys are where they are on the computer's")
 	fs.StringVar(&c.Serial, "serial", c.Serial,
-		"the serial number of the Lisa, as 00100168 or $000100A8, as praminfo shows it;\n"+
+		"the serial number of the Lisa, as 00100168 or $000100A8, as lisainfo shows it;\n"+
 			"12345678 by default. The tools installed on a Lisa open only on its number")
 	fs.IntVar(&c.ProfileMb, "profilesize", c.ProfileMb,
 		"size in Mb of the blank ProFile made when its file is missing: 5 or 10;\n"+

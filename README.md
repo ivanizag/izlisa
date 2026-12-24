@@ -27,7 +27,9 @@ previous emulator [izmac](https://github.com/ivanizag/izmac).
 ## Installing
 
 No installation required. [Download](https://github.com/ivanizag/izlisa/releases)
-the archive for Linux, Windows or macOS and run the single executable inside.
+the archive for Linux, Windows or macOS and run `izlisa`, the executable inside.
+The releases after 0.4.0 have another beside it, `lisainfo`, which
+[lists what is on a Lisa disk](doc/activities/lisainfo.md).
 
 On macOS it can also be installed with homebrew:
 

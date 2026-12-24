@@ -62,7 +62,7 @@ the internal connector.
 | `-profilesize 5` | a blank ProFile of 5 MB, not 10. An image that exists keeps its size |
 | `-ram KB` | 512, 1024 (the default), 1536 or 2048 |
 | `-rom FILE` | the boot ROM, 16 KB; by default the model's, revision H, or 3A for the XL, downloaded if missing |
-| `-serial NUMBER` | the serial number of the Lisa: eight digits, as `00100168`, or the number the Lisa OS keeps, as `$000100A8`, both as `praminfo` shows them. `12345678` by default. The first digit is 0 to 7 |
+| `-serial NUMBER` | the serial number of the Lisa: eight digits, as `00100168`, or the number the Lisa OS keeps, as `$000100A8`, both as `lisainfo` shows them. `12345678` by default. The first digit is 0 to 7 |
 | `-pram FILE` | the parameter memory, kept between runs: the startup disk and the preferences. `izlisa_pram.bin` by default; `-pram ""` starts blank each time, as with a flat battery |
 
 With a blank ProFile the boot ROM stops with error 84: press Apple-3, Startup
@@ -73,17 +73,21 @@ were made on, which started up from a card in slot 2. After installing, choose
 the ProFile on the parallel connector in Preferences, Select Defaults, Start Up
 From, or the next start stops with error 90.
 
-### What a parameter memory says
+### What a disk or a parameter memory has
 
-`praminfo` tells what is in a parameter memory: the startup device, the
+`lisainfo` tells what is in a parameter memory: the startup device, the
 preferences and the devices configured. It reads a file of `-pram`, and also
 the copy the Lisa OS keeps in the volume header of its disks, which it puts
 back when the memory has lost its battery. A disk the OS formatted has the
 memory of the Lisa it was formatted on, and the installer copies the copy of
 its diskette to the ProFile.
 
+It is a program of its own, beside izlisa in the archive of the releases after
+0.4.0; with the sources, `go run ./frontend/lisainfo`. [What is on a Lisa
+disk](activities/lisainfo.md) goes through its use.
+
 ```
-go run ./frontend/praminfo izlisa_pram.bin lisa.image disk.dc42
+lisainfo izlisa_pram.bin lisa.image disk.dc42
 ```
 
 ```
@@ -115,6 +119,40 @@ in the volume header is another one, "AOS 3.0" on every disk the Desktop
 initializes. A disk the Office System has not used, such as the Workshop's
 diskettes, has no name on the Desktop.
 
+With `-list` it also lists all that is on each disk:
+
+```
+lisainfo -list LisaCalc.dc42
+```
+
+```
+  Icons on the Desktop, sizes in blocks:
+    Clipboard                                                      clipboard
+    LisaCalc – 3.0                                                 diskette
+      LisaCalc                               99  1984-04-08 03:14  tool 3
+      LisaCalc Examples                       9  1984-06-15 14:55  folder
+        Getting Started                       9  1984-06-15 14:56  LisaCalc stationery pad
+      LisaCalc Paper                             1984-06-15 14:55  LisaCalc stationery pad
+    Wastebasket                                                    wastebasket
+
+  Files of the Lisa OS: 13, sizes in bytes. 642 blocks free of 800.
+    {!CATALOG}                             2560  1984-06-15 15:30
+    {!CATALOG}$R                            512  1984-05-31 17:08
+    {!SaveDesktop}                           14  1984-06-15 15:30
+    {D109T3}                               4096  1984-06-15 14:56  Getting Started
+    {F108}                                    0                    LisaCalc Examples
+    {T3}CircleBox                           512  1984-06-15 14:54  LisaCalc
+    ...
+```
+
+First, the icons as the Desktop has them, with what is in each folder, and
+then the files of the Lisa OS, with the size in bytes and when each was last
+modified. A document or a tool is one icon but several files: `{T3}` starts
+the names of the files of the tool 3, LisaCalc, `{D109T3}` those of its
+document 109, and `{F108}` those of the folder 108, and the last column says
+whose they are. The disks of the Workshop have files but no icons. A disk with
+no Lisa file system, such as one of the Macintosh or Xenix, can't be listed.
+
 It also tells the serial numbers it carries: of the Lisa that
 formatted it, of the Lisa its copy of the memory is of, and of the Lisa each
 file protected against copying opens on. The tools of the Office System are
@@ -127,7 +165,7 @@ opens anywhere. izlisa's Lisa has the
 serial number 12345678, so a hard disk installed on a real Lisa has its tools
 tied to another number, and the OS will not open them: "this copy of the
 LisaCalc tool is not licensed for use on this Lisa". Start izlisa with
-`-serial` and that Lisa's number, which `praminfo` shows for the tools, and
+`-serial` and that Lisa's number, which `lisainfo` shows for the tools, and
 they open.
 
 It also tells a disk left in use, when the Lisa stopped without shutting
