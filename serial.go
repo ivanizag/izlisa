@@ -129,7 +129,7 @@ func osSerialOf(digits [8]uint8) uint32 {
 
 /*
 parseSerial is the serial number of -serial: its eight digits, 00100168, or
-the number the Lisa OS keeps, $000100A8 or 0x000100a8, as praminfo shows
+the number the Lisa OS keeps, $000100A8 or 0x000100a8, as lisainfo shows
 them. The first digit is 0 to 7: right after the sync, an 8 or a 9 would
 start with a bit set and join it, and the ROM, LisaTest and the OS would find
 the sync one bit early.

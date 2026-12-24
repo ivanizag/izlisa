@@ -37,8 +37,14 @@ jobs:
         working-directory: frontend/lisaebiten
         run: CGO_ENABLED=1 go build -ldflags "-s -w" -o izlisa .
 
+      - name: Build lisainfo
+        working-directory: frontend/lisainfo
+        run: CGO_ENABLED=0 go build -ldflags "-s -w" -o lisainfo .
+
       - name: Package
-        run: tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md LICENSE
+        run: |
+          tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa \
+            -C ../lisainfo lisainfo -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -65,9 +71,16 @@ jobs:
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
             go build -ldflags "-s -w" -o izlisa.exe .
 
+      - name: Build lisainfo
+        working-directory: frontend/lisainfo
+        run: |
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+            go build -ldflags "-s -w" -o lisainfo.exe .
+
       - name: Package
         run: |
-          zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe README.md LICENSE
+          zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe \
+            frontend/lisainfo/lisainfo.exe README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -102,8 +115,18 @@ jobs:
           lipo -create -output izlisa izlisa-arm64 izlisa-amd64
           lipo -info izlisa
 
+      - name: Build lisainfo
+        working-directory: frontend/lisainfo
+        run: |
+          CGO_ENABLED=0 GOARCH=arm64 go build -ldflags "-s -w" -o lisainfo-arm64 .
+          CGO_ENABLED=0 GOARCH=amd64 go build -ldflags "-s -w" -o lisainfo-amd64 .
+          lipo -create -output lisainfo lisainfo-arm64 lisainfo-amd64
+          lipo -info lisainfo
+
       - name: Package
-        run: tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa -C ../.. README.md LICENSE
+        run: |
+          tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa \
+            -C ../lisainfo lisainfo -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:

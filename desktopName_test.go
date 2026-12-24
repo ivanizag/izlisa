@@ -88,6 +88,10 @@ func testVolume(tagSize int, mddf int, name string, file []uint8, blockOf func(i
 	return image
 }
 
+func desktopName(image *blockImage, mddf int) (string, bool) {
+	return catalogDiskName(newLisaVolume(image, mddf).file(catalogFile, catalogMaxSize))
+}
+
 func TestDesktopName(t *testing.T) {
 	const want = "LisaCalc – 3.0"
 	diskette := testVolume(disketteTagSize, 28, catalogFile, testCatalog(), func(p int) int { return 28 + p })
@@ -108,7 +112,7 @@ func TestDesktopName(t *testing.T) {
 	}
 }
 
-// A damaged catalog gives no name, and does not stop praminfo
+// A damaged catalog gives no name, and does not stop lisainfo
 func TestDesktopNameDamaged(t *testing.T) {
 	good := testCatalog()
 	for size := 0; size < len(good); size += 64 {

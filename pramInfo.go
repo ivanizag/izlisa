@@ -92,6 +92,8 @@ type PramInfo struct {
 	// ROMArea is the boot ROM's own area, only in a file of izlisa's
 	ROMArea []uint8
 	PM      [pmSize]uint8
+	// volume is the disk, nil for a file of izlisa's
+	volume *lisaVolume
 }
 
 // ReadPramInfo reads the parameter memory in a file of -pram, or the
@@ -141,7 +143,8 @@ func ReadPramInfo(filename string) (*PramInfo, error) {
 				data[mddfMounted] != 0,
 		}
 		copy(p.PM[:], data[mddfPram:])
-		p.DesktopName, p.HasDesktopName = desktopName(image, block)
+		p.volume = newLisaVolume(image, block)
+		p.DesktopName, p.HasDesktopName = catalogDiskName(p.volume.file(catalogFile, catalogMaxSize))
 		p.Protected = protectedFiles(image)
 		return p, nil
 	}

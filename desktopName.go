@@ -37,6 +37,11 @@ The records are sorted by the icon they are in, 0 for the Desktop:
 	0   the id of the icon it is in
 	4   the size of the name, and at 6 its offset in the record
 	8   its id, 1 for the disk itself
+	12  what it is, objectKinds
+	30  when it was created
+	38  its size in blocks
+	42  the number of its tool
+	46  its piece, if it is split over diskettes
 */
 
 const (
@@ -48,14 +53,14 @@ const (
 	catalogFile    = "{!CATALOG}"
 	catalogMaxSize = 1 << 20
 
-	dbPageSize   = 20
-	dbRoot       = 34
-	dbLeaf       = 0x9999
-	dbNonLeaf    = 0x9797
-	dbPageTail   = 12
-	dbNoPage     = 0xffffffff
-	catalogIDPos = 8
-	catalogDisk  = 1
+	dbPageSize  = 20
+	dbRoot      = 34
+	dbLeaf      = 0x9999
+	dbNonLeaf   = 0x9797
+	dbPageTail  = 12
+	dbNoPage    = 0xffffffff
+	catalogDisk = 1
+	noPart      = -0x8000
 	// catalogRecord is the size of a record without its name
 	catalogRecord = 56
 	catalogName   = 63
@@ -115,8 +120,22 @@ func (v *lisaVolume) page(page int) []uint8 {
 	return v.image.data[block*blockSize : (block+1)*blockSize]
 }
 
-// file is the data of the file with that name, nil if there is none
-func (v *lisaVolume) file(name string, maxSize int) []uint8 {
+// lisaFile is a file of the volume, by its entry in the s-list
+type lisaFile struct {
+	id    uint16
+	start int
+	size  int
+	// header is its hentry, in the first page of its hints
+	header []uint8
+}
+
+func (f *lisaFile) name() []uint8 {
+	return f.header[1 : 1+int(f.header[0])]
+}
+
+// files are the files of the volume. The OS's own, the first of the list, have
+// no hints.
+func (v *lisaVolume) files() []lisaFile {
 	mddf := v.image.data[v.mddf*blockSize:]
 	slist := int(binary.BigEndian.Uint32(mddf[mddfSlist:]))
 	packing := int(binary.BigEndian.Uint16(mddf[mddfSlistPacking:]))
@@ -124,10 +143,11 @@ func (v *lisaVolume) file(name string, maxSize int) []uint8 {
 	if packing == 0 || packing*slistEntrySize > blockSize {
 		return nil
 	}
+	var files []lisaFile
 	for i := 0; i < pages; i++ {
 		entries := v.page(slist + i)
 		if entries == nil {
-			return nil
+			break
 		}
 		for j := 0; j < packing; j++ {
 			entry := entries[j*slistEntrySize:]
@@ -136,13 +156,25 @@ func (v *lisaVolume) file(name string, maxSize int) []uint8 {
 				continue
 			}
 			h := v.page(hints)
-			if h == nil || int(h[0]) != len(name) || string(h[1:1+len(name)]) != name ||
-				h[hentryKilled] != 0 {
+			if h == nil || h[0] == 0 || h[0] > 32 || h[hentryKilled] != 0 {
 				continue
 			}
-			size := int(binary.BigEndian.Uint32(entry[8:]))
-			return v.pagesFrom(int(binary.BigEndian.Uint32(entry[4:])),
-				uint16(i*packing+j), min(size, maxSize))
+			files = append(files, lisaFile{
+				id:     uint16(i*packing + j),
+				start:  int(binary.BigEndian.Uint32(entry[4:])),
+				size:   int(binary.BigEndian.Uint32(entry[8:])),
+				header: h,
+			})
+		}
+	}
+	return files
+}
+
+// file is the data of the file with that name, nil if there is none
+func (v *lisaVolume) file(name string, maxSize int) []uint8 {
+	for _, f := range v.files() {
+		if string(f.name()) == name {
+			return v.pagesFrom(f.start, f.id, min(f.size, maxSize))
 		}
 	}
 	return nil
@@ -196,56 +228,82 @@ func (p dbPage) record(i int, size int) []uint8 {
 	return p[offset:]
 }
 
-// catalogDiskName finds in the catalog the name of the disk. It is among the
-// first records, the icons on the Desktop.
-func catalogDiskName(file []uint8) (string, bool) {
+// catalogIcon is a record of the catalog
+type catalogIcon struct {
+	parent, id uint32
+	kind       int
+	name       string
+	created    uint32
+	blocks     int
+	tool       uint32
+	// part is the piece of a document split over diskettes, negative the
+	// last, noPart if it is whole
+	part int
+}
+
+// catalogIcons reads the records of the catalog, in their order, up to the
+// first damaged one
+func catalogIcons(file []uint8) []catalogIcon {
 	if len(file) < blockSize || binary.BigEndian.Uint16(file) != dbLeaf {
-		return "", false
+		return nil
 	}
 	size := int(binary.BigEndian.Uint16(file[dbPageSize:]))
 	if size < blockSize {
-		return "", false
+		return nil
 	}
+	var icons []catalogIcon
 	page := dbPageAt(file, binary.BigEndian.Uint32(file[dbRoot:]), size)
 	// No more pages than there are, whatever the addresses say
 	for left := len(file) / size; page != nil && left > 0; left-- {
 		if page.kind() == dbNonLeaf {
 			first := page.record(0, 4)
 			if first == nil || page.records() == 0 {
-				return "", false
+				return icons
 			}
 			page = dbPageAt(file, binary.BigEndian.Uint32(first), size)
 			continue
 		}
 		if page.kind() != dbLeaf {
-			return "", false
+			return icons
 		}
 		for i := 0; i < page.records(); i++ {
 			r := page.record(i, catalogRecord)
-			if r == nil || binary.BigEndian.Uint32(r) != 0 {
-				return "", false
-			}
-			if binary.BigEndian.Uint32(r[catalogIDPos:]) != catalogDisk {
-				continue
+			if r == nil {
+				return icons
 			}
 			length := int(binary.BigEndian.Uint16(r[4:]))
 			offset := int(binary.BigEndian.Uint16(r[6:]))
 			if length > catalogName || offset+length > len(r) {
-				return "", false
+				return icons
 			}
-			return lisaText(r[offset : offset+length]), true
+			icons = append(icons, catalogIcon{
+				parent:  binary.BigEndian.Uint32(r),
+				id:      binary.BigEndian.Uint32(r[8:]),
+				kind:    int(binary.BigEndian.Uint16(r[12:])),
+				name:    lisaText(r[offset : offset+length]),
+				created: binary.BigEndian.Uint32(r[30:]),
+				blocks:  int(binary.BigEndian.Uint32(r[38:])),
+				tool:    binary.BigEndian.Uint32(r[42:]),
+				part:    int(int16(binary.BigEndian.Uint16(r[46:]))),
+			})
 		}
 		if page.next() == dbNoPage {
 			break
 		}
 		page = dbPageAt(file, page.next(), size)
 	}
-	return "", false
+	return icons
 }
 
-// desktopName is the name of the disk on the Desktop, and whether it has one
-func desktopName(image *blockImage, mddf int) (string, bool) {
-	return catalogDiskName(newLisaVolume(image, mddf).file(catalogFile, catalogMaxSize))
+// catalogDiskName finds in the catalog the name of the disk, and whether it
+// has one
+func catalogDiskName(file []uint8) (string, bool) {
+	for _, icon := range catalogIcons(file) {
+		if icon.parent == 0 && icon.id == catalogDisk {
+			return icon.name, true
+		}
+	}
+	return "", false
 }
 
 // lisaHighCharacters are the characters of the Lisa from $80 on, those the

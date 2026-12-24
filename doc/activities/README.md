@@ -52,6 +52,7 @@ and a few lines on it.
 ## [The machine](sections/the-machine.md)
 
 - [More than one ProFile](two-profiles.md): a 2-port card with a second ProFile, and a document moved to it
+- [What is on a Lisa disk](lisainfo.md): `lisainfo` lists the icons and the files of a disk, as a letter is written, filed and thrown away
 - [Diagnosing the Lisa with LisaTest](lisatest.md): Apple's diagnostics, the short test of every board and the service level
 
 ## How the pictures are made
