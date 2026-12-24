@@ -15,17 +15,28 @@ import (
 // Keyboard is what the typist types on, the Lisa
 type Keyboard interface {
 	KeyEvent(code uint8, down bool)
+	// KeysWaiting is how many keys the system has to read yet, if it is known
+	KeysWaiting() (int, bool)
 }
 
 /*
 The pace, in frames: how long a key is down, the wait after it, and the time
-between a modifier and what goes with it. LisaWrite, the Workshop's editor and
-the shell of Xenix lose no key with half of these.
+between a modifier and what goes with it.
+
+That is as fast as it goes. LisaWrite stops for a moment now and then, longer
+as the document grows, so on the Lisa OS a key waits until the ones before have
+been read, for patienceFrames at most: something may be asking a question, that
+nobody will answer with a key. That is not only for speed. After some 25,000
+characters typed on a sheet, LisaWrite drops what is typed while it is stopped,
+also at the pace of a person: one or two characters this way, and nine typing
+ahead. On a system that doesn't tell, the pace is all there is.
 */
 const (
 	keyFrames      = 2
 	gapFrames      = 2
 	modifierFrames = 1
+	waitingKeys    = 1
+	patienceFrames = 600
 )
 
 // event is a key going down or up, and the frames to wait after it
@@ -43,6 +54,9 @@ type Typist struct {
 	events []event
 	wait   int
 	held   []uint8
+
+	// patience is the frames left to wait for the keys before
+	patience int
 }
 
 /*
@@ -50,7 +64,7 @@ New is a typist for a text, on a keyboard of -keyboard. The characters no key
 types are left out, and returned, each once.
 */
 func New(k Keyboard, layout string, text string) (*Typist, []rune) {
-	t := &Typist{k: k, layout: layout}
+	t := &Typist{k: k, layout: layout, patience: patienceFrames}
 	var missing []rune
 	seen := map[rune]bool{}
 	for _, r := range newLines.Replace(text) {
@@ -114,6 +128,11 @@ func (t *Typist) Frame() {
 		if len(t.text) == 0 {
 			return
 		}
+		if waiting, ok := t.k.KeysWaiting(); ok && waiting >= waitingKeys && t.patience > 0 {
+			t.patience--
+			return
+		}
+		t.patience = patienceFrames
 		chords, _ := lisalayout.Typing(t.layout, t.text[0])
 		t.text = t.text[1:]
 		for _, chord := range chords {

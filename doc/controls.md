@@ -56,6 +56,8 @@ plain ones on a keyboard that lacks them, and the terminal says which other
 characters no key types: they are left out. Meanwhile the emulator runs at full
 speed, unless `-noaccel`, the keyboard of the computer does nothing, and Alpha
 Lock is let go. It doesn't use the Clipboard of the Office System.
+After some 25,000 characters typed on the same document, LisaWrite loses one now
+and then: paste a very long text in parts, on several documents.
 Outside the Office System, the characters typed with Option, such as accented
 letters or curly quotes, can come out as others.
 

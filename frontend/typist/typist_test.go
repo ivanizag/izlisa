@@ -12,6 +12,19 @@ import (
 type recorder struct {
 	keys []string
 	down map[uint8]bool
+	// waiting are the keys not read yet, one read every slow frames, or
+	// never if it is negative; 0 is a system that doesn't tell
+	waiting, slow, frames int
+	most                  int
+}
+
+func (r *recorder) KeysWaiting() (int, bool) { return r.waiting, r.slow != 0 }
+
+func (r *recorder) frame() {
+	r.frames++
+	if r.slow > 0 && r.frames%r.slow == 0 && r.waiting > 0 {
+		r.waiting--
+	}
 }
 
 func (r *recorder) KeyEvent(code uint8, down bool) {
@@ -30,6 +43,10 @@ func (r *recorder) KeyEvent(code uint8, down bool) {
 		}
 	}
 	r.keys = append(r.keys, sign+name)
+	if down && r.slow != 0 {
+		r.waiting++
+		r.most = max(r.most, r.waiting)
+	}
 }
 
 func typeAll(t *testing.T, ty *Typist) int {
@@ -39,6 +56,7 @@ func typeAll(t *testing.T, ty *Typist) int {
 			return frames
 		}
 		ty.Frame()
+		ty.k.(*recorder).frame()
 	}
 	t.Fatal("the typist never ends")
 	return 0
@@ -68,6 +86,20 @@ func TestPace(t *testing.T) {
 	ty, _ := New(&recorder{}, "us", "aaaaaaaaaa")
 	if got, want := typeAll(t, ty), 10*(keyFrames+gapFrames); got != want {
 		t.Errorf("%v frames, want %v", got, want)
+	}
+}
+
+// A Lisa that falls behind is waited for, but not for ever
+func TestWaits(t *testing.T) {
+	r := &recorder{slow: 20}
+	ty, _ := New(r, "us", strings.Repeat("a", 100))
+	typeAll(t, ty)
+	if r.most > waitingKeys {
+		t.Errorf("%v keys waiting", r.most)
+	}
+	ty, _ = New(&recorder{slow: -1}, "us", strings.Repeat("a", waitingKeys+2))
+	if got := typeAll(t, ty); got < 2*patienceFrames || got > 3*patienceFrames {
+		t.Errorf("%v frames for a Lisa that hangs", got)
 	}
 }
 
