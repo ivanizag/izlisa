@@ -89,6 +89,7 @@ go run ./frontend/praminfo izlisa_pram.bin lisa.image disk.dc42
 ```
 lisa.image
 In the volume header of the hard disk "AOS 3.0", block 46.
+On the Desktop it is "Disk".
 Formatted on the Lisa 12345678 ($007BB26E), izlisa's by default.
 The copy the Lisa OS keeps, of the Lisa 12345678 ($007BB26E), izlisa's by default.
 Valid: the checksum and the version are right.
@@ -109,7 +110,12 @@ Valid: the checksum and the version are right.
     ...
 ```
 
-For a disk it also tells the serial numbers it carries: of the Lisa that
+For a disk it also tells its name on the Desktop, as under its icon. The name
+in the volume header is another one, "AOS 3.0" on every disk the Desktop
+initializes. A disk the Office System has not used, such as the Workshop's
+diskettes, has no name on the Desktop.
+
+It also tells the serial numbers it carries: of the Lisa that
 formatted it, of the Lisa its copy of the memory is of, and of the Lisa each
 file protected against copying opens on. The tools of the Office System are
 protected so: the file of a tool on its diskette, such as `{T3}obj` for
