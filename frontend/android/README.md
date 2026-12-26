@@ -7,13 +7,15 @@ its own screen, keyboard and list of disks. It needs Android 11 or newer and a
 ## The Lisas
 
 The application opens on the list of your Lisas. With no hard disk yet, it
-offers two ways to begin:
+offers three ways to begin:
 
 - *The Office System, ready to use* downloads a hard disk with it installed,
   and turns on a Lisa 2/5 with it.
 - *Install the Office System* downloads its diskettes and turns on a Lisa with
   a blank hard disk and the first of them, to
   [install it](../../doc/activities/installing.md) as its owner did in 1984.
+- *A Macintosh XL with MacWorks* downloads its two diskettes and starts up to the
+  Finder. It stays there until you have a Macintosh XL.
 
 *New Lisa* adds more. **Tap one to turn it on**; the button at its right opens
 its settings. They are to the application what the
@@ -24,7 +26,7 @@ keeps its own:
 |---|---|
 | Name, model and memory | a Lisa 2/5, a Lisa 2/10 or a Macintosh XL, with 512K to 2 MB |
 | Keyboard | the one of each country |
-| Diskette drive | the diskette that is in when it is turned on |
+| Diskette drive | the diskette that is in when it is turned on, and the next, which goes in when that one is ejected |
 | Hard disks | up to seven. The first is the ProFile of the 2/5 or the Widget of the others, and the rest are ProFiles on cards |
 | Full speed | as fast as the telephone can, instead of the real speed |
 | Printer | an ImageWriter on the serial port B, whose pages are saved as pictures |
@@ -34,8 +36,11 @@ keeps its own:
 What you change is saved as you change it. If that Lisa is on, it is used when
 it restarts, and the application offers to do that as you leave.
 
-One Lisa is on at a time. Leaving the application, or going back to the list,
-stops it where it is, and it goes on when you return, **even if Android has
+One Lisa runs at a time, but several can be started: opening another leaves the
+one before where it was. Two that share a disk can not both be, for only one can
+have it, and the application asks what to do.
+
+Leaving the application, or going back to the list, stops a Lisa where it is, and it goes on when you return, **even if Android has
 ended the application meanwhile**, or the telephone has been off: the list says
 *Where you left it*. That holds while nothing of it changes. With other
 settings, with a disk written by another Lisa, or after updating the application

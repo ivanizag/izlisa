@@ -105,8 +105,25 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
             .show()
     }
 
-    /** Goes to a Lisa, turning off the one that is on if it is another. */
+    /**
+     * Goes to a Lisa. The one that is on, if it is another, is left where it
+     * is, unless they share a disk: only one of them can have it.
+     */
     fun open(setup: Setup, gone: () -> Unit = {}) {
+        val other = Emulator.asleepWithDisksOf(setup).firstOrNull()
+        if (other != null && Emulator.running?.id != setup.id) {
+            AlertDialog.Builder(this)
+                .setTitle(getString(R.string.shares_disk, setup.name, other.name))
+                .setMessage(getString(R.string.shares_asleep, other.name))
+                .setPositiveButton(R.string.go_to_other) { _, _ -> open(other, gone) }
+                .setNeutralButton(R.string.pull_plug) { _, _ ->
+                    Emulator.forgetState(other)
+                    open(setup, gone)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return
+        }
         val go = {
             if (!isDestroyed) {
                 startActivity(MachineActivity.intent(this, setup))
@@ -121,7 +138,10 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
                 Emulator.stop()
                 go()
             }
-            else -> askToTurnOff(then = go)
+            Emulator.isShuttingDown -> onMessage(getString(R.string.still_switching_off, on.name))
+            Emulator.sharesWithRunning(setup) ->
+                askToTurnOff(getString(R.string.shares_disk_on, setup.name, on.name), go)
+            else -> if (Emulator.putAside()) go()
         }
     }
 
@@ -204,9 +224,13 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
      * Chooses a disk of those that fit somewhere, or adds or makes another one
      * for it. The ones that are somewhere already are shown, with where that
      * is, but can not be chosen: a list without them looks like they are lost.
+     *
+     * All the software is there to download, whatever this is for: elsewhere
+     * takes the disks that go in another place, if there is one for them.
      */
     fun chooseDisk(
-        title: Int, diskettes: Boolean, model: Model, placeOf: (Disk) -> Int?, chosen: (Disk) -> Unit,
+        title: Int, diskettes: Boolean, model: Model, placeOf: (Disk) -> Int?,
+        elsewhere: ((List<Disk>) -> Unit)? = null, chosen: (Disk) -> Unit,
     ) {
         val all = Emulator.disks().filter { it.isDiskette == diskettes }
         val whyNot = { disk: Disk -> placeOf(disk) ?: if (disk.fits(model)) null else R.string.not_for_model }
@@ -215,8 +239,10 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
             val right = added.filter { it.isDiskette == diskettes && it.fits(model) }
             when {
                 right.size == 1 -> chosen(right[0])
-                right.isEmpty() && added.isNotEmpty() -> onMessage(getString(R.string.added_others))
-                added.isNotEmpty() -> chooseDisk(title, diskettes, model, placeOf, chosen)
+                right.isNotEmpty() -> chooseDisk(title, diskettes, model, placeOf, elsewhere, chosen)
+                added.isEmpty() -> {}
+                elsewhere != null && added.all { it.fits(model) } -> elsewhere(added)
+                else -> onMessage(getString(R.string.added_others))
             }
         }
 
@@ -239,12 +265,15 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
             }
         }) { _, i ->
             lines[i]?.let(chosen)
-                ?: chooseSoftware(diskettes, model, ::added)
+                ?: chooseSoftware(diskettes.takeIf { elsewhere == null }, model, ::added)
         }
         dialog.show()
     }
 
-    /** The software there is to download, and what comes of the one chosen. */
+    /**
+     * The software there is to download, and what comes of the one chosen. With
+     * a place for one kind of disk only, the others are in grey.
+     */
     fun chooseSoftware(diskettes: Boolean?, model: Model?, added: (List<Disk>) -> Unit) {
         val here = Emulator.disks().map { it.name }.toSet()
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -253,7 +282,7 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
             .setView(ScrollView(this).apply { addView(list) })
             .setNegativeButton(R.string.cancel, null)
             .create()
-        for ((group, some) in Software.all.filter { diskettes == null || it.isDiskette == diskettes }.groupBy { it.group }) {
+        for ((group, some) in Software.all.groupBy { it.group }) {
             list.heading(group)
             // A heading is made for a page, which has margins of its own
             list.getChildAt(list.childCount - 1).setPadding(dp(16), dp(16), dp(16), dp(4))
@@ -261,6 +290,8 @@ abstract class DeskActivity : Activity(), Emulator.Listener {
                 val whyNot = when {
                     here.containsAll(software.disks) -> R.string.here_already
                     model != null && !software.fits(model) -> R.string.not_for_model
+                    diskettes == true && !software.isDiskette -> R.string.is_hard_disk
+                    diskettes == false && software.isDiskette -> R.string.is_diskette
                     else -> null
                 }
                 val get = {

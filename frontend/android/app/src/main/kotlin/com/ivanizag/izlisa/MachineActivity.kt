@@ -453,8 +453,12 @@ class MachineActivity : DeskActivity() {
             dialog.dismiss()
             Emulator.running?.let { on ->
                 chooseDisk(R.string.insert, true, on.model, {
-                    if (it.file.path == Emulator.machine?.diskette()) R.string.in_drive else null
-                }, ::insert)
+                    when {
+                        it.file.path == Emulator.machine?.diskette() -> R.string.in_drive
+                        Emulator.asleepWith(it).isNotEmpty() -> R.string.asleep_explained
+                        else -> null
+                    }
+                }, chosen = ::insert)
             }
         }
         row(

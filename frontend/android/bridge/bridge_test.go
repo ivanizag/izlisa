@@ -209,6 +209,7 @@ func TestOfficeSystem(t *testing.T) {
 	t.Logf("suspended in %v", time.Since(start))
 	left := make([]byte, len(m.pixels))
 	m.ReadScreen(left)
+	must(t, m.PutAside())
 	start = time.Now()
 	again, err := s.Start()
 	must(t, err)
@@ -379,4 +380,53 @@ func TestParameterMemory(t *testing.T) {
 	expect(`"State":"valid"`)
 	expect(`{"Name":"Start up from","Value":"2, the ProFile`)
 	expect(`{"Name":"Contrast","Value":"8,`)
+}
+
+func TestForgetDamagedPram(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "pram.bin")
+	must(t, forgetDamagedPram(filename))
+	must(t, os.WriteFile(filename, make([]byte, pramSize), 0644))
+	must(t, forgetDamagedPram(filename))
+	if _, err := os.Stat(filename); err != nil {
+		t.Error("a good one is gone")
+	}
+	must(t, os.WriteFile(filename, nil, 0644))
+	must(t, forgetDamagedPram(filename))
+	if _, err := os.Stat(filename); err == nil {
+		t.Error("a damaged one is still there")
+	}
+}
+
+// TestMacWorks starts it with its System after it, and nobody there, and goes on
+// in another run before the System is in
+func TestMacWorks(t *testing.T) {
+	folder := t.TempDir()
+	must(t, SetUp(folder, "Europe/Madrid"))
+	t.Chdir(folder)
+	s := NewSetup()
+	s.Model = izlisa.ModelXL
+	s.Diskette = cached(t, folder, "MacWorksXL_3.0_May1985.dc42")
+	s.NextDiskette = cached(t, folder, "MacWorksXL_Sys_Disk.dc42")
+	cached(t, folder, izlisa.DefaultRomFile3A)
+	s.PramFile = filepath.Join(folder, "pram.bin")
+	s.StateFile = filepath.Join(folder, "state.bin")
+	m, err := s.Start()
+	must(t, err)
+	if m.Diskette() != s.Diskette || !m.Uses(s.NextDiskette) {
+		t.Error("the diskettes are not the ones it was given")
+	}
+	must(t, m.PutAside())
+	m, err = s.Start()
+	must(t, err)
+	defer m.Stop()
+	if !m.WentOn() {
+		t.Fatal(m.StartNote())
+	}
+	m.SetFullSpeed(true)
+	m.Resume()
+	for end := time.Now().Add(20 * time.Second); m.Diskette() != s.NextDiskette; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("the System is not in, but %q", m.Diskette())
+		}
+	}
 }

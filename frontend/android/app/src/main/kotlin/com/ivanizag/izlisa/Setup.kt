@@ -53,6 +53,8 @@ data class Setup(
     val model: Model,
     val ramKb: Int = 1024,
     val diskette: String = "",
+    /** The one that goes in when that is ejected. */
+    val nextDiskette: String = "",
     val hardDisks: List<String> = emptyList(),
     val printer: Boolean = true,
     val keyboard: String = "us",
@@ -67,12 +69,13 @@ data class Setup(
 
     fun with(file: String, renamed: String?) = copy(
         diskette = if (diskette == file) renamed.orEmpty() else diskette,
+        nextDiskette = if (nextDiskette == file) renamed.orEmpty() else nextDiskette,
         hardDisks = hardDisks.mapNotNull { if (it == file) renamed else it },
     )
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("model", model.option).put("ram", ramKb)
-        .put("diskette", diskette).put("hardDisks", JSONArray(hardDisks))
+        .put("diskette", diskette).put("nextDiskette", nextDiskette).put("hardDisks", JSONArray(hardDisks))
         .put("printer", printer).put("keyboard", keyboard).put("serial", serial)
         .put("fullSpeed", isFullSpeed)
 
@@ -90,6 +93,7 @@ data class Setup(
                 model = Model.of(json.optString("model")),
                 ramKb = json.optInt("ram").takeIf { it in memories } ?: 1024,
                 diskette = json.optString("diskette"),
+                nextDiskette = json.optString("nextDiskette"),
                 hardDisks = List(hardDisks.length(), hardDisks::getString).take(MAX_HARD_DISKS),
                 printer = json.optBoolean("printer", true),
                 keyboard = json.optString("keyboard", "us"),
@@ -125,7 +129,7 @@ class Setups(private val settings: SharedPreferences) {
         save()
     }
 
-    fun using(file: String) = setups.filter { file == it.diskette || file in it.hardDisks }
+    fun using(file: String) = setups.filter { file == it.diskette || file == it.nextDiskette || file in it.hardDisks }
 
     /** A name that no other has, by adding a number to it. */
     fun freeName(name: String): String = generateSequence(1) { it + 1 }

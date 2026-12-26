@@ -29,6 +29,10 @@ type Setup struct {
 	Diskette  string
 	HardDisks string
 
+	// NextDiskette goes in when Diskette is ejected, as the System of the
+	// Macintosh does after MacWorks. A path, or nothing
+	NextDiskette string
+
 	// Printer is an ImageWriter on the serial port B, which leaves its pages
 	// in the folder given to SetUp
 	Printer bool
@@ -81,6 +85,9 @@ func (s *Setup) configuration() (*izlisa.Configuration, error) {
 	}
 	if s.Diskette != "" {
 		config.Diskettes = []string{s.Diskette}
+		if s.NextDiskette != "" {
+			config.Diskettes = append(config.Diskettes, s.NextDiskette)
+		}
 	}
 	if err := config.AddFiles(lines(s.HardDisks)); err != nil {
 		return nil, err
@@ -94,6 +101,9 @@ time, so it can take a while and is not to be called on the thread of the
 screen.
 */
 func (s *Setup) Start() (*Machine, error) {
+	if err := forgetDamagedPram(s.PramFile); err != nil {
+		return nil, err
+	}
 	note := ""
 	if s.StateFile != "" {
 		if _, err := os.Stat(s.StateFile); err == nil {
@@ -101,6 +111,7 @@ func (s *Setup) Start() (*Machine, error) {
 			if err == nil {
 				m := newMachine(lisa, lines(s.HardDisks))
 				m.stateFile = s.StateFile
+				m.next = s.NextDiskette
 				m.wentOn = true
 				return m, nil
 			}
@@ -132,6 +143,7 @@ func (s *Setup) Start() (*Machine, error) {
 	}
 	m := newMachine(lisa, lines(s.HardDisks))
 	m.stateFile = s.StateFile
+	m.next = s.NextDiskette
 	m.startNote = note
 	return m, nil
 }
@@ -151,6 +163,19 @@ func (s *Setup) goOn() (*izlisa.Lisa, error) {
 	}
 	return lisa, nil
 }
+
+// forgetDamagedPram deletes a parameter memory cut short, which would not let
+// the Lisa start: the telephone may have run out of battery as it was written
+func forgetDamagedPram(filename string) error {
+	info, err := os.Stat(filename)
+	if err != nil || info.Size() == pramSize {
+		return nil
+	}
+	return os.Remove(filename)
+}
+
+// pramSize is that of the files of izlisa for it
+const pramSize = 80
 
 /*
 forgetMissingStartup deletes the parameter memory if it says to start from a

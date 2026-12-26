@@ -124,6 +124,8 @@ object Emulator {
         setups = Setups(settings)
         // What an import that was cut short left
         incoming().deleteRecursively()
+        // And a disk that was being written: the one before is still there
+        listOf(library, folder).flatMap { it.listFiles().orEmpty().toList() }.filter { it.extension == "part" }.forEach { it.delete() }
         Bridge.setUp(folder.path, TimeZone.getDefault().id)
 
         printed = File(folder, "pages").apply { mkdirs() }
@@ -157,6 +159,7 @@ object Emulator {
             model = setup.model.option
             ramKb = setup.ramKb.toLong()
             diskette = files[setup.diskette]?.file?.path.orEmpty()
+            nextDiskette = files[setup.nextDiskette]?.file?.path.orEmpty()
             hardDisks = setup.hardDisks.mapNotNull { files[it]?.file?.path }.joinToString("\n")
             printer = setup.printer
             keyboard = setup.keyboard
@@ -191,12 +194,66 @@ object Emulator {
      */
     fun isAsleep(setup: Setup) = running?.id != setup.id && File(folder, setup.stateFile).exists()
 
+    /** The disks a Lisa has, or will have when it is started or goes on. */
+    private fun disksOf(setup: Setup): Set<String> {
+        val own = (setup.hardDisks + setup.diskette + setup.nextDiskette).filter { it.isNotEmpty() }.toSet()
+        val on = machine
+        return when {
+            running?.id == setup.id && on != null ->
+                (running!!.hardDisks + running!!.nextDiskette + File(on.diskette()).name)
+                    .filter { it.isNotEmpty() }.toSet()
+            isAsleep(setup) -> settings.getStringSet(heldBy(setup), null) ?: own
+            else -> own
+        }
+    }
+
+    /** The diskette in the drive may be another than the one of its settings. */
+    private fun heldBy(setup: Setup) = "held_${setup.id}"
+
+    /** Whether the one that is on has a disk of this other. */
+    fun sharesWithRunning(setup: Setup) =
+        running?.let { it.id != setup.id && disksOf(it).any(disksOf(setup)::contains) } == true
+
+    /**
+     * The ones asleep that have a disk of this one. They could not go on once
+     * it has written there: it is not the disk they know.
+     */
+    fun asleepWithDisksOf(setup: Setup): List<Setup> {
+        val disks = disksOf(setup)
+        return setups.all.filter { it.id != setup.id && isAsleep(it) && disksOf(it).any(disks::contains) }
+    }
+
+    fun asleepWith(disk: Disk) = setups.all.filter { isAsleep(it) && disk.id in disksOf(it) }
+
+    /**
+     * Leaves the one that is on where it is, for another to be on. It says
+     * whether it could: if not, it is still on.
+     */
+    fun putAside(): Boolean {
+        val on = machine ?: return false
+        if (isStarting || isShuttingDown) return false
+        suspend()
+        try {
+            on.putAside()
+        } catch (e: Exception) {
+            Log.e("izlisa", "it could not be put aside", e)
+            listener?.onError(e.message ?: e.toString())
+            return false
+        }
+        machine = null
+        running = null
+        failure = null
+        listener?.onMachineChanged()
+        return true
+    }
+
     /** The parameter memory of one that is on is in it: the file is as it was left. */
     fun pram(setup: Setup) = File(folder, setup.pramFile)
 
     /** Pulls the plug of one that is asleep. */
     fun forgetState(setup: Setup) {
         File(folder, setup.stateFile).delete()
+        settings.edit().remove(heldBy(setup)).apply()
         listener?.onMachineChanged()
     }
 
@@ -308,7 +365,9 @@ object Emulator {
         sound?.stop()
         sound = null
         try {
-            machine?.suspend()
+            val on = machine ?: return
+            running?.let { settings.edit().putStringSet(heldBy(it), disksOf(it)).apply() }
+            on.suspend()
         } catch (e: Exception) {
             Log.e("izlisa", "the disks could not be written", e)
             listener?.onError(e.message ?: e.toString())
@@ -336,7 +395,7 @@ object Emulator {
 
     /** Whether the machine that is on has it, and so can not lose it. */
     fun isInUse(disk: Disk) = machine?.uses(disk.file.path) == true ||
-        isStarting && running?.let { disk.id == it.diskette || disk.id in it.hardDisks } == true
+        isStarting && running?.let { disk.id == it.diskette || disk.id == it.nextDiskette || disk.id in it.hardDisks } == true
 
     fun delete(disk: Disk) {
         disk.file.delete()

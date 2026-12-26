@@ -78,6 +78,7 @@ type remote struct {
 const (
 	groupOffice      = "The Office System"
 	groupProgramming = "Programming"
+	groupMac         = "The Macintosh XL"
 	groupOthers      = "Other systems"
 	groupMachine     = "The machine"
 )
@@ -107,11 +108,13 @@ func file(name string, sha256 string) remote {
 
 // ReadyOffice is the name of the hard disk that starts with no more to do, and
 // OfficeDiskettes that of the diskettes of the system, whose first is
-// OfficeInstaller
+// OfficeInstaller. MacWorks is for the Macintosh XL, on a diskette and its
+// System on another
 const (
 	ReadyOffice     = "Office System with EhBASIC"
 	OfficeDiskettes = "Office System 3.1 and its tools"
 	OfficeInstaller = "Office System 1"
+	MacWorks        = "MacWorks XL"
 )
 
 var catalogue = []software{
@@ -193,12 +196,12 @@ var catalogue = []software{
 		file("disk05.dc42", "29384aae23ae0d82651c6e4923b47de113fb1143678d90e7ed721648224fc599"),
 		file("disk06.dc42", "7932e53bfdafbd26c780cf4a748ada267c4ab63ab18f4e8e56bffcbff95e3a7e"),
 		file("disk07.dc42", "53020eae39ed1b8d586aad357e5b363707f6236f00e482b6a680959ec82003c7")),
-	forMac(diskettes(groupOthers, "MacWorks XL", "What makes a Macintosh of the Macintosh XL. Its System diskette goes in after it",
+	forMac(diskettes(groupMac, MacWorks, "What makes a Macintosh of the Macintosh XL. Its System diskette goes in after it",
 		"macintosh-xl", "macworks_xl/",
 		file("MacWorksXL_3.0_May1985.dc42", "9634e6a5f681a426708cf03df3f2c47c17c179fbe38d6228dab0d5f62c57f992"),
 		file("MacWorksXL_Sys_Disk.dc42", "ae226187107e7f6d66d5d7e1f4e58d8fba71660d82048311c5f2d18802eb8c50"))),
 	forMac(software{
-		Name: "MacPaint 1.5", Group: groupOthers, Activity: "macpaint",
+		Name: "MacPaint 1.5", Group: groupMac, Activity: "macpaint",
 		About: "For the Macintosh XL, with MacWorks",
 		Disks: []string{"MacPaint 1.5"}, IsDiskette: true, SizeKb: 400,
 		Source: "The Internet Archive", SourceURL: "https://archive.org/details/mac_Paint_2", DownloadKb: 400,

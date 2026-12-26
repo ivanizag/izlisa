@@ -47,7 +47,8 @@ class HomeActivity : DeskActivity() {
 
     private fun LinearLayout.showSetups() {
         val disks = Emulator.disks().associateBy { it.id }
-        if (disks.values.none { !it.isDiskette }) showBeginning()
+        val isNew = disks.values.none { !it.isDiskette }
+        if (isNew) showBeginning()
         for (setup in Emulator.setups.all) card(topMargin = 16) {
             val isOn = Emulator.running?.id == setup.id
             val settings = iconButton(R.drawable.ic_settings, getString(R.string.settings_of, setup.name)) {
@@ -78,6 +79,7 @@ class HomeActivity : DeskActivity() {
             ) { open(setup) }
         }
         buttons(textButton(getString(R.string.new_lisa), false) { newSetup() })
+        if (!isNew && Emulator.setups.all.none { it.model.isMac }) card(topMargin = 16) { showMacintosh() }
         if (Emulator.setups.all.any { !Emulator.hasRom(it.model) }) note(getString(R.string.first_time))
         showAbout()
     }
@@ -99,8 +101,29 @@ class HomeActivity : DeskActivity() {
                     }
                 }
             }
+            showMacintosh()
         }
     }
+
+    /**
+     * With no hard disk its ROM has nothing to ask, and with the System after
+     * MacWorks it gets to the Finder by itself.
+     */
+    private fun LinearLayout.showMacintosh() =
+        row(getString(R.string.begin_mac), getString(R.string.begin_mac_about), R.drawable.ic_download) {
+            fun begin(disks: List<Disk>) {
+                val setup = Setup.new(Emulator.setups.freeName(Model.XL.label), Model.XL)
+                    .copy(diskette = disks[0].id, nextDiskette = disks[1].id)
+                Emulator.setups.put(setup)
+                onMachineChanged()
+                open(setup)
+            }
+            val software = Software.all.first { it.name == Bridge.MacWorks }
+            // They may be here already
+            val here = Emulator.disks().associateBy { it.name }
+            val disks = software.disks.mapNotNull(here::get)
+            if (disks.size == software.disks.size) begin(disks) else download(software, ::begin)
+        }
 
     /** The boot ROM looks at the hard disk first, and has to be told. */
     private fun explainInstalling(go: () -> Unit) {
@@ -212,7 +235,8 @@ class HomeActivity : DeskActivity() {
         val users = Emulator.setups.using(disk.id).joinToString(", ") { it.name }
         return disk.size + when {
             Emulator.isInUse(disk) -> " · " + getString(R.string.in_use_now)
-            Emulator.setups.using(disk.id).any(Emulator::isAsleep) -> " · " + getString(R.string.in_use_asleep, users)
+            Emulator.asleepWith(disk).isNotEmpty() ->
+                " · " + getString(R.string.in_use_asleep, Emulator.asleepWith(disk).joinToString(", ") { it.name })
             users.isNotEmpty() -> " · " + getString(R.string.used_by, users)
             else -> ""
         }
@@ -222,7 +246,7 @@ class HomeActivity : DeskActivity() {
         // The machine writes on its disks by the names it was given
         val busy = when {
             Emulator.isInUse(disk) -> R.string.in_use_explained
-            Emulator.setups.using(disk.id).any(Emulator::isAsleep) -> R.string.asleep_explained
+            Emulator.asleepWith(disk).isNotEmpty() -> R.string.asleep_explained
             else -> null
         }
         val software = Software.of(disk)

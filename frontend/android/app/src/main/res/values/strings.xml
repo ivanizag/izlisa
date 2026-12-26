@@ -23,6 +23,8 @@
     <string name="begin_ready">The Office System, ready to use</string>
     <string name="begin_ready_about">Downloads a hard disk of 10 MB with it installed, and turns on a Lisa with it</string>
     <string name="begin_install">Install the Office System</string>
+    <string name="begin_mac">A Macintosh XL with MacWorks</string>
+    <string name="begin_mac_about">Downloads its two diskettes, 1 MB, and turns on a Lisa made into a Macintosh, up to the Finder</string>
     <string name="begin_install_about">As its owner did in 1984: downloads 62 MB with its diskettes, and turns on a Lisa with a blank hard disk and the first one</string>
     <string name="read_how">Step by step</string>
     <string name="how_to_install">The hard disk is blank, so the Lisa stops with error 84. Press Apple-3, Startup From, and then Apple-2, the diskette.\n\nThe installer asks for the other diskettes as it ejects each one: put them in with the first button, Disks. It asks for the first one again at the end.</string>
@@ -56,6 +58,10 @@
     <string name="connected">connected already</string>
     <string name="downloading">Downloading %1$s</string>
     <string name="download_from">%1$s, from %2$s</string>
+    <string name="is_hard_disk">a hard disk, to be added in the settings</string>
+    <string name="is_diskette">a diskette, for the drive</string>
+    <string name="put_in_drive">%1$s is in the diskette drive</string>
+    <string name="put_as_hard_disk">%1$s is connected as a hard disk</string>
     <string name="download_software">Download software…</string>
     <string name="software">Software to download</string>
     <string name="here_already">in your disks</string>
@@ -107,6 +113,8 @@
     <string name="memory">Memory</string>
     <string name="drive">Diskette drive</string>
     <string name="empty">Empty</string>
+    <string name="next_diskette">Next diskette</string>
+    <string name="next_diskette_about">None. It goes in when the first one is ejected</string>
     <string name="change_diskette">Change the diskette…</string>
     <string name="take_out">Take it out</string>
     <string name="disk_missing">This disk is not here any more</string>
@@ -196,6 +204,13 @@
     <string name="pull_plug_message">It starts afresh the next time, and what was not saved is lost. To turn it off as it should be, open it first.</string>
     <string name="in_use_asleep">in %1$s, where you left it</string>
     <string name="asleep_explained">The Lisa it is in is where you left it: turn it off first</string>
+
+    <!-- Several of them -->
+    <string name="still_switching_off">%1$s is switching off</string>
+    <string name="shares_disk">%1$s shares a disk with %2$s</string>
+    <string name="shares_asleep">%1$s is where you left it, and only one of them can have the disk. Go to it to turn it off as it should be, or pull its plug: it starts afresh the next time, and what was not saved is lost.</string>
+    <string name="shares_disk_on">%1$s shares a disk with %2$s. Turn off %2$s?</string>
+    <string name="go_to_other">Go to it</string>
 
     <!-- What is on a disk -->
     <string name="contents">What is on it</string>

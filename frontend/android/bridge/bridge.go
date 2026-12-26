@@ -115,10 +115,10 @@ type Machine struct {
 
 	floppyLight, hardDiskLight light
 
-	// diskette is the image in the drive, if there is one, and hardDisks the
-	// others, which stay there until it is stopped
-	diskette  string
+	// hardDisks are the images of the hard disks, and next the diskette that goes
+	// in when the first is ejected, if there is one
 	hardDisks []string
+	next      string
 
 	keyboard      string
 	keys          []lisalayout.Key
@@ -158,7 +158,6 @@ func newMachine(lisa *izlisa.Lisa, hardDisks []string) *Machine {
 		keys:      lisalayout.ForKeyboard(lisa.Keyboard()),
 		stream:    audio.NewStream(izlisa.SoundSampleRateHz, SampleRate, soundQueueSamples),
 	}
-	m.diskette = lisa.DisketteFile()
 	m.wake = sync.NewCond(&m.mutex)
 	m.width, m.height = lisa.ScreenSize()
 	m.pixels = make([]uint8, m.width*m.height*4)
@@ -237,16 +236,33 @@ func (m *Machine) do(action func()) {
 // Stop ends the machine, as pulling the plug does, with its disks written
 // back and the page in the printer finished
 func (m *Machine) Stop() error {
+	if !m.end() {
+		return nil
+	}
+	return errors.Join(m.lisa.Close(), m.forgetState())
+}
+
+// PutAside suspends the machine and lets go of it, for another to be started:
+// the next Start of its setup goes on from there. If it can not be saved it is
+// left as it is.
+func (m *Machine) PutAside() error {
+	if err := m.Suspend(); err != nil {
+		return err
+	}
+	// All is written by now, and a page half printed goes on in the state
+	m.end()
+	return nil
+}
+
+// end stops running the machine for good, and tells whether it was still on
+func (m *Machine) end() bool {
 	m.mutex.Lock()
 	wasOn := !m.ended
 	m.ended = true
 	m.wake.Broadcast()
 	m.mutex.Unlock()
 	<-m.stopped
-	if !wasOn {
-		return nil
-	}
-	return errors.Join(m.lisa.Close(), m.forgetState())
+	return wasOn
 }
 
 func (m *Machine) forgetState() error {
@@ -542,10 +558,7 @@ func (m *Machine) Copy() (string, error) {
 func (m *Machine) Diskette() string {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
-	if !m.lisa.HasDiskette() {
-		m.diskette = ""
-	}
-	return m.diskette
+	return m.lisa.DisketteFile()
 }
 
 // Uses tells whether an image is a hard disk of the Lisa or is in its drive,
@@ -556,7 +569,7 @@ func (m *Machine) Uses(filename string) bool {
 			return true
 		}
 	}
-	return m.Diskette() == filename
+	return m.Diskette() == filename || m.next == filename && filename != ""
 }
 
 // Insert puts a diskette in the drive, which has to be empty: the Lisa has no
@@ -573,9 +586,7 @@ func (m *Machine) Insert(filename string) error {
 		return fmt.Errorf("%v is not a diskette", filepath.Base(filename))
 	}
 	m.do(func() {
-		if err = m.lisa.InsertDiskette(filename); err == nil {
-			m.diskette = filename
-		}
+		err = m.lisa.InsertDiskette(filename)
 	})
 	return err
 }

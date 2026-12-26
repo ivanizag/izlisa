@@ -206,7 +206,18 @@ class SetupActivity : DeskActivity() {
                 if (setup.diskette.isEmpty()) fillDrive(setup)
                 else menu(inDrive?.name ?: setup.diskette, listOf(
                     Action(R.string.change_diskette) { fillDrive(setup) },
-                    Action(R.string.take_out) { change(setup.copy(diskette = "")) },
+                    Action(R.string.take_out) { change(setup.copy(diskette = "", nextDiskette = "")) },
+                ))
+            }
+            if (setup.diskette.isNotEmpty()) row(
+                getString(R.string.next_diskette),
+                disks[setup.nextDiskette]?.name ?: getString(R.string.next_diskette_about),
+                R.drawable.ic_disks,
+            ) {
+                if (setup.nextDiskette.isEmpty()) fillNext(setup)
+                else menu(disks[setup.nextDiskette]?.name ?: setup.nextDiskette, listOf(
+                    Action(R.string.change_diskette) { fillNext(setup) },
+                    Action(R.string.take_out) { change(setup.copy(nextDiskette = "")) },
                 ))
             }
             for ((at, file) in setup.hardDisks.withIndex()) {
@@ -229,6 +240,7 @@ class SetupActivity : DeskActivity() {
                 chooseDisk(
                     R.string.add_hard_disk, false, model,
                     { if (it.id in setup.hardDisks) R.string.connected else null },
+                    ::putElsewhere,
                 ) {
                     change(setup.copy(hardDisks = setup.hardDisks + it.id))
                 }
@@ -240,7 +252,27 @@ class SetupActivity : DeskActivity() {
     private fun fillDrive(setup: Setup) = chooseDisk(
         R.string.drive, true, setup.model,
         { if (it.id == setup.diskette) R.string.in_drive else null },
+        ::putElsewhere,
     ) { change(setup.copy(diskette = it.id)) }
+
+    /** Puts what was downloaded from the list of another place in its own. */
+    private fun putElsewhere(disks: List<Disk>) {
+        val setup = setup ?: return
+        val first = disks[0]
+        val changed = when {
+            first.isDiskette && setup.diskette.isEmpty() -> setup.copy(diskette = first.id)
+            !first.isDiskette && setup.hardDisks.size < Setup.MAX_HARD_DISKS ->
+                setup.copy(hardDisks = setup.hardDisks + first.id)
+            else -> return onMessage(getString(R.string.added_others))
+        }
+        change(changed)
+        onMessage(getString(if (first.isDiskette) R.string.put_in_drive else R.string.put_as_hard_disk, first.name))
+    }
+
+    private fun fillNext(setup: Setup) = chooseDisk(
+        R.string.next_diskette, true, setup.model,
+        { if (it.id == setup.diskette || it.id == setup.nextDiskette) R.string.in_drive else null },
+    ) { change(setup.copy(nextDiskette = it.id)) }
 
     private fun showHardDisk(setup: Setup, file: String, name: String) {
         val isFirst = file == setup.hardDisks.first()
