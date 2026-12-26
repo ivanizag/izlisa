@@ -91,6 +91,31 @@ const (
 	profileStateCount
 )
 
+// profileAction is something the drive does after an acknowledged reply
+type profileAction uint8
+
+const (
+	profileDoCommand    profileAction = iota // wait for a command
+	profileDoRead                            // read the block of the command
+	profileDoTakeData                        // take the data to write
+	profileDoWrite                           // write it on the block of the command
+	profileDoStatus                          // send a status of no errors
+	profileDoSendStatus                      // send the status there is
+	widgetDoRead                             // the block of a system read
+	widgetDoWrite                            // the block of a system write
+	widgetDoIdentity
+	widgetDoStatus
+	widgetDoSpareTable
+)
+
+// profileStep is an action, with the block and how many are left for the ones
+// of a system read or write. It is data, and no function, to be saved with the
+// rest of the state
+type profileStep struct {
+	action       profileAction
+	block, count int
+}
+
 type profile struct {
 	port  *parallelPort
 	image *blockImage
@@ -106,9 +131,9 @@ type profile struct {
 	// then is what the drive does once the reply is acknowledged and it has
 	// been busy, and next the reply when CMD next falls in profileSendData
 	// or profileSendStatus, with its own then
-	then     func()
+	then     profileStep
 	next     uint8
-	nextThen func()
+	nextThen profileStep
 
 	// command is the command; a Widget's can be longer, and the block to
 	// write of its system write follows it, into data
@@ -291,7 +316,7 @@ func (p *profile) cmdLowered() {
 	}
 }
 
-func (p *profile) replyWith(reply uint8, then func()) {
+func (p *profile) replyWith(reply uint8, then profileStep) {
 	p.reply = reply
 	p.then = then
 	p.state = profileHandshake
@@ -299,22 +324,41 @@ func (p *profile) replyWith(reply uint8, then func()) {
 
 // replyReady is the drive waiting for a command
 func (p *profile) replyReady() {
-	p.replyWith(profileReplyReady, func() {
+	p.replyWith(profileReplyReady, profileStep{action: profileDoCommand})
+}
+
+// do is what the acknowledged reply called for
+func (p *profile) do(step profileStep) {
+	switch step.action {
+	case profileDoCommand:
 		p.cmdLen = 0
 		p.dataLen = 0
 		p.state = profileGetCommand
-	})
+	case profileDoRead:
+		p.readBlock(p.block())
+		p.sendThenReady(profileSendData)
+	case profileDoTakeData:
+		p.dataLen = 0
+		p.state = profileGetData
+		p.next, p.nextThen = profileReplyWrite, profileStep{action: profileDoWrite}
+	case profileDoWrite:
+		p.writeBlock(p.block())
+		p.sendThenReady(profileSendStatus)
+	case profileDoStatus:
+		clear(p.buffer[:profileStatusSize])
+		p.sendThenReady(profileSendStatus)
+	case profileDoSendStatus:
+		p.sendThenReady(profileSendStatus)
+	default:
+		p.widgetDo(step)
+	}
 }
 
 // sendThenReady leaves what is in the buffer for the Lisa to read, the
 // status only or all of it, and the drive ready for a command after it
 func (p *profile) sendThenReady(state profileState) {
 	p.state = state
-	p.next, p.nextThen = profileReplyReady, func() {
-		p.cmdLen = 0
-		p.dataLen = 0
-		p.state = profileGetCommand
-	}
+	p.next, p.nextThen = profileReplyReady, profileStep{action: profileDoCommand}
 }
 
 // decode answers the command the Lisa has sent
@@ -325,24 +369,11 @@ func (p *profile) decode() {
 	}
 	switch p.command[0] {
 	case profileCmdRead:
-		p.replyWith(profileCmdRead+2, func() {
-			p.readBlock(p.block())
-			p.sendThenReady(profileSendData)
-		})
+		p.replyWith(profileCmdRead+2, profileStep{action: profileDoRead})
 	case profileCmdWrite, profileCmdWriteVerify:
-		p.replyWith(p.command[0]+2, func() {
-			p.dataLen = 0
-			p.state = profileGetData
-			p.next, p.nextThen = profileReplyWrite, func() {
-				p.writeBlock(p.block())
-				p.sendThenReady(profileSendStatus)
-			}
-		})
+		p.replyWith(p.command[0]+2, profileStep{action: profileDoTakeData})
 	default:
-		p.replyWith(p.command[0]+2, func() {
-			clear(p.buffer[:profileStatusSize])
-			p.sendThenReady(profileSendStatus)
-		})
+		p.replyWith(p.command[0]+2, profileStep{action: profileDoStatus})
 	}
 }
 
@@ -379,7 +410,7 @@ func (p *profile) tick() {
 	if p.state == profileBusy && p.port.lisa.cycles >= p.busyUntil {
 		// What the acknowledged reply called for
 		p.readAt = 0
-		p.then()
+		p.do(p.then)
 		p.port.update()
 	}
 }

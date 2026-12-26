@@ -22,15 +22,10 @@ var hwFixedKeys = map[uint32]uint8{0x45: 0x08, 0x46: 0x03, 0x48: 0x0d, 0x78: 0x0
 // KeysWaiting is how many keys the system has to read yet, if it is the Lisa
 // OS and it can be told now
 func (l *Lisa) KeysWaiting() (int, bool) {
-	for key, code := range hwFixedKeys {
-		if l.mm.Peek(hwKeyTable+key) != code {
-			return 0, false
-		}
+	if !l.hasKeyTable(hwKeyTable) {
+		return 0, false
 	}
-	word := func(address uint32) int {
-		return int(l.mm.Peek(address))<<8 | int(l.mm.Peek(address+1))
-	}
-	in, out := word(hwQueueIn), word(hwQueueOut)
+	in, out := l.peekWord(hwQueueIn), l.peekWord(hwQueueOut)
 	if in >= hwQueue || out >= hwQueue {
 		return 0, false
 	}

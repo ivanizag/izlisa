@@ -90,12 +90,25 @@ even from a day the year doesn't have: LisaTest checks that the day 366 of the
 year 15 goes to the day 1 of the year 0.
 */
 func (k *copsClock) now(cycles uint64) (int, int64) {
-	year, tenths := k.year, k.tenths
 	if !k.running || cycles <= k.at {
-		return year, tenths
+		return k.year, k.tenths
 	}
+	return clockAfter(k.year, k.tenths, int64((cycles-k.at)*10/CPUClockHz))
+}
+
+// advance moves the clock on by some tenths, if it runs
+func (k *copsClock) advance(tenths int64, cycles uint64) {
+	if k.running {
+		k.year, k.tenths = k.now(cycles)
+		k.at = cycles
+		k.year, k.tenths = clockAfter(k.year, k.tenths, tenths)
+	}
+}
+
+// clockAfter is what a clock says some tenths later
+func clockAfter(year int, tenths int64, later int64) (int, int64) {
 	day, time := tenths/tenthsPerDay, tenths%tenthsPerDay
-	time += int64((cycles - k.at) * 10 / CPUClockHz)
+	time += later
 	days := time / tenthsPerDay
 	time %= tenthsPerDay
 	for days > 0 {

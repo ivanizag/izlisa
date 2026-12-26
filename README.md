@@ -37,6 +37,9 @@ On macOS it can also be installed with homebrew:
 brew install ivanizag/tap/izlisa
 ```
 
+There is also an [application for Android](frontend/android/README.md), to be
+built from the source for now.
+
 ## Running it
 
 izlisa downloads the boot ROM the first time, and starts with a ProFile, a

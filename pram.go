@@ -77,7 +77,7 @@ func (f *floppyController) savePram() error {
 	if f.pram.filename == "" || bytes.Equal(current, f.pram.saved[:]) {
 		return nil
 	}
-	if err := os.WriteFile(f.pram.filename, current, 0644); err != nil {
+	if err := writeWholeData(f.pram.filename, current); err != nil {
 		return err
 	}
 	copy(f.pram.saved[:], current)

@@ -1,0 +1,86 @@
+package com.ivanizag.izlisa
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.LinearLayout
+import com.ivanizag.izlisa.bridge.Bridge
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** What is on a disk: the icons of the Desktop, and the files behind them. */
+class ContentsActivity : DeskActivity() {
+    private lateinit var page: Page
+    private val file by lazy { File(intent.getStringExtra(EXTRA_FILE).orEmpty()) }
+    private val contents by lazy { runCatching { JSONObject(Bridge.diskContents(file.path)) } }
+    private var showsFiles = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showsFiles = savedInstanceState?.getBoolean("files") ?: false
+        page = Page(this, file.nameWithoutExtension, ::finish)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("files", showsFiles)
+    }
+
+    override fun onMachineChanged() {
+        page.content.removeAllViews()
+        contents.onSuccess { page.content.show(it) }
+            .onFailure { page.content.note(it.message.orEmpty().replaceFirstChar(Char::uppercase)) }
+    }
+
+    private fun LinearLayout.show(disk: JSONObject) {
+        val name = disk.getString("name")
+        // The blocks are of 512 bytes
+        val space = getString(R.string.space, disk.getLong("free") / 2, disk.getLong("blocks") / 2)
+        note(if (name.isEmpty()) space else getString(R.string.on_the_desktop, name) + "\n" + space)
+
+        val icons = disk.getJSONArray("icons")
+        val files = disk.getJSONArray("files")
+        // The disks of the Workshop have files only
+        if (icons.length() > 0) {
+            fun tab(label: Int, isFiles: Boolean) = textButton(getString(label), showsFiles == isFiles) {
+                showsFiles = isFiles
+                onMachineChanged()
+            }.apply { isSelected = showsFiles == isFiles }
+            buttons(tab(R.string.icons, false), tab(R.string.files, true))
+        }
+        card(topMargin = 16) {
+            if (showsFiles || icons.length() == 0) showFiles(files) else showIcons(icons)
+        }
+    }
+
+    private fun LinearLayout.showIcons(icons: JSONArray) {
+        for (icon in icons.objects()) {
+            val size = icon.getLong("Blocks").takeIf { it > 0 }?.let { "${(it + 1) / 2}K" }
+            val detail = listOfNotNull(icon.getString("About"), size, icon.getString("Created").ifEmpty { null })
+            addView(rowView(icon.getString("Name"), detail.joinToString(" · ")).apply {
+                setPadding(paddingLeft + dp(20) * icon.getInt("Depth"), paddingTop, paddingRight, paddingBottom)
+            })
+        }
+    }
+
+    private fun LinearLayout.showFiles(files: JSONArray) {
+        for (file in files.objects()) {
+            val detail = listOfNotNull(
+                file.getString("Owner").ifEmpty { null },
+                getString(R.string.bytes, file.getLong("Size")),
+                file.getString("Modified").ifEmpty { null },
+            )
+            addView(rowView(file.getString("Name"), detail.joinToString(" · ")))
+        }
+    }
+
+    private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
+
+    companion object {
+        private const val EXTRA_FILE = "file"
+
+        fun intent(context: Context, disk: Disk): Intent =
+            Intent(context, ContentsActivity::class.java).putExtra(EXTRA_FILE, disk.file.path)
+    }
+}

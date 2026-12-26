@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">izlisa</string>
+
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="later">Later</string>
+    <string name="back">Back</string>
+    <string name="delete">Delete</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="rename">Rename</string>
+    <string name="name">Name</string>
+    <string name="create">Create</string>
+
+    <!-- Home -->
+    <string name="lisas">Lisas</string>
+    <string name="disks">Disks</string>
+    <string name="settings">Settings</string>
+    <string name="settings_of">Settings of %1$s</string>
+    <string name="new_lisa">New Lisa</string>
+    <string name="to_begin">To begin with</string>
+    <string name="begin_ready">The Office System, ready to use</string>
+    <string name="begin_ready_about">Downloads a hard disk of 10 MB with it installed, and turns on a Lisa with it</string>
+    <string name="begin_install">Install the Office System</string>
+    <string name="begin_mac">A Macintosh XL with MacWorks</string>
+    <string name="begin_mac_about">Downloads its two diskettes, 1 MB, and turns on a Lisa made into a Macintosh, up to the Finder</string>
+    <string name="begin_install_about">As its owner did in 1984: downloads 62 MB with its diskettes, and turns on a Lisa with a blank hard disk and the first one</string>
+    <string name="read_how">Step by step</string>
+    <string name="how_to_install">The hard disk is blank, so the Lisa stops with error 84. Press Apple-3, Startup From, and then Apple-2, the diskette.\n\nThe installer asks for the other diskettes as it ejects each one: put them in with the first button, Disks. It asks for the first one again at the end.</string>
+    <string name="first_time">The first time a Lisa is turned on, its boot ROM is downloaded from Bitsavers.</string>
+    <string name="is_on">On, and waiting for you</string>
+    <string name="no_disks">No disks</string>
+    <string name="still_starting">%1$s is still starting</string>
+
+    <!-- Models -->
+    <string name="model">Model</string>
+    <string name="about_25">1984. The one to choose, with a ProFile, the external hard disk</string>
+    <string name="about_210">1984. The hard disk, the Widget, is inside</string>
+    <string name="about_xl">1985. A Lisa 2/10 made into a Macintosh, with square pixels. It runs MacWorks, and nothing of the Lisa</string>
+    <string name="profile_of_25">ProFile</string>
+    <string name="widget">Widget, the hard disk inside</string>
+
+    <!-- Disks -->
+    <string name="diskettes">Diskettes</string>
+    <string name="hard_disks">Hard disks</string>
+    <string name="from_files">Add from Files</string>
+    <string name="new_disk">New disk</string>
+    <string name="new_disk_title">New empty disk</string>
+    <string name="untitled">Untitled</string>
+    <string name="size_400">Diskette, 400K</string>
+    <string name="size_5m">Hard disk, 5 MB</string>
+    <string name="size_10m">Hard disk, 10 MB</string>
+    <string name="about_disks">Add disk images, of the kinds .dc42, .image and .dsk, or zip and 7z archives with some in them. They are copied here for the Lisa to write on, and your files are not touched. Export a disk to have it back with what was saved on it. New disks are blank: the Lisa asks to initialize them.</string>
+    <string name="adding">Adding…</string>
+    <string name="added_others">Added to your disks, but there was none that fits here</string>
+    <string name="in_drive">in the drive</string>
+    <string name="connected">connected already</string>
+    <string name="downloading">Downloading %1$s</string>
+    <string name="download_from">%1$s, from %2$s</string>
+    <string name="is_hard_disk">a hard disk, to be added in the settings</string>
+    <string name="is_diskette">a diskette, for the drive</string>
+    <string name="put_in_drive">%1$s is in the diskette drive</string>
+    <string name="put_as_hard_disk">%1$s is connected as a hard disk</string>
+    <string name="download_software">Download software…</string>
+    <string name="software">Software to download</string>
+    <string name="here_already">in your disks</string>
+    <string name="actions_of">What to do with %1$s</string>
+    <string name="in_use_explained">In use: turn off the Lisa, or eject it, first</string>
+    <string name="not_for_model">for the Macintosh XL</string>
+    <string name="about_it">What to do with it</string>
+    <string name="about_it_page">Its page among the activities, step by step</string>
+    <string name="info">Where it comes from</string>
+    <string name="info_of">About %1$s</string>
+    <string name="no_info">It is not one of the downloads</string>
+    <string name="comes_from">Where it comes from</string>
+    <string name="what_it_is">What it is</string>
+    <string name="the_download">The download</string>
+    <string name="can_not_download">It can not be downloaded now: %1$s.</string>
+    <string name="download">Download</string>
+    <plurals name="diskettes_of">
+        <item quantity="one">A diskette of %2$s</item>
+        <item quantity="other">%1$d diskettes of %2$s</item>
+    </plurals>
+    <plurals name="hard_disks_of">
+        <item quantity="one">A hard disk of %2$s</item>
+        <item quantity="other">%1$d hard disks of %2$s</item>
+    </plurals>
+    <string name="no_room_for_disks">There is no room for more</string>
+    <string name="is_first">It is there already</string>
+    <string name="turn_off_first">Turn the Lisa off first</string>
+    <string name="in_use_now">in use now</string>
+    <string name="used_by">in %1$s</string>
+    <string name="new_lisa_with">New Lisa with it</string>
+    <string name="export">Export a copy…</string>
+    <string name="exported">Exported</string>
+    <string name="delete_question">Delete %1$s?</string>
+    <string name="delete_disk_message">What the Lisa has saved on it goes with it.</string>
+
+    <!-- What this is -->
+    <string name="about">About izlisa</string>
+    <string name="activities">Things to do with a Lisa</string>
+    <string name="activities_about">Step by step: write, calculate, draw and program, as it was done in 1984</string>
+    <string name="repository">izlisa on GitHub</string>
+    <string name="repository_about">The manual, the source, and where to tell of a problem</string>
+    <string name="about_izlisa">izlisa %1$s is an emulator of the Apple Lisa 2 and the Macintosh XL, that runs their real boot ROM and software. It is free, with its source under the MIT licence.</string>
+
+    <!-- The setup of a Lisa -->
+    <string name="start">Start</string>
+    <string name="restart_to_use">Restart to use the changes</string>
+    <string name="go_back_to_it">Go back to it</string>
+    <string name="the_machine">Lisa</string>
+    <string name="memory">Memory</string>
+    <string name="drive">Diskette drive</string>
+    <string name="empty">Empty</string>
+    <string name="next_diskette">Next diskette</string>
+    <string name="next_diskette_about">None. It goes in when the first one is ejected</string>
+    <string name="change_diskette">Change the diskette…</string>
+    <string name="take_out">Take it out</string>
+    <string name="disk_missing">This disk is not here any more</string>
+    <string name="only_for_xl">%1$s, which is for the Macintosh XL</string>
+    <string name="add_hard_disk">Add a hard disk…</string>
+    <string name="on_card">ProFile, on the card in slot %1$d</string>
+    <string name="start_from_it">Make it the first</string>
+    <string name="about_startup">It starts from the first hard disk, or from the diskette if there is none. For another one, press Apple-3 as it starts, once it beeps, and choose it.</string>
+    <string name="about_startup_xl">It starts from MacWorks, on a diskette or installed on its hard disk.</string>
+    <string name="take_off">Disconnect it</string>
+    <string name="how_it_runs">How it runs</string>
+    <string name="full_speed">Full speed</string>
+    <string name="full_speed_about">As fast as the telephone can, which uses more battery</string>
+    <string name="printer">Printer</string>
+    <string name="printer_about">An ImageWriter on the serial port B, for Preferences to be told of. Its pages are saved in Pictures/izlisa</string>
+    <string name="serial">Serial number</string>
+    <string name="serial_default">12345678, the one of izlisa</string>
+    <string name="serial_about">The tools installed on a Lisa open only on its number, eight digits. Leave it empty for the one of izlisa.</string>
+    <string name="rom">ROM</string>
+    <string name="rom_h">Boot ROM H, of the Lisa 2</string>
+    <string name="rom_3a">Boot ROM 3A, of the Macintosh XL</string>
+    <string name="rom_here">Here, and ready</string>
+    <string name="rom_to_download">Downloaded the first time it starts</string>
+    <string name="rom_file">Take it from a file…</string>
+    <string name="rom_forget">Download it again next time</string>
+    <string name="this_lisa">This Lisa</string>
+    <string name="duplicate_about">Another one with these settings and the same disks</string>
+    <string name="delete_setup_about">Its disks stay in your list</string>
+    <string name="delete_setup_message">Its settings are lost. Its disks stay in your list of disks.</string>
+
+    <!-- Keyboards -->
+    <string name="keyboard_us">United States</string>
+    <string name="keyboard_uk">United Kingdom</string>
+    <string name="keyboard_ca_fr">Canada, in French</string>
+    <string name="keyboard_dk">Danish</string>
+    <string name="keyboard_nl">Dutch</string>
+    <string name="keyboard_fr">French</string>
+    <string name="keyboard_de">German</string>
+    <string name="keyboard_it">Italian</string>
+    <string name="keyboard_es">Spanish</string>
+    <string name="keyboard_se">Swedish</string>
+    <string name="keyboard_ch_fr">Swiss, in French</string>
+    <string name="keyboard_ch_de">Swiss, in German</string>
+
+    <!-- The Lisa that is on -->
+    <string name="starting">Starting…</string>
+    <string name="starting_first">Starting…\n\nThe first time, its boot ROM is downloaded from Bitsavers.</string>
+    <string name="did_not_start">The Lisa did not start</string>
+    <string name="stays_on">The Lisa has not switched off. If it asks something, answer it and turn it off again. If not, pull the plug.</string>
+    <string name="switching_off">Switching off…</string>
+    <string name="try_again">Try again</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="paste">Paste</string>
+    <string name="copy">Copy from the Lisa\'s Clipboard</string>
+    <string name="paste_missing">No key of the Lisa types these, which are left out: %1$s</string>
+    <string name="more">More</string>
+    <string name="trackpad">Touch as a trackpad</string>
+    <string name="fast_forward">Full speed while it is held</string>
+    <string name="screenshot">Save a screenshot</string>
+    <string name="restart">Restart</string>
+    <string name="restart_question">Restart the Lisa?</string>
+    <string name="restart_message">It switches off, as with its power switch, which saves the work, and on again.</string>
+    <string name="changed_message">What you have changed is used the next time it starts. If it restarts now, it switches off first, which saves the work.</string>
+    <string name="turn_off">Turn off</string>
+    <string name="turn_off_question">Turn off %1$s?</string>
+    <string name="turn_off_message">Turning it off presses its power switch: the Office System saves the work first. Pulling the plug stops it at once, for when there is no system to do it.</string>
+    <string name="pull_plug">Pull the plug</string>
+    <string name="all_lisas">All the Lisas</string>
+    <string name="insert">Insert</string>
+    <string name="inserted">%1$s is in the drive</string>
+    <string name="hard_disk_on">Hard disk, %1$s</string>
+    <string name="about_eject">The Lisa ejects its diskettes itself: on the desktop, select its icon and choose Eject in the Housekeeping menu, or press Apple-E.</string>
+    <string name="about_eject_xl">The Macintosh XL ejects its diskettes itself: drag its icon to the Trash.</string>
+    <string name="saved_picture">Saved in Pictures/izlisa</string>
+    <string name="printed_page">The printer has finished a page: it is in Pictures/izlisa</string>
+    <string name="nothing_to_paste">There is no text to paste</string>
+    <plurals name="copied">
+        <item quantity="one">%1$d character copied</item>
+        <item quantity="other">%1$d characters copied</item>
+    </plurals>
+
+    <!-- Going on from where it was -->
+    <string name="is_asleep">Where you left it</string>
+    <string name="about_asleep">It goes on from where you left it. With other disks, another model or any other change of the machine it starts afresh, as after pulling the plug.</string>
+    <string name="started_afresh">The Lisa could not go on from where you left it, and has started afresh: %1$s.</string>
+    <string name="pull_plug_question">Pull the plug of %1$s?</string>
+    <string name="pull_plug_message">It starts afresh the next time, and what was not saved is lost. To turn it off as it should be, open it first.</string>
+    <string name="in_use_asleep">in %1$s, where you left it</string>
+    <string name="asleep_explained">The Lisa it is in is where you left it: turn it off first</string>
+
+    <!-- Several of them -->
+    <string name="still_switching_off">%1$s is switching off</string>
+    <string name="shares_disk">%1$s shares a disk with %2$s</string>
+    <string name="shares_asleep">%1$s is where you left it, and only one of them can have the disk. Go to it to turn it off as it should be, or pull its plug: it starts afresh the next time, and what was not saved is lost.</string>
+    <string name="shares_disk_on">%1$s shares a disk with %2$s. Turn off %2$s?</string>
+    <string name="go_to_other">Go to it</string>
+
+    <!-- What is on a disk -->
+    <string name="contents">What is on it</string>
+    <string name="on_the_desktop">On the Desktop it is “%1$s”</string>
+    <string name="space">%1$dK free of %2$dK</string>
+    <string name="icons">Icons</string>
+    <string name="files">Files</string>
+    <string name="bytes">%1$,d bytes</string>
+
+    <!-- The printed pages -->
+    <string name="printed_pages">Printed pages</string>
+    <string name="page_number">Page %1$d</string>
+    <string name="share_pdf">Share as PDF</string>
+    <string name="no_pages">Nothing has been printed.</string>
+    <string name="no_pages_chosen">Choose some page first</string>
+    <string name="about_pages">The PDF is also saved in Download/izlisa, and each page is a picture in Pictures/izlisa.</string>
+    <string name="delete_pages_message">Their pictures in Pictures/izlisa stay there.</string>
+    <plurals name="pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="delete_pages">
+        <item quantity="one">Delete %1$d page?</item>
+        <item quantity="other">Delete %1$d pages?</item>
+    </plurals>
+
+    <!-- The parameter memory -->
+    <string name="pram">Parameter memory</string>
+    <string name="pram_about">The startup disk, the contrast, the volume and what else it remembers when it is off</string>
+    <string name="pram_valid">This is what it remembers, and what it starts with.</string>
+    <string name="pram_as_left">This is what it had when you left it. It is changed in Preferences, on the Lisa.</string>
+    <string name="pram_blank">It is blank, as with a flat battery. The Lisa starts from its first hard disk, or from the diskette if there is none.</string>
+    <string name="pram_ignored">What there is in it is damaged or of another system, and the Office System ignores it.</string>
+    <string name="pram_settings">What it says</string>
+    <string name="pram_devices">Devices configured</string>
+    <string name="pram_is_blank">It is blank already</string>
+    <string name="pram_reset">Reset</string>
+    <string name="pram_reset_about">Blanks it, as with a flat battery</string>
+    <string name="pram_reset_question">Reset the parameter memory of %1$s?</string>
+    <string name="pram_reset_message">It starts from its first hard disk the next time. The Office System then puts back the copy of the Preferences that it keeps on its startup disk: what is wrong in that copy is to be changed in Preferences.</string>
+</resources>
