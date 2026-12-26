@@ -175,9 +175,11 @@ jobs:
         env:
           IZLISA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          version=0.0.0
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
-          ./gradlew --no-daemon assembleRelease -PreleaseVersion="$version"
+          version=()
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=(-PreleaseVersion="${GITHUB_REF_NAME#v}")
+          fi
+          ./gradlew --no-daemon assembleRelease "${version[@]}"
 
       - name: Package
         run: |
