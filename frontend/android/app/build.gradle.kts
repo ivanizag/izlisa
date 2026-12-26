@@ -6,18 +6,42 @@ plugins {
 
 val oldestAndroid = 30
 
+// The version is that of the release, as -PreleaseVersion=0.6.0. Android updates
+// an application only to a higher code. What is built by hand has none.
+val releaseVersion = providers.gradleProperty("releaseVersion").orNull
+val releaseCode = releaseVersion?.let { version ->
+    val parts = version.split(".").map { it.toIntOrNull() ?: -1 }
+    require(parts.size == 3 && parts.all { it in 0..99 }) { "$version is not a version as 0.6.0" }
+    parts[0] * 10000 + parts[1] * 100 + parts[2]
+}
+
+// The key the releases are signed with is never here, but told by the
+// environment: without it a release is built unsigned
+val keystore: String? = System.getenv("IZLISA_KEYSTORE")
+
 android {
-    namespace = "com.ivanizag.izlisa"
+    namespace = "org.izaguirre.izlisa"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "com.ivanizag.izlisa"
+        applicationId = "org.izaguirre.izlisa"
         minSdk = oldestAndroid
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = releaseCode ?: 1
+        versionName = releaseVersion ?: "in development"
+    }
+
+    if (keystore != null) {
+        val password = System.getenv("IZLISA_KEYSTORE_PASSWORD")
+        signingConfigs.create("release") {
+            storeFile = File(keystore)
+            storePassword = password
+            keyAlias = "izlisa"
+            keyPassword = password
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
 
     compileOptions {
@@ -80,7 +104,7 @@ val bindGo = tasks.register<Exec>("bindGo") {
     commandLine(
         goTools.get().asFile.resolve("gomobile").path, "bind",
         "-target=android/arm64,android/amd64", "-androidapi=$oldestAndroid",
-        "-javapkg=com.ivanizag.izlisa", "-trimpath", "-ldflags=-s -w",
+        "-javapkg=org.izaguirre.izlisa", "-trimpath", "-ldflags=-s -w",
         "-o", goLibrary.get().asFile.path,
         "github.com/ivanizag/izlisa/frontend/android/bridge",
     )

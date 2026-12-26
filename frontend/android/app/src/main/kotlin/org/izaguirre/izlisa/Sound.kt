@@ -1,10 +1,10 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import com.ivanizag.izlisa.bridge.Bridge
-import com.ivanizag.izlisa.bridge.Machine
+import org.izaguirre.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Machine
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.concurrent.thread

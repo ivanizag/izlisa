@@ -1,6 +1,6 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
-import com.ivanizag.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Bridge
 import org.json.JSONArray
 
 /** Something there is to download, on one or more disks. */

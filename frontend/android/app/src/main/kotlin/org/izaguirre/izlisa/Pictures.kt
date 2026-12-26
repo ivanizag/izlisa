@@ -1,4 +1,4 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.content.ContentValues
 import android.content.Context
@@ -6,7 +6,7 @@ import android.os.Environment
 import android.os.FileObserver
 import android.provider.MediaStore
 import android.util.Log
-import com.ivanizag.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Bridge
 import java.io.File
 import java.io.OutputStream
 

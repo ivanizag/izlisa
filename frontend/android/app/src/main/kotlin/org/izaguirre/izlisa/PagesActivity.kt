@@ -1,4 +1,4 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.content.ContentValues
 import android.content.Intent

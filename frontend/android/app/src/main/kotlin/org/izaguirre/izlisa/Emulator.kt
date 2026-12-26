@@ -1,4 +1,4 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.app.Application
 import android.content.Context
@@ -7,8 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
-import com.ivanizag.izlisa.bridge.Bridge
-import com.ivanizag.izlisa.bridge.Machine
+import org.izaguirre.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Machine
 import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap

@@ -1,4 +1,4 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -11,7 +11,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.View
-import com.ivanizag.izlisa.bridge.Machine
+import org.izaguirre.izlisa.bridge.Machine
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.hypot

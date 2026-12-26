@@ -1,4 +1,4 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -17,7 +17,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Toast
-import com.ivanizag.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Bridge
 
 /**
  * What the screens of the application share: the disks are chosen, added and
