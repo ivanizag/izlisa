@@ -2,7 +2,16 @@
 
 izlisa on Android: the same machine as on a computer, in an application with
 its own screen, keyboard and list of disks. It needs Android 11 or newer and a
-64 bit processor. There are no releases yet, so it has to be [built](#building-it).
+64 bit processor.
+
+## Installing it
+
+Download `izlisa-android.apk` from the
+[releases](https://github.com/ivanizag/izlisa/releases) with the telephone, and
+open it. It is not in Google Play, so Android asks to allow the browser to
+install applications the first time, and may ask whether you trust it. A later
+release is installed over the one there, and keeps your Lisas and disks;
+uninstalling it deletes them, so export before the disks you want to keep.
 
 ## The Lisas
 
@@ -147,5 +156,27 @@ adb install app/build/outputs/apk/debug/app-debug.apk
   `build/cache` of the repository, and the downloads with `IZLISA_DOWNLOADS=1`.
 - `app` is the application, in Kotlin with nothing but what comes with Android.
 
+- `licences` collects the licences of the libraries in the application, which it
+  shows. Run `go run ./licences` when they change.
+
 This folder is a Go module of its own, so that what gomobile needs is not among
 what izlisa needs.
+
+## The key of the releases
+
+Android installs a version over another only if both are signed with the same key,
+so there is one for all the releases, which is in no repository. It is made once:
+
+```bash
+keytool -genkeypair -keystore izlisa.p12 -storetype PKCS12 -alias izlisa \
+  -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=izlisa"
+```
+
+The workflow of the releases takes it from two secrets of the repository on
+GitHub, `ANDROID_KEYSTORE`, the file in base64, and `ANDROID_KEYSTORE_PASSWORD`.
+To sign one by hand:
+
+```bash
+IZLISA_KEYSTORE=/path/to/izlisa.p12 IZLISA_KEYSTORE_PASSWORD=... \
+  ./gradlew assembleRelease -PreleaseVersion=0.6.0
+```

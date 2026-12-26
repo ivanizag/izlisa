@@ -103,6 +103,10 @@
     <string name="activities_about">Step by step: write, calculate, draw and program, as it was done in 1984</string>
     <string name="repository">izlisa on GitHub</string>
     <string name="repository_about">The manual, the source, and where to tell of a problem</string>
+    <string name="licences">Licences</string>
+    <string name="licences_row">Of the libraries izlisa uses</string>
+    <string name="licences_about">izlisa is made with these, and thanks their authors.</string>
+    <string name="source">Source</string>
     <string name="about_izlisa">izlisa %1$s is an emulator of the Apple Lisa 2 and the Macintosh XL, that runs their real boot ROM and software. It is free, with its source under the MIT licence.</string>
 
     <!-- The setup of a Lisa -->

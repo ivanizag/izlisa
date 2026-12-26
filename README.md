@@ -37,8 +37,8 @@ On macOS it can also be installed with homebrew:
 brew install ivanizag/tap/izlisa
 ```
 
-There is also an [application for Android](frontend/android/README.md), to be
-built from the source for now.
+For Android, download `izlisa-android.apk`, in the releases after 0.5.0, and open
+it on the telephone. Its [page](frontend/android/README.md) has the details.
 
 ## Running it
 

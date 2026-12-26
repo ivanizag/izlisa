@@ -1,10 +1,10 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.LinearLayout
-import com.ivanizag.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Bridge
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

@@ -1,4 +1,4 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -8,8 +8,8 @@ import android.graphics.RectF
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import com.ivanizag.izlisa.bridge.Bridge
-import com.ivanizag.izlisa.bridge.Machine
+import org.izaguirre.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Machine
 import kotlin.math.min
 
 /**

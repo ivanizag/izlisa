@@ -1,11 +1,11 @@
-package com.ivanizag.izlisa
+package org.izaguirre.izlisa
 
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import com.ivanizag.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.bridge.Bridge
 
 const val REPOSITORY = "https://github.com/ivanizag/izlisa"
 const val ACTIVITIES = "$REPOSITORY/blob/main/doc/activities"
@@ -172,6 +172,9 @@ class HomeActivity : DeskActivity() {
             }
             row(getString(R.string.repository), getString(R.string.repository_about), R.drawable.ic_link) {
                 browse(REPOSITORY)
+            }
+            row(getString(R.string.licences), getString(R.string.licences_row), R.drawable.ic_info) {
+                startActivity(Intent(this@HomeActivity, LicencesActivity::class.java))
             }
         }
         val version = packageManager.getPackageInfo(packageName, 0).versionName
