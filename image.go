@@ -183,7 +183,7 @@ func (b *blockImage) flush() error {
 	} else if b.dc42 {
 		out = b.buildDC42()
 	}
-	if err := os.WriteFile(b.filename, out, 0644); err != nil {
+	if err := writeWholeData(b.filename, out); err != nil {
 		return err
 	}
 	b.dirty = false

@@ -494,19 +494,7 @@ func (l *Lisa) LoadState(r io.Reader) error {
 
 // SaveStateFile is SaveState to a file, which is there whole or as it was
 func (l *Lisa) SaveStateFile(filename string) error {
-	part := filename + ".part"
-	f, err := os.Create(part)
-	if err != nil {
-		return err
-	}
-	err = errors.Join(l.SaveState(f), f.Close())
-	if err == nil {
-		err = os.Rename(part, filename)
-	}
-	if err != nil {
-		os.Remove(part)
-	}
-	return err
+	return writeWhole(filename, l.SaveState)
 }
 
 // LoadStateFile is LoadState from a file
