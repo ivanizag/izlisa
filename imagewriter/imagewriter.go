@@ -559,3 +559,26 @@ func freeName(prefix string, number int) string {
 		number++
 	}
 }
+
+/*
+Page gives the page in the printer to be saved, or to be put back: its pixels,
+empty if there is none. What is left there by visit is the page from then on.
+*/
+func (w *ImageWriter) Page(visit func(pixels *[]uint8)) error {
+	var pixels []uint8
+	if w.paper != nil {
+		pixels = w.paper.Pix
+	}
+	visit(&pixels)
+	if len(pixels) == 0 {
+		w.paper = nil
+		return nil
+	}
+	paper := newPaper()
+	if len(pixels) != len(paper.Pix) {
+		return fmt.Errorf("a page of %v pixels", len(pixels))
+	}
+	paper.Pix = pixels
+	w.paper = paper
+	return nil
+}

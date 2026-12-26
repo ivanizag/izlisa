@@ -53,16 +53,22 @@ func (p *printer) Transmit(value uint8) {
 		return
 	}
 	if p.out == nil {
-		w := imagewriter.New(p.prefix)
-		w.OnPage = func(name string) {
-			fmt.Printf("The printer has finished a page: %v\n", name)
-		}
-		p.out = w
+		p.load()
 	}
 	if _, err := p.out.Write([]uint8{value}); err != nil {
 		p.err = fmt.Errorf("the printer: %w", err)
 		fmt.Fprintln(os.Stderr, p.err)
 	}
+}
+
+// load puts paper in the printer
+func (p *printer) load() *imagewriter.ImageWriter {
+	w := imagewriter.New(p.prefix)
+	w.OnPage = func(name string) {
+		fmt.Printf("The printer has finished a page: %v\n", name)
+	}
+	p.out = w
+	return w
 }
 
 // close finishes the page being printed

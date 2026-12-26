@@ -358,9 +358,36 @@ func (p *PramInfo) Describe(w io.Writer) {
 		p.describeProtected(w)
 		return
 	}
+	for _, setting := range p.Settings() {
+		fmt.Fprintf(w, "  %-22s %v\n", setting.Name, setting.Value)
+	}
+
+	devices, err := p.DeviceSettings()
+	fmt.Fprintf(w, "\n  Devices configured: %v\n", p.PM[9])
+	for _, device := range devices {
+		fmt.Fprintf(w, "    %-8s %v\n", device.Name, device.Value)
+	}
+	if err != nil {
+		fmt.Fprintf(w, "    %v\n", err)
+	}
+	p.describeProtected(w)
+}
+
+// PramSetting is something the memory says, in words
+type PramSetting struct {
+	Name, Value string
+}
+
+// Settings are what the memory says, but for its devices. They mean something
+// in the version of the Office System 2 and 3 only: there are none in others.
+func (p *PramInfo) Settings() []PramSetting {
+	if p.version() != pmVersion {
+		return nil
+	}
+	var settings []PramSetting
 	pm := p.PM[:]
 	row := func(name string, format string, args ...any) {
-		fmt.Fprintf(w, "  %-22s %v\n", name, fmt.Sprintf(format, args...))
+		settings = append(settings, PramSetting{name, fmt.Sprintf(format, args...)})
 	}
 	onOff := func(on bool) string {
 		if on {
@@ -395,15 +422,19 @@ func (p *PramInfo) Describe(w io.Writer) {
 	if loss := binary.BigEndian.Uint16(pm[pmDevicesTo:]); loss != 0 {
 		row("Memory left out", "%v Kb", loss)
 	}
+	return settings
+}
 
+// DeviceSettings are the devices configured, by their names in the OS
+func (p *PramInfo) DeviceSettings() ([]PramSetting, error) {
 	devices, err := p.Devices()
-	fmt.Fprintf(w, "\n  Devices configured: %v\n", pm[9])
+	var settings []PramSetting
 	for _, d := range devices {
 		driver := fmt.Sprintf("driver %v", d.Driver)
 		if name, ok := driverNames[d.Driver]; ok {
 			driver = fmt.Sprintf("%v (driver %v)", name, d.Driver)
 		}
-		line := fmt.Sprintf("    %-8s %v", d.Name(), driver)
+		line := driver
 		if place := d.place(); place != "" {
 			line += ", on " + place
 		}
@@ -414,12 +445,9 @@ func (p *PramInfo) Describe(w io.Writer) {
 			}
 			line += ", extension " + strings.Join(words, " ")
 		}
-		fmt.Fprintln(w, line)
+		settings = append(settings, PramSetting{d.Name(), line})
 	}
-	if err != nil {
-		fmt.Fprintf(w, "    %v\n", err)
-	}
-	p.describeProtected(w)
+	return settings, err
 }
 
 // serialName is a serial number as the Lisa OS keeps it, in digits as on

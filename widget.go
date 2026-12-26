@@ -61,33 +61,40 @@ func (p *profile) widgetCommand() {
 	switch {
 	case kind == widgetKindSystem && instruction == widgetSysRead:
 		count, block := p.widgetCountBlock()
-		p.replyWith(widgetReplySysRead, func() { p.widgetRead(block, count) })
+		p.replyWith(widgetReplySysRead, profileStep{widgetDoRead, block, count})
 	case kind == widgetKindSystem && instruction == widgetSysWrite:
 		count, block := p.widgetCountBlock()
-		p.replyWith(widgetReplySysWrite, func() { p.widgetWrite(block, count) })
+		p.replyWith(widgetReplySysWrite, profileStep{widgetDoWrite, block, count})
 	case kind == widgetKindDiagnostic && instruction == widgetReadID:
-		p.replyWith(instruction+2, func() {
-			clear(p.buffer[:])
-			p.widgetIdentity(p.buffer[profileStatusSize:])
-			p.sendThenReady(profileSendData)
-		})
+		p.replyWith(instruction+2, profileStep{action: widgetDoIdentity})
 	case kind == widgetKindDiagnostic && instruction == widgetReadStatus:
-		p.replyWith(instruction+2, func() {
-			clear(p.buffer[:profileStatusSize])
-			p.widgetStatus(p.command[2], p.buffer[:profileStatusSize])
-			p.sendThenReady(profileSendStatus)
-		})
+		p.replyWith(instruction+2, profileStep{action: widgetDoStatus})
 	case kind == widgetKindDiagnostic && instruction == widgetReadSpareTable:
-		p.replyWith(instruction+2, func() {
-			clear(p.buffer[:])
-			widgetSpareTable(p.buffer[profileStatusSize:])
-			p.sendThenReady(profileSendData)
-		})
+		p.replyWith(instruction+2, profileStep{action: widgetDoSpareTable})
 	default:
-		p.replyWith(instruction+2, func() {
-			clear(p.buffer[:profileStatusSize])
-			p.sendThenReady(profileSendStatus)
-		})
+		p.replyWith(instruction+2, profileStep{action: profileDoStatus})
+	}
+}
+
+// widgetDo is do for the actions of the Widget's own
+func (p *profile) widgetDo(step profileStep) {
+	switch step.action {
+	case widgetDoRead:
+		p.widgetRead(step.block, step.count)
+	case widgetDoWrite:
+		p.widgetWrite(step.block, step.count)
+	case widgetDoIdentity:
+		clear(p.buffer[:])
+		p.widgetIdentity(p.buffer[profileStatusSize:])
+		p.sendThenReady(profileSendData)
+	case widgetDoStatus:
+		clear(p.buffer[:profileStatusSize])
+		p.widgetStatus(p.command[2], p.buffer[:profileStatusSize])
+		p.sendThenReady(profileSendStatus)
+	case widgetDoSpareTable:
+		clear(p.buffer[:])
+		widgetSpareTable(p.buffer[profileStatusSize:])
+		p.sendThenReady(profileSendData)
 	}
 }
 
@@ -106,7 +113,7 @@ func (p *profile) widgetRead(block, count int) {
 		return
 	}
 	p.state = profileSendData
-	p.next, p.nextThen = widgetReplySysRead, func() { p.widgetRead(block+1, count-1) }
+	p.next, p.nextThen = widgetReplySysRead, profileStep{widgetDoRead, block + 1, count - 1}
 }
 
 // widgetWrite writes a block of a system write, from p.data, and is ready for
@@ -116,11 +123,11 @@ func (p *profile) widgetWrite(block, count int) {
 	p.dataLen = 0
 	if count > 1 {
 		p.state = profileGetData
-		p.next, p.nextThen = widgetReplySysWrite, func() { p.widgetWrite(block+1, count-1) }
+		p.next, p.nextThen = widgetReplySysWrite, profileStep{widgetDoWrite, block + 1, count - 1}
 		return
 	}
 	p.state = profileSendStatus
-	p.next, p.nextThen = widgetReplyWriteEnd, func() { p.sendThenReady(profileSendStatus) }
+	p.next, p.nextThen = widgetReplyWriteEnd, profileStep{action: profileDoSendStatus}
 }
 
 /*

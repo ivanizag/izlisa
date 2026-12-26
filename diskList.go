@@ -142,19 +142,35 @@ func (d *diskIcons) describe(icon catalogIcon) string {
 	return text
 }
 
-func (d *diskIcons) list(w io.Writer) {
-	fmt.Fprintln(w, "\n  Icons on the Desktop, sizes in blocks:")
+// DiskIcon is an icon of the Desktop on a disk. Depth is in how many others it
+// is, which come before; Blocks is 0 for the ones with no size; Created is
+// empty with no date.
+type DiskIcon struct {
+	Name    string
+	About   string
+	Depth   int
+	Blocks  int
+	Created string
+}
+
+// DiskFile is a file of the Lisa OS on a disk. Owner is the icon it is of,
+// empty if none.
+type DiskFile struct {
+	Name     string
+	Size     int
+	Modified string
+	Owner    string
+}
+
+// tree is the icons, each followed by the ones in it
+func (d *diskIcons) tree() []DiskIcon {
+	var tree []DiskIcon
 	listed := make([]bool, len(d.icons))
 	line := func(i int, depth int) {
 		listed[i] = true
 		icon := d.icons[i]
-		blocks := ""
-		if icon.blocks > 0 {
-			blocks = strconv.Itoa(icon.blocks)
-		}
-		text := fmt.Sprintf("    %-36s %6s  %-16s  %s", strings.Repeat("  ", depth)+iconName(icon),
-			blocks, lisaDate(icon.created), d.describe(icon))
-		fmt.Fprintln(w, text)
+		tree = append(tree, DiskIcon{iconName(icon), d.describe(icon), depth,
+			max(int(icon.blocks), 0), lisaDate(icon.created)})
 	}
 	var inside func(parent uint32, depth int)
 	inside = func(parent uint32, depth int) {
@@ -173,6 +189,7 @@ func (d *diskIcons) list(w io.Writer) {
 			inside(d.icons[i].id, 1)
 		}
 	}
+	return tree
 }
 
 var filePrefix = regexp.MustCompile(`^\{(?:([DF])(\d+))?(?:T(\d+))?\}`)
@@ -197,30 +214,55 @@ func (d *diskIcons) owner(filename string) string {
 	return d.toolName(uint32(tool))
 }
 
+// IsDisk tells that it is of a disk of the Lisa OS, whose contents can be told
+func (p *PramInfo) IsDisk() bool {
+	return p.volume != nil
+}
+
+// Contents are the icons and the files on the disk, and its blocks
+func (p *PramInfo) Contents() (icons []DiskIcon, files []DiskFile, free int, blocks int) {
+	if p.volume == nil {
+		return nil, nil, 0, 0
+	}
+	catalog := newDiskIcons(catalogIcons(p.volume.file(catalogFile, catalogMaxSize)))
+	found := p.volume.files()
+	slices.SortStableFunc(found, func(a, b lisaFile) int {
+		return cmp.Compare(strings.ToLower(lisaText(a.name())), strings.ToLower(lisaText(b.name())))
+	})
+	for _, f := range found {
+		name := lisaText(f.name())
+		files = append(files, DiskFile{name, int(f.size),
+			lisaDate(binary.BigEndian.Uint32(f.header[hentryModified:])), catalog.owner(name)})
+	}
+	mddf := p.volume.image.data[p.volume.mddf*blockSize:]
+	return catalog.tree(), files, int(binary.BigEndian.Uint32(mddf[mddfFreeCount:])),
+		int(binary.BigEndian.Uint32(mddf[mddfBlocks:]))
+}
+
 // List writes the icons and the files on the disk
 func (p *PramInfo) List(w io.Writer) {
-	if p.volume == nil {
+	if !p.IsDisk() {
 		fmt.Fprintln(w, "\n  Not a disk, nothing to list.")
 		return
 	}
-	icons := newDiskIcons(catalogIcons(p.volume.file(catalogFile, catalogMaxSize)))
-	if len(icons.icons) == 0 {
+	icons, files, free, blocks := p.Contents()
+	if len(icons) == 0 {
 		fmt.Fprintln(w, "\n  No icons of the Desktop.")
 	} else {
-		icons.list(w)
+		fmt.Fprintln(w, "\n  Icons on the Desktop, sizes in blocks:")
 	}
-
-	files := p.volume.files()
-	slices.SortStableFunc(files, func(a, b lisaFile) int {
-		return cmp.Compare(strings.ToLower(lisaText(a.name())), strings.ToLower(lisaText(b.name())))
-	})
-	mddf := p.volume.image.data[p.volume.mddf*blockSize:]
-	fmt.Fprintf(w, "\n  Files of the Lisa OS: %v, sizes in bytes. %v blocks free of %v.\n", len(files),
-		binary.BigEndian.Uint32(mddf[mddfFreeCount:]), binary.BigEndian.Uint32(mddf[mddfBlocks:]))
+	for _, icon := range icons {
+		size := ""
+		if icon.Blocks > 0 {
+			size = strconv.Itoa(icon.Blocks)
+		}
+		fmt.Fprintf(w, "    %-36s %6s  %-16s  %s\n", strings.Repeat("  ", icon.Depth)+icon.Name,
+			size, icon.Created, icon.About)
+	}
+	fmt.Fprintf(w, "\n  Files of the Lisa OS: %v, sizes in bytes. %v blocks free of %v.\n",
+		len(files), free, blocks)
 	for _, f := range files {
-		name := lisaText(f.name())
-		text := fmt.Sprintf("    %-32s %10v  %-16s  %s", name, f.size,
-			lisaDate(binary.BigEndian.Uint32(f.header[hentryModified:])), icons.owner(name))
+		text := fmt.Sprintf("    %-32s %10v  %-16s  %s", f.Name, f.Size, f.Modified, f.Owner)
 		fmt.Fprintln(w, strings.TrimRight(text, " "))
 	}
 }
