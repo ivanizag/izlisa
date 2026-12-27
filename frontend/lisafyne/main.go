@@ -74,15 +74,7 @@ func main() {
 	running, end := context.WithCancel(context.Background())
 	d := &desk{app: a, running: running, lib: lib}
 
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		// As closing the window. The second one does not wait, nor ask.
-		<-signals
-		fyne.Do(d.unlessEnded(d.quit))
-		<-signals
-		fyne.Do(d.unlessEnded(d.end))
-	}()
+	go d.watchSignals()
 	go d.watchPages()
 	// Another izlisa may have made a Lisa, or turned one off
 	a.Lifecycle().SetOnEnteredForeground(func() { fyne.Do(d.unlessEnded(d.changed)) })
@@ -402,6 +394,43 @@ func (d *desk) unfit(setup library.Setup) string {
 
 func (d *desk) showsKeyboard() bool {
 	return d.app.Preferences().Bool("keyboard")
+}
+
+/*
+watchSignals has Control-C on the terminal as closing the window. The second one
+does not wait for the Lisa, nor ask.
+
+Fyne has it end the application at once, and starts to do it some time after the
+windows are running: it is taken from it then.
+*/
+func (d *desk) watchSignals() {
+	signals := make(chan os.Signal, 2)
+	take := func() {
+		signal.Reset(os.Interrupt, syscall.SIGTERM)
+		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	}
+	take()
+	d.app.Lifecycle().SetOnStarted(take)
+	again := time.After(2 * time.Second)
+	times := 0
+	for {
+		select {
+		case <-again:
+			take()
+		case <-signals:
+			times++
+			if times > 1 {
+				fyne.Do(d.unlessEnded(d.end))
+				continue
+			}
+			fyne.Do(d.unlessEnded(func() {
+				if d.lisa != nil {
+					fmt.Fprintln(os.Stderr, "\nTurning the Lisa off. Control-C again stops it at once.")
+				}
+				d.quit()
+			}))
+		}
+	}
 }
 
 /*

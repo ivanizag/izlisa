@@ -28,7 +28,12 @@ New window*, which is izlisa run again.
   first. **Pull the plug** stops it at once.
 - **Closing the window** turns the Lisa off, and izlisa ends when it is.
   Closing it again does not wait. The Macintosh XL does not save by itself, so
-  it asks first.
+  it asks first. Control-C on the terminal is the same, once or twice.
+
+The bar over the screen has what is used most, each with its name while the
+mouse is on it. The light by the diskette is green when the drive is in use, and
+there is a red one for each hard disk, with its name too. In full screen only the lights are left, on a
+corner.
 
 What is changed in the settings of a Lisa that is on is used when it restarts,
 but for its name and its speed.

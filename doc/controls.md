@@ -83,4 +83,5 @@ Option-E and then E types é.
 its work and switch off. Meanwhile the emulator runs at full speed and the
 screen dims, and the window closes when it has. Closing it again stops it at
 once, and the Office System will then say that the disk was in use when
-the Lisa failed. Disk images are written back when izlisa stops.
+the Lisa failed. Disk images are written back when izlisa stops. Control-C on
+the terminal is the same as closing the window, once or twice.

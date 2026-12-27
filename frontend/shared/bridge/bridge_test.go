@@ -189,7 +189,10 @@ func TestOfficeSystem(t *testing.T) {
 	// keys being read
 	var used time.Time
 	wait(t, "the desktop", 60, func() bool {
-		if m.HardDiskLight() {
+		if m.HardDiskLightOf(profile + ".other") {
+			t.Fatal("a disk that is not there is in use")
+		}
+		if m.HardDiskLightOf(profile) {
 			used = time.Now()
 		}
 		return m.lisaOS() && !used.IsZero() && time.Since(used) > 2*time.Second
