@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="15 15 78 78" width="256" height="256">
+  <!-- The Lisa 2, as in the application for Android -->
+  <rect x="15" y="15" width="78" height="78" rx="17" fill="#4a6572"/>
+  <path fill="#EEEADE" d="M29,34h50a3,3 0,0 1,3 3v27H26V37a3,3 0,0 1,3 -3z"/>
+  <path fill="#201E1B" d="M31,38h29a2,2 0,0 1,2 2v18a2,2 0,0 1,-2 2H31a2,2 0,0 1,-2 -2V40a2,2 0,0 1,2 -2z"/>
+  <path fill="#FFFFFF" d="M32,41h27v16H32z"/>
+  <path fill="#201E1B" d="M35,43.5l0,9l2.2,-2.1l1.6,3.6l1.7,-0.8l-1.6,-3.5l3,0z"/>
+  <path fill="#5A554C" d="M66,46h12v2H66z"/>
+  <path fill="#C9C3B2" d="M24,67h60l3,8a1.5,1.5 0,0 1,-1.5 1.5H22.500a1.5,1.5 0,0 1,-1.5 -1.5z"/>
+  <path fill="#5A554C" d="M28,69.5h52l0.5,1.500H27.500zM27,72.500h54l0.5,1.500H26.500z"/>
+</svg>

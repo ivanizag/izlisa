@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 A Lisa 2 has one parallel port, for its ProFile. More disks went on Apple's
 2-port parallel card, in one of the three expansion slots inside the back
 panel, with a ProFile on each of its two connectors: three ProFiles in all,

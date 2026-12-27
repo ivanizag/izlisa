@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaDraw drew with shapes rather than with dots: each box, oval, line and
 piece of text stays an object that can be picked again with the mouse, moved,
 filled or resized, as in the drawing programs that came after it. This page

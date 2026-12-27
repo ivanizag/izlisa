@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 C came from Bell Labs with Unix, and by the early eighties it was moving to
 the microcomputers. Digital Research sold CP/M-68K with a C compiler, made
 by the Alcyon Corporation, and with its own assembler and linker: CP/M-68K

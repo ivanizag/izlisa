@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 The Lisa's desktop works with documents, not programs. There is no
 application to start: a document is opened, and the tool that made it comes
 with it; a new document is torn off a stationery pad, as from a pad of paper.

@@ -21,7 +21,7 @@ jobs:
           apt-get install -y build-essential ca-certificates git \
             libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxcursor-dev \
             libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev \
-            libasound2-dev pkg-config
+            libasound2-dev pkg-config libwayland-dev libxkbcommon-dev
 
       - uses: actions/checkout@v7
 
@@ -41,10 +41,18 @@ jobs:
         working-directory: frontend/lisainfo
         run: CGO_ENABLED=0 go build -ldflags "-s -w" -o lisainfo .
 
+      - name: Build izlisa-desktop
+        working-directory: frontend/desktop
+        shell: bash
+        run: |
+          version=dev
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          CGO_ENABLED=1 go build -ldflags "-s -w -X main.version=$version" -o izlisa-desktop .
+
       - name: Package
         run: |
           tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa \
-            -C ../lisainfo lisainfo -C ../.. README.md LICENSE
+            -C ../desktop izlisa-desktop -C ../lisainfo lisainfo -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -77,10 +85,21 @@ jobs:
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
             go build -ldflags "-s -w" -o lisainfo.exe .
 
+      # Fyne does need cgo, and so a compiler for Windows
+      - name: Build izlisa-desktop
+        working-directory: frontend/desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+          version=dev
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc \
+            go build -ldflags "-s -w -H windowsgui -X main.version=$version" -o izlisa-desktop.exe .
+
       - name: Package
         run: |
           zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe \
-            frontend/lisainfo/lisainfo.exe README.md LICENSE
+            frontend/desktop/izlisa-desktop.exe frontend/lisainfo/lisainfo.exe README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -123,10 +142,29 @@ jobs:
           lipo -create -output lisainfo lisainfo-arm64 lisainfo-amd64
           lipo -info lisainfo
 
+      # An application of the Mac is a folder with a certain shape, and it needs a
+      # signature to run on Apple Silicon: this one has no name on it
+      - name: Build izlisa-desktop
+        working-directory: frontend/desktop
+        run: |
+          version=dev
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          app=izlisa-desktop.app/Contents
+          mkdir -p $app/MacOS $app/Resources
+          CGO_ENABLED=1 GOARCH=arm64 go build -ldflags "-s -w -X main.version=$version" -o arm64 .
+          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" \
+            go build -ldflags "-s -w -X main.version=$version" -o amd64 .
+          lipo -create -output $app/MacOS/izlisa-desktop arm64 amd64
+          sed "s/VERSION/$version/" macos/Info.plist > $app/Info.plist
+          cp macos/icon.icns $app/Resources/
+          codesign --force --sign - izlisa-desktop.app
+          codesign --verify --verbose izlisa-desktop.app
+          lipo -info $app/MacOS/izlisa-desktop
+
       - name: Package
         run: |
           tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa \
-            -C ../lisainfo lisainfo -C ../.. README.md LICENSE
+            -C ../desktop izlisa-desktop.app -C ../lisainfo lisainfo -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:

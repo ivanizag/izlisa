@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 **WordStar**, from MicroPro, was the word processor of CP/M, and one of the
 best selling programs of the early eighties. It showed the text on the
 screen roughly as it would print, wrapped the lines as they were typed, and

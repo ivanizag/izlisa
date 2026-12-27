@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 The BASIC of the Lisa, [BASIC-Plus](basic.md), lived outside the Office
 System, at the command line of a Workshop of its own. Apple's way of bringing
 a program like that onto the desktop was **QuickPort**, a library of the Lisa

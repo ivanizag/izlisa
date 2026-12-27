@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 Before the IBM PC and MS-DOS, the business microcomputers of the late
 seventies ran **CP/M**, Gary Kildall's operating system, from his company
 Digital Research. It ran on machines of many makers with an 8080 or a Z80,

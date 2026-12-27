@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 The Lisa shows a disk as icons: documents, folders, stationery pads. Under
 them the Lisa OS has files, with names nobody was meant to see. `lisainfo`
 shows both without starting the Lisa: it reads the image of a diskette or of a

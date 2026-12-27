@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 The Lisa printed everything as pictures: the page is drawn as it is on the
 screen, fonts and all, and sent to the printer dot by dot. Its printer was the
 ImageWriter, on a serial port, or its twin the Apple Dot Matrix Printer, on a

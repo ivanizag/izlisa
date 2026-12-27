@@ -31,7 +31,11 @@ the archive for Linux, Windows or macOS and run `izlisa`, the executable inside.
 The releases after 0.4.0 have another beside it, `lisainfo`, which
 [lists what is on a Lisa disk](doc/activities/lisainfo.md).
 
-On macOS it can also be installed with homebrew:
+The releases after 0.5.0 also have `izlisa-desktop`, an application with menus,
+full screen, several Lisas and the software to download, for which no command
+line is needed. Its [page](frontend/desktop/README.md) has the details.
+
+On macOS `izlisa` can also be installed with homebrew:
 
 ```bash
 brew install ivanizag/tap/izlisa
@@ -84,6 +88,7 @@ Apple key, and diskette images go in by dropping them on the window.
 |---|---|
 | [Things to do with a Lisa](doc/activities/README.md) | step by step: installing the Office System, its tools, LisaGuide, printing, the Workshop, BASIC, EhBASIC, Xenix, CP/M-68K, the Macintosh XL and LisaTest |
 | [Keyboard, mouse and window](doc/controls.md) | driving the Lisa and driving the emulator |
+| [The application for the desktop](frontend/desktop/README.md) | several Lisas and their disks, with menus instead of options |
 | [Command line options](doc/options.md) | disks, memory, serial ports, expansion cards and printers |
 | [The headless frontend](doc/headless.md) | running without a window, and scripting the Lisa |
 | [Documentation about the Lisa](doc/documentation.md) | the manuals, schematics and source code to read |
@@ -94,6 +99,7 @@ You need [Go](https://go.dev/dl/) 1.26 or newer:
 
 ```bash
 go run ./frontend/lisaebiten -profile lisa.dc42
+(cd frontend/desktop && go run .)   # the application for the desktop
 ```
 
 [`doc/plan.md`](doc/plan.md) has the hardware notes and the design decisions

@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 In January 1985 Apple renamed the Lisa 2/10 the Macintosh XL. It was the same
 machine, with a new boot ROM, 3A, and a screen kit that made its pixels
 square, 608 by 431 of them, so that Macintosh software would look right on

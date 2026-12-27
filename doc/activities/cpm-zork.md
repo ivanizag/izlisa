@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 **Zork** began at MIT at the end of the seventies, a game of words on a
 mainframe: a place described in a few lines of text, and whatever the player
 typed in plain English, *open mailbox* or *go north*, understood and

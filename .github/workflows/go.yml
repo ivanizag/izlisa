@@ -29,7 +29,8 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
           libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev \
-          libxxf86vm-dev libasound2-dev pkg-config
+          libxxf86vm-dev libasound2-dev pkg-config \
+          libwayland-dev libxkbcommon-dev
 
     - name: Check out code into the Go module directory
       uses: actions/checkout@v7
@@ -49,10 +50,20 @@ jobs:
     - name: Test
       run: go test -v ./...
 
-    # The Go side of the Android application, a module of its own. The
-    # application itself needs the Android SDK, and is not built here
-    - name: Test the bridge of the Android application
+    # The application for the desktop, a module of its own. Its tests open no
+    # window
+    - name: Build and test the application for the desktop
+      working-directory: frontend/desktop
+      run: |
+        go vet ./...
+        go build -o /dev/null .
+        go test -v ./...
+        go generate . && git diff --exit-code licences.json
+
+    # What the application for Android needs of Go. The application itself needs
+    # the Android SDK, and is not built here
+    - name: Check the Go side of the Android application
       working-directory: frontend/android
       run: |
-        go vet ./bridge
-        go test -v ./bridge
+        go vet ./about
+        go generate ./about && git diff --exit-code about/licences.json

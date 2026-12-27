@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 The Lisa Workshop was Apple's development system for the Lisa: the Office
 System and its tools were written with it, in Lisa Pascal. It is not a desktop
 but a command line, one line at the top of the screen with the commands of the

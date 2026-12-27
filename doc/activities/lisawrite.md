@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaWrite was the word processor of the Office System: what is on the screen
 is what the printer prints, in its fonts and sizes, and the mouse picks the
 words to change. This page installs it from its diskette, the way each tool of

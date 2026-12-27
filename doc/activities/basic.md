@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 BASIC-Plus was the BASIC of the Lisa. Its copyright, like that of the Pascal
 compiler of the Workshop, is SVS's and Apple's. It came with a Workshop
 of its own, version 2.0, on four diskettes: installing it makes a ProFile with

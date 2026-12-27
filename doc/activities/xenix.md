@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 Xenix was Microsoft's Unix, and the Santa Cruz Operation ported it to the
 Lisa: a multi-user Unix with a shell and the commands of a Unix of 1983, on
 the Lisa's ProFile, with nothing of the Lisa's desktop. This page installs
