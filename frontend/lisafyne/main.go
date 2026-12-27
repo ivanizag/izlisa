@@ -26,30 +26,36 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 
-	"github.com/ivanizag/izlisa/frontend/desktop/library"
+	"github.com/ivanizag/izlisa/frontend/lisafyne/library"
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/version"
 )
 
 const (
 	appID      = "org.izaguirre.izlisa.desktop"
 	repository = "https://github.com/ivanizag/izlisa"
-	manual     = repository + "/blob/main/frontend/desktop/README.md"
+	manual     = repository + "/blob/main/frontend/lisafyne/README.md"
 	activities = repository + "/blob/main/doc/activities/"
 )
-
-// version is set by the build of the releases
-var version = "in development"
 
 func main() {
 	preferX11()
 	folder := flag.String("folder", defaultFolder(), "the folder with the Lisas and their disks")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("izlisa-desktop", version.String())
+		return
+	}
 	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		fmt.Fprintln(os.Stderr, "Error: there is no display to open a window on. frontend/headless needs none.")
 		os.Exit(1)
 	}
 
+	speakEnglish()
+	nameApplication()
 	a := app.NewWithID(appID)
+	a.Lifecycle().SetOnStarted(placeAbout)
 	a.SetIcon(appIcon)
 	a.Settings().SetTheme(look{theme.DefaultTheme()})
 	lib, err := library.Open(*folder)

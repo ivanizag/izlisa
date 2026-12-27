@@ -25,7 +25,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/ncruces/zenity"
 
-	"github.com/ivanizag/izlisa/frontend/desktop/library"
+	"github.com/ivanizag/izlisa/frontend/lisafyne/library"
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 

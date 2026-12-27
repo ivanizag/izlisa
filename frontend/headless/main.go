@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ivanizag/izlisa"
+	"github.com/ivanizag/izlisa/frontend/shared/version"
 	"github.com/ivanizag/izlisa/operator"
 )
 
@@ -49,8 +50,13 @@ func run(name string, args []string) error {
 			"middle when it starts")
 
 	cpuProfile := fs.String("cpuprofile", "", "file to write a CPU profile of the run to")
+	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *showVersion {
+		fmt.Println("izlisa-headless", version.String())
+		return nil
 	}
 	if *cpuProfile != "" {
 		f, err := os.Create(*cpuProfile)
