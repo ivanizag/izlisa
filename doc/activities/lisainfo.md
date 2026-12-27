@@ -53,7 +53,8 @@ on, the last changes may not be in the file yet.
    ```
    $ lisainfo -list 682-0088-A_LisaCalc_3.0.dc42
    ...
-     Icons on the Desktop, sizes in blocks:
+     On the Desktop, what the Lisa shows when you open this disk:
+       Name                                 Blocks  Created           Kind
        Clipboard                                                      clipboard
        LisaCalc – 3.0                                                 diskette
          LisaCalc                               99  1984-04-08 03:14  tool 3
@@ -69,10 +70,11 @@ on, the last changes may not be in the file yet.
 
    ![The LisaCalc diskette](images/lisacalc/diskette-window.png)
 
-3. **After the icons come the files:**
+3. **After them come the system files:**
 
    ```
-     Files of the Lisa OS: 13, sizes in bytes. 642 blocks free of 800.
+     System files, how the Lisa stores it: 13. 642 blocks free of 800.
+       Name                                  Bytes  Modified          Belongs to
        {!CATALOG}                             2560  1984-06-15 15:30
        {!CATALOG}$R                            512  1984-05-31 17:08
        {!SaveDesktop}                           14  1984-06-15 15:30
@@ -85,7 +87,7 @@ on, the last changes may not be in the file yet.
        ...
    ```
 
-   The names say whose each file is, and the last column translates them:
+   The names say what each file belongs to, and the last column translates them:
    `{T3}` is the tool 3, LisaCalc; `{D109T3}` is the document 109, made with
    the tool 3; `{F108}` is the folder 108. The icons themselves are in
    `{!CATALOG}`.
@@ -128,7 +130,8 @@ izlisa -profile profile.dc42
    In the volume header of the hard disk "AOS 3.0", block 46.
    On the Desktop it is "Work".
    ...
-     Icons on the Desktop, sizes in blocks:
+     On the Desktop, what the Lisa shows when you open this disk:
+       Name                                 Blocks  Created           Kind
        Clipboard                                                      clipboard
        Preferences                                                    preferences
        Wastebasket                                                    wastebasket
@@ -141,7 +144,8 @@ izlisa -profile profile.dc42
          LisaWrite                             270  1984-04-08 01:35  tool 1
          LisaWrite Paper                            1984-06-15 15:00  LisaWrite stationery pad
 
-     Files of the Lisa OS: 83, sizes in bytes. 15904 blocks free of 19448.
+     System files, how the Lisa stores it: 83. 15904 blocks free of 19448.
+       Name                                  Bytes  Modified          Belongs to
        ...
        {D13T1}                                1024  1985-04-01 10:10  To Apple
        {F12}                                     0                    Letters
@@ -150,8 +154,8 @@ izlisa -profile profile.dc42
 
    The disk has its new name, and the letter is in its folder. In the files,
    the letter is `{D13T1}`: the document 13, of the tool 1, LisaWrite. Your
-   dates and numbers will be others. The files without an owner are the Lisa
-   OS, its libraries, the fonts and the drivers.
+   dates and numbers will be others. The files that belong to nothing are the
+   Lisa OS, its libraries, the fonts and the drivers.
 
 ## The wastebasket
 
@@ -176,7 +180,7 @@ izlisa -profile profile.dc42
        Work                                                           hard disk
          Calculator                             58  1985-04-01 10:07  calculator
    ...
-     Files of the Lisa OS: 83, sizes in bytes. 15904 blocks free of 19448.
+     System files, how the Lisa stores it: 83. 15904 blocks free of 19448.
    ```
 
    The folder has only changed places. Its files are all there, and the disk
@@ -187,6 +191,6 @@ izlisa -profile profile.dc42
 
 `lisainfo` takes several files at once, which helps to tell apart a folder of
 images: `lisainfo *.dc42` gives the name of each. The disks of [the
-Workshop](workshop.md) and [BASIC-Plus](basic.md) have files but no icons, as
-the Desktop has not used them. The disks of other systems, Xenix, CP/M-68K or
-the Macintosh, have no Lisa file system, and `lisainfo` says so.
+Workshop](workshop.md) and [BASIC-Plus](basic.md) have system files but nothing
+on the Desktop, which has not used them. The disks of other systems, Xenix,
+CP/M-68K or the Macintosh, have no Lisa file system, and `lisainfo` says so.

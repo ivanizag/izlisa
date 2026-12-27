@@ -45,7 +45,8 @@ ejected, when the Lisa is turned off, and about once a minute if it is not busy.
 - If a file is not where it was, the Lisa asks for it.
 - A disk is only of one Lisa at a time. With another izlisa using it, the simple
   one too, it says so.
-- *File, Look inside a disk* shows its icons and its files.
+- *File, Look inside a disk* shows what the disk has on the
+  Desktop, and the system files the Lisa stores it in.
 
 ## Keys
 
