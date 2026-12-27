@@ -2,7 +2,7 @@ package org.izaguirre.izlisa
 
 import android.app.AlertDialog
 import android.os.Bundle
-import org.izaguirre.izlisa.bridge.Bridge
+import org.izaguirre.izlisa.about.About
 import org.json.JSONArray
 
 /** The licences of the libraries there are in the application. */
@@ -12,7 +12,7 @@ class LicencesActivity : DeskActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         page = Page(this, getString(R.string.licences), ::finish)
-        val list = JSONArray(Bridge.licences())
+        val list = JSONArray(About.licences())
         page.content.note(getString(R.string.licences_about))
         page.content.card(topMargin = 16) {
             for (i in 0 until list.length()) {

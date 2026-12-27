@@ -36,7 +36,7 @@ keeps its own:
 | Name, model and memory | a Lisa 2/5, a Lisa 2/10 or a Macintosh XL, with 512K to 2 MB |
 | Keyboard | the one of each country |
 | Diskette drive | the diskette that is in when it is turned on, and the next, which goes in when that one is ejected |
-| Hard disks | up to seven. The first is the ProFile of the 2/5 or the Widget of the others, and the rest are ProFiles on cards |
+| Hard disks | up to five. The first is the ProFile of the 2/5 or the Widget of the others, and the rest are ProFiles on cards |
 | Full speed | as fast as the telephone can, instead of the real speed |
 | Printer | an ImageWriter on the serial port B, whose pages are saved as pictures |
 | Serial number | for the tools that are protected to one Lisa |
@@ -149,15 +149,16 @@ the build tools and the NDK of the SDK if they are not there. In this folder:
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-- `bridge` is the Go side, with no Android in it: the emulator with the few
-  types that can cross to Kotlin, the disks and the list of software. gomobile
-  makes a library of it as part of the build. `go test ./bridge` tests it, with
-  a session of the Office System if the disks of the activities are in
-  `build/cache` of the repository, and the downloads with `IZLISA_DOWNLOADS=1`.
+- [`frontend/bridge`](../bridge) is the Go side, with no Android in it: the
+  emulator with the few types that can cross to Kotlin, the disks and the list of
+  software. gomobile makes a library of it as part of the build. The
+  [application for the desktop](../desktop) uses it too. In the root of the
+  repository, `go test ./frontend/bridge` tests it, with a session of the Office
+  System if the disks of the activities are in `build/cache`, and the downloads
+  with `IZLISA_DOWNLOADS=1`.
 - `app` is the application, in Kotlin with nothing but what comes with Android.
-
-- `licences` collects the licences of the libraries in the application, which it
-  shows. Run `go run ./licences` when they change.
+- `about` has the licences of the libraries in the application, which it shows.
+  Run `go generate ./about` when they change.
 
 This folder is a Go module of its own, so that what gomobile needs is not among
 what izlisa needs.

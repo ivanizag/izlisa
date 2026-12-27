@@ -1,7 +1,10 @@
 //go:build tools
 
-// Package tools keeps in go.mod what gomobile needs of its own module to bind
-// the bridge package, which nothing else here imports.
+// Package tools keeps in go.mod what gomobile binds, and what it needs of its own
+// module to do it, which nothing else here imports.
 package tools
 
-import _ "golang.org/x/mobile/bind"
+import (
+	_ "github.com/ivanizag/izlisa/frontend/bridge"
+	_ "golang.org/x/mobile/bind"
+)

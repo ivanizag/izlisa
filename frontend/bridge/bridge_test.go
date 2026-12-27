@@ -4,6 +4,9 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,7 +129,7 @@ func TestCatalogue(t *testing.T) {
 		if count != len(s.Disks) {
 			t.Errorf("%v: %v files for %v disks", s.Name, count, len(s.Disks))
 		}
-		page := filepath.Join("..", "..", "..", "doc", "activities", s.Activity+".md")
+		page := filepath.Join("..", "..", "doc", "activities", s.Activity+".md")
 		if _, err := os.Stat(page); err != nil {
 			t.Error(err)
 		}
@@ -265,7 +268,7 @@ var sources, _ = os.Getwd()
 
 func cached(t *testing.T, folder string, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(sources, "..", "..", "..", "build", "cache", name))
+	data, err := os.ReadFile(filepath.Join(sources, "..", "..", "build", "cache", name))
 	if err != nil {
 		t.Skip("needs a file of the activities: ", err)
 	}
@@ -429,4 +432,81 @@ func TestMacWorks(t *testing.T) {
 			t.Fatalf("the System is not in, but %q", m.Diskette())
 		}
 	}
+}
+
+// A download that is cancelled, or that gets nothing, ends and leaves nothing
+func TestCancelDownload(t *testing.T) {
+	home = t.TempDir()
+	arrived := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("a bit"))
+		w.(http.Flusher).Flush()
+		arrived <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	cancel, ended := cancelled(), make(chan error)
+	go func() {
+		_, err := fetch(server.URL, "", cancel)
+		ended <- err
+	}()
+	<-arrived
+	CancelDownloads()
+	select {
+	case err := <-ended:
+		if !errors.Is(err, ErrCancelled) {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("it goes on")
+	}
+	if left, _ := os.ReadDir(home); len(left) != 0 {
+		t.Errorf("it left %v", left)
+	}
+}
+
+// The next diskette is held only until it goes in and out
+func TestUsesNextDiskette(t *testing.T) {
+	folder := t.TempDir()
+	home = folder
+	t.Chdir(folder)
+	cached(t, folder, izlisa.DefaultRomFile)
+	var files []string
+	for _, name := range []string{"a", "b", "c"} {
+		disk, err := CreateDisk(folder, name, 400)
+		must(t, err)
+		files = append(files, filepath.Join(folder, disk))
+	}
+	s := NewSetup()
+	s.Diskette, s.NextDiskette = files[0], files[1]
+	m, err := s.Start()
+	must(t, err)
+	defer m.Stop()
+	if !m.Uses(files[0]) || !m.Uses(files[1]) || m.Uses(files[2]) || m.Uses("") {
+		t.Error("it does not have the two it was given")
+	}
+}
+
+// At full speed the clock of the Lisa is that of its user while a key is down
+func TestFullSpeedHandled(t *testing.T) {
+	folder := t.TempDir()
+	home = folder
+	t.Chdir(folder)
+	cached(t, folder, izlisa.DefaultRomFile)
+	m, err := NewSetup().Start()
+	must(t, err)
+	defer m.Stop()
+	hurries := func() bool {
+		m.mutex.Lock()
+		defer m.mutex.Unlock()
+		return m.hurries() && !m.lisa.TestingMemory()
+	}
+	m.SetFullSpeed(true)
+	wait(t, "the full speed", 20, hurries)
+	m.Button(true)
+	if hurries() {
+		t.Error("it hurries with the button down")
+	}
+	m.Button(false)
+	wait(t, "the full speed again", 5, hurries)
 }

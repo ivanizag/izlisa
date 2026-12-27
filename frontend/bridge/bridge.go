@@ -1,7 +1,8 @@
 /*
-Package bridge is the Lisa as the Android frontend sees it.
+Package bridge is the Lisa as the frontends with an application around it see
+it: the one for Android, and the one for the desktop.
 
-The application is Kotlin and reaches Go through gomobile, which only takes a
+The one for Android is Kotlin and reaches Go through gomobile, which only takes a
 few types across: strings, numbers, booleans, slices of bytes and pointers to
 structs of the same. What izlisa offers in others is put in those here. What a
 touch means and what the screen looks like are the application's.
@@ -56,6 +57,13 @@ const (
 	// lightTime is how long the light of a disk stays on after an access: a
 	// block takes a millisecond or so, too short to be seen
 	lightTime = 100 * time.Millisecond
+
+	// doubleClickTime is how long after a click there may be another
+	doubleClickTime = 700 * time.Millisecond
+
+	// betweenJobs is how many turns without paper in the printer there are
+	// between a job and the next, a minute of them. Those of a pause are none.
+	betweenJobs = 60 * 60
 )
 
 // home is the folder given to SetUp, as it was given
@@ -97,9 +105,14 @@ type Machine struct {
 
 	suspended   bool
 	suspendedAt time.Time
-	fullSpeed   bool
-	ended       bool
-	stopped     chan struct{}
+	// saved is that all is written of a machine that is suspended
+	saved     bool
+	fullSpeed bool
+	// pressed is the button of the mouse, and pressedAt when it last changed
+	pressed   bool
+	pressedAt time.Time
+	ended     bool
+	stopped   chan struct{}
 
 	// shutDownAt is when it was told to switch off, and offAt when it was
 	// first seen to be off
@@ -115,10 +128,13 @@ type Machine struct {
 
 	floppyLight, hardDiskLight light
 
-	// hardDisks are the images of the hard disks, and next the diskette that goes
-	// in when the first is ejected, if there is one
+	// hardDisks are the images of the hard disks
 	hardDisks []string
-	next      string
+
+	// job is when what is being printed was begun, and idle for how many turns
+	// of run there has been no page in the printer
+	job  time.Time
+	idle int
 
 	keyboard      string
 	keys          []lisalayout.Key
@@ -193,6 +209,7 @@ func (m *Machine) run() {
 		m.floppyLight.update(m.lisa.FloppyAccesses(), now)
 		m.hardDiskLight.update(m.lisa.HardDiskAccesses(), now)
 		m.draw()
+		m.watchPrinter(now)
 		m.mutex.Unlock()
 
 		if late := time.Since(next); late > lateFrames*frameTime {
@@ -214,8 +231,51 @@ func (m *Machine) frame() {
 // hurries tells if it goes as fast as it can: when it is asked to, and while
 // there is nothing to do but wait, as in lisaebiten
 func (m *Machine) hurries() bool {
-	return m.fullSpeed || m.paste.Left() > 0 || m.lisa.TestingMemory() ||
+	return m.fullSpeed && !m.isHandled(time.Now()) || m.paste.Left() > 0 || m.lisa.TestingMemory() ||
 		!m.shutDownAt.IsZero() && !m.lisa.IsPoweredOff()
+}
+
+/*
+isHandled tells that somebody has a key or the button down, or has just clicked.
+The Lisa measures those with its own clock: at full speed a key would repeat
+dozens of times before it is let go, and no click would be a double one.
+*/
+func (m *Machine) isHandled(now time.Time) bool {
+	return m.pressed || m.holdsKeys() || now.Sub(m.pressedAt) < doubleClickTime
+}
+
+// holdsKeys tells if there are keys down. Alpha Lock is a lock, and nobody is
+// holding it.
+func (m *Machine) holdsKeys() bool {
+	held := len(m.down)
+	if m.down[lisalayout.Codes["AlphaLock"]] {
+		held--
+	}
+	return held > 0
+}
+
+// watchPrinter tells one job from the next, by the time with no paper between
+// them: the pages of one follow each other
+func (m *Machine) watchPrinter(now time.Time) {
+	if !m.lisa.Printing() {
+		m.idle++
+		return
+	}
+	if m.job.IsZero() || m.idle > betweenJobs {
+		m.job = now
+	}
+	m.idle = 0
+}
+
+// PrintJob is when what is being printed, or was the last, was begun, in
+// milliseconds since 1970, or 0
+func (m *Machine) PrintJob() int64 {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	if m.job.IsZero() {
+		return 0
+	}
+	return m.job.UnixMilli()
 }
 
 func (m *Machine) draw() {
@@ -246,7 +306,11 @@ func (m *Machine) Stop() error {
 // the next Start of its setup goes on from there. If it can not be saved it is
 // left as it is.
 func (m *Machine) PutAside() error {
+	was := m.IsSuspended()
 	if err := m.Suspend(); err != nil {
+		if !was {
+			m.Resume()
+		}
 		return err
 	}
 	// All is written by now, and a page half printed goes on in the state
@@ -281,23 +345,73 @@ goes on from there.
 func (m *Machine) Suspend() error {
 	var err error
 	m.do(func() {
-		if m.suspended {
-			return
+		if !m.suspended {
+			m.suspended = true
+			m.suspendedAt = time.Now()
+			m.letGoOfMouse()
+			m.releaseKeys()
 		}
-		m.suspended = true
-		m.suspendedAt = time.Now()
-		m.hand.LetGo()
-		m.releaseKeys()
-		err = m.lisa.Flush()
-		if err == nil && m.stateFile != "" {
-			if m.lisa.IsPoweredOff() {
-				err = m.forgetState()
-			} else {
-				err = m.lisa.SaveStateFile(m.stateFile)
-			}
+		// It may not have been possible the last time
+		if !m.saved {
+			err = m.save()
+			m.saved = err == nil
 		}
 	})
 	return err
+}
+
+// save writes the disks and the state, which go together
+func (m *Machine) save() error {
+	if err := m.lisa.Flush(); err != nil || m.stateFile == "" {
+		return err
+	}
+	if m.lisa.IsPoweredOff() {
+		return m.forgetState()
+	}
+	return m.lisa.SaveStateFile(m.stateFile)
+}
+
+// IsSuspended tells that Suspend stopped it, and that Resume has not been called
+func (m *Machine) IsSuspended() bool {
+	is := false
+	m.do(func() { is = m.suspended })
+	return is
+}
+
+/*
+Checkpoint saves as Suspend does, and the machine goes on: if the application
+does not get to end as it should, that is where it goes on from. It tells whether
+it was a good moment: not with a key or the button down, nor in the middle of a
+paste or of the use of a disk, nor when it is suspended or switching off.
+*/
+func (m *Machine) Checkpoint() (bool, error) {
+	done := false
+	var err error
+	m.do(func() {
+		now := time.Now()
+		if m.suspended || !m.shutDownAt.IsZero() || m.lisa.IsPoweredOff() ||
+			m.isHandled(now) || m.paste.Left() > 0 ||
+			now.Before(m.floppyLight.until) || now.Before(m.hardDiskLight.until) {
+			return
+		}
+		done, err = true, m.save()
+	})
+	return done, err
+}
+
+// Flush writes the disks, for Stop not to find that it can not when it is late
+func (m *Machine) Flush() error {
+	var err error
+	m.do(func() { err = m.lisa.Flush() })
+	return err
+}
+
+// Discard is Stop when nothing can be written: the disks and the state are left
+// as they were the last time they could
+func (m *Machine) Discard() {
+	if m.end() {
+		m.lisa.Close()
+	}
 }
 
 // Resume lets a machine that was suspended go on
@@ -306,7 +420,7 @@ func (m *Machine) Resume() {
 		if m.suspended {
 			m.lisa.AdvanceClock(time.Since(m.suspendedAt))
 		}
-		m.suspended = false
+		m.suspended, m.saved = false, false
 		m.wake.Broadcast()
 	})
 }
@@ -327,6 +441,7 @@ func (m *Machine) StartNote() string {
 func (m *Machine) ShutDown() {
 	m.do(func() {
 		m.paste.Stop()
+		m.saved = false
 		if m.shutDownAt.IsZero() {
 			m.shutDownAt = time.Now()
 			m.lisa.PowerKey()
@@ -366,6 +481,13 @@ func (m *Machine) SwitchedOff() bool {
 		}
 		m.offAt = time.Time{}
 	})
+	return is
+}
+
+// IsOff tells that the Lisa has switched itself off, just now or long ago
+func (m *Machine) IsOff() bool {
+	is := false
+	m.do(func() { is = m.lisa.IsPoweredOff() })
 	return is
 }
 
@@ -479,12 +601,20 @@ func (m *Machine) Push(dx int, dy int) {
 // Button presses the button of the mouse and lets it go, once the pointer is
 // where it was told to be
 func (m *Machine) Button(pressed bool) {
-	m.do(func() { m.hand.Button(pressed) })
+	m.do(func() {
+		m.pressed, m.pressedAt = pressed, time.Now()
+		m.hand.Button(pressed)
+	})
 }
 
 // LetGoOfMouse lets go of the button at once
 func (m *Machine) LetGoOfMouse() {
-	m.do(func() { m.hand.LetGo() })
+	m.do(m.letGoOfMouse)
+}
+
+func (m *Machine) letGoOfMouse() {
+	m.pressed = false
+	m.hand.LetGo()
 }
 
 // PutKey presses or lets go of a key, by its name in lisalayout. The keys do
@@ -503,6 +633,7 @@ func (m *Machine) PutKey(name string, down bool) {
 }
 
 func (m *Machine) putKey(code uint8, down bool) {
+	m.saved = false
 	m.lisa.KeyEvent(code, down)
 	if down {
 		m.down[code] = true
@@ -569,7 +700,15 @@ func (m *Machine) Uses(filename string) bool {
 			return true
 		}
 	}
-	return m.Diskette() == filename || m.next == filename && filename != ""
+	return filename != "" && (m.Diskette() == filename || m.NextDiskette() == filename)
+}
+
+// NextDiskette is the path of the one that goes in when the one in the drive is
+// ejected, or nothing. Once it has gone in there is none.
+func (m *Machine) NextDiskette() string {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	return m.lisa.NextDiskette()
 }
 
 // Insert puts a diskette in the drive, which has to be empty: the Lisa has no
@@ -586,6 +725,7 @@ func (m *Machine) Insert(filename string) error {
 		return fmt.Errorf("%v is not a diskette", filepath.Base(filename))
 	}
 	m.do(func() {
+		m.saved = false
 		err = m.lisa.InsertDiskette(filename)
 	})
 	return err

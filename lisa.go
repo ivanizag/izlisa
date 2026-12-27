@@ -415,6 +415,15 @@ func (l *Lisa) ClearDisketteQueue() int {
 	return n
 }
 
+// NextDiskette is the file of the one that goes in when the one in the drive is
+// ejected, empty with none waiting
+func (l *Lisa) NextDiskette() string {
+	if len(l.floppy.queue) == 0 {
+		return ""
+	}
+	return l.floppy.queue[0]
+}
+
 // HasDiskette tells if there is a diskette in the drive
 func (l *Lisa) HasDiskette() bool {
 	return l.floppy.disk != nil

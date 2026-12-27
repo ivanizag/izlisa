@@ -52,7 +52,7 @@ android {
 
 /*
 The machine is the Go of izlisa, which go.mod takes from this same checkout.
-gomobile, at the version go.mod pins, turns the bridge package into a
+gomobile, at the version go.mod pins, turns the packages bridge and about into a
 library for Android with the Java classes to call it, and the application takes
 that as any other.
 */
@@ -76,14 +76,13 @@ val bindGo = tasks.register<Exec>("bindGo") {
     dependsOn(buildGoTools)
     workingDir = rootDir
     inputs.files(rootDir.resolve("go.mod"), rootDir.resolve("go.sum"))
-    inputs.files(fileTree(rootDir.resolve("bridge")) {
-        include("*.go")
-        exclude("*_test.go")
+    inputs.files(fileTree(rootDir.resolve("about")) {
+        include("*.go", "*.json")
     })
     inputs.files(fileTree(izlisa) {
         include(
             "*.go", "audio/*.go", "component/*.go", "imagewriter/*.go", "go.mod", "go.sum",
-            "frontend/hand/*.go", "frontend/lisalayout/*.go", "frontend/typist/*.go",
+            "frontend/bridge/*.go", "frontend/hand/*.go", "frontend/lisalayout/*.go", "frontend/typist/*.go",
         )
         exclude("**/*_test.go")
     })
@@ -106,7 +105,8 @@ val bindGo = tasks.register<Exec>("bindGo") {
         "-target=android/arm64,android/amd64", "-androidapi=$oldestAndroid",
         "-javapkg=org.izaguirre.izlisa", "-trimpath", "-ldflags=-s -w",
         "-o", goLibrary.get().asFile.path,
-        "github.com/ivanizag/izlisa/frontend/android/bridge",
+        "github.com/ivanizag/izlisa/frontend/bridge",
+        "github.com/ivanizag/izlisa/frontend/android/about",
     )
 }
 

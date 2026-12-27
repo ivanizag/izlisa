@@ -1,15 +1,19 @@
 package bridge
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -32,8 +36,9 @@ const (
 	cpmRelease    = "https://github.com/ivanizag/cpm68kmac/releases/"
 	ehBasic       = "https://github.com/ivanizag/EhBasicLisa/releases/"
 
-	downloadTimeout = 20 * time.Minute
-	downloadLimit   = 100 * 1024 * 1024
+	// downloadStall is how long nothing may come before it is given up
+	downloadStall = 30 * time.Second
+	downloadLimit = 100 * 1024 * 1024
 )
 
 // software is one thing to download, on one or more disks
@@ -223,6 +228,10 @@ func forMac(s software) software {
 	return s
 }
 
+// DownloadPrefix is what the names of the files half downloaded start with, in
+// the folder given to SetUp: one that ended in the middle leaves them there
+const DownloadPrefix = "download"
+
 // Catalogue is the software there is to download, as a list in JSON of what is
 // in software
 func Catalogue() (string, error) {
@@ -232,6 +241,29 @@ func Catalogue() (string, error) {
 
 // What is being downloaded, for DownloadedKb
 var downloaded atomic.Int64
+
+// ErrCancelled is what a download cut by CancelDownloads fails with
+var ErrCancelled = errors.New("the download was cancelled")
+
+// cancelling is closed, and made again, by CancelDownloads
+var (
+	cancelMutex sync.Mutex
+	cancelling  = make(chan struct{})
+)
+
+// CancelDownloads stops what is being downloaded, which fails
+func CancelDownloads() {
+	cancelMutex.Lock()
+	defer cancelMutex.Unlock()
+	close(cancelling)
+	cancelling = make(chan struct{})
+}
+
+func cancelled() <-chan struct{} {
+	cancelMutex.Lock()
+	defer cancelMutex.Unlock()
+	return cancelling
+}
 
 // DownloadedKb is how much there is of the software being downloaded
 func DownloadedKb() int {
@@ -245,9 +277,10 @@ all of it or nothing.
 */
 func DownloadSoftware(name string, folder string) (string, error) {
 	downloaded.Store(0)
+	cancel := cancelled()
 	for _, s := range catalogue {
 		if s.Name == name {
-			names, err := s.download(folder)
+			names, err := s.download(folder, cancel)
 			if err != nil {
 				for _, name := range names {
 					os.Remove(path.Join(folder, name))
@@ -260,10 +293,10 @@ func DownloadSoftware(name string, folder string) (string, error) {
 	return "", fmt.Errorf("there is no %v to download", name)
 }
 
-func (s *software) download(folder string) ([]string, error) {
+func (s *software) download(folder string, cancel <-chan struct{}) ([]string, error) {
 	var names []string
 	for _, r := range s.files {
-		filename, err := r.fetch()
+		filename, err := r.fetch(cancel)
 		if err != nil {
 			return names, err
 		}
@@ -324,7 +357,7 @@ func (r *remote) extract(filename string, folder string, disks []string) ([]stri
 }
 
 // fetch downloads a file into a temporary one, and checks it
-func (r *remote) fetch() (string, error) {
+func (r *remote) fetch(cancel <-chan struct{}) (string, error) {
 	urls := []string{r.url}
 	if !strings.Contains(r.url, "://") {
 		urls = nil
@@ -336,36 +369,68 @@ func (r *remote) fetch() (string, error) {
 	for _, url := range urls {
 		before := downloaded.Load()
 		var filename string
-		if filename, err = fetch(url, r.sha256); err == nil {
-			return filename, nil
+		if filename, err = fetch(url, r.sha256, cancel); err == nil || errors.Is(err, ErrCancelled) {
+			return filename, err
 		}
 		downloaded.Store(before)
 	}
 	return "", err
 }
 
-func fetch(url string, sum string) (string, error) {
-	client := &http.Client{Timeout: downloadTimeout}
-	response, err := client.Get(url)
+// fetch gives up when it is cancelled, or when nothing comes for a while: how
+// long it all takes depends on the line
+func fetch(address string, sum string, cancel <-chan struct{}) (string, error) {
+	ctx, giveUp := context.WithCancelCause(context.Background())
+	defer giveUp(nil)
+	stall := time.AfterFunc(downloadStall, func() {
+		giveUp(fmt.Errorf("%v does not answer", hostOf(address)))
+	})
+	defer stall.Stop()
+	go func() {
+		select {
+		case <-cancel:
+			giveUp(ErrCancelled)
+		case <-ctx.Done():
+		}
+	}()
+	// why is the reason it was given up for, if it was
+	why := func(err error) error {
+		if err != nil && ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
+		return err
+	}
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
+		return "", err
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err = why(err); err != nil {
+		// It says the address first, which says nothing to who reads it
+		var failed *url.Error
+		if errors.As(err, &failed) {
+			return "", fmt.Errorf("the site %v can not be reached. Is the computer connected to the Internet? (%w)", hostOf(address), failed.Err)
+		}
 		return "", err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%v answered %v", url, response.Status)
+		return "", fmt.Errorf("the site %v answered %v for %v", hostOf(address), response.Status, address)
 	}
 
-	file, err := os.CreateTemp(home, "download")
+	file, err := os.CreateTemp(home, DownloadPrefix+"*")
 	if err != nil {
 		return "", err
 	}
 	digest := sha256.New()
-	_, err = io.Copy(io.MultiWriter(file, digest, counter{}), io.LimitReader(response.Body, downloadLimit))
+	_, err = io.Copy(io.MultiWriter(file, digest, counter{stall}), io.LimitReader(response.Body, downloadLimit))
+	err = why(err)
 	if closed := file.Close(); err == nil {
 		err = closed
 	}
 	if err == nil && hex.EncodeToString(digest.Sum(nil)) != sum {
-		err = fmt.Errorf("what came from %v is not what was expected", url)
+		err = fmt.Errorf("what came from %v is not what was expected", address)
 	}
 	if err != nil {
 		os.Remove(file.Name())
@@ -374,10 +439,18 @@ func fetch(url string, sum string) (string, error) {
 	return file.Name(), nil
 }
 
-// counter counts what is downloaded
-type counter struct{}
+func hostOf(address string) string {
+	if parsed, err := url.Parse(address); err == nil {
+		return parsed.Host
+	}
+	return address
+}
 
-func (counter) Write(data []byte) (int, error) {
+// counter counts what is downloaded, and puts off giving it up
+type counter struct{ stall *time.Timer }
+
+func (c counter) Write(data []byte) (int, error) {
+	c.stall.Reset(downloadStall)
 	downloaded.Add(int64(len(data)))
 	return len(data), nil
 }

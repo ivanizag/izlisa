@@ -41,6 +41,14 @@ type Setup struct {
 	Keyboard string
 	Serial   string
 
+	// PagePrefix is what the names of its pages start with, for each Lisa that
+	// is on to have its own
+	PagePrefix string
+
+	// StartAfresh forgets the state in StateFile once it has started, for when
+	// it is known to be of other settings
+	StartAfresh bool
+
 	// PramFile is where its parameter memory is kept, what Preferences sets,
 	// so that each Lisa has its own
 	PramFile string
@@ -62,6 +70,8 @@ func NewSetup() *Setup {
 		Printer:  true,
 		Keyboard: izlisa.DefaultKeyboard,
 		PramFile: config.PramFile,
+
+		PagePrefix: PagePrefix,
 	}
 }
 
@@ -81,7 +91,7 @@ func (s *Setup) configuration() (*izlisa.Configuration, error) {
 	config.Serial = s.Serial
 	config.PramFile = s.PramFile
 	if s.Printer {
-		config.SerialB = "imagewriter:" + PagePrefix
+		config.SerialB = "imagewriter:" + s.PagePrefix
 	}
 	if s.Diskette != "" {
 		config.Diskettes = []string{s.Diskette}
@@ -106,12 +116,13 @@ func (s *Setup) Start() (*Machine, error) {
 	}
 	note := ""
 	if s.StateFile != "" {
-		if _, err := os.Stat(s.StateFile); err == nil {
+		if _, err := os.Stat(s.StateFile); err == nil && s.StartAfresh {
+			note = izlisa.ErrStateMachine.Error()
+		} else if err == nil {
 			lisa, err := s.goOn()
 			if err == nil {
 				m := newMachine(lisa, lines(s.HardDisks))
 				m.stateFile = s.StateFile
-				m.next = s.NextDiskette
 				m.wentOn = true
 				return m, nil
 			}
@@ -143,7 +154,6 @@ func (s *Setup) Start() (*Machine, error) {
 	}
 	m := newMachine(lisa, lines(s.HardDisks))
 	m.stateFile = s.StateFile
-	m.next = s.NextDiskette
 	m.startNote = note
 	return m, nil
 }
