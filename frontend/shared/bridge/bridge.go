@@ -18,6 +18,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -128,8 +129,10 @@ type Machine struct {
 
 	floppyLight, hardDiskLight light
 
-	// hardDisks are the images of the hard disks
-	hardDisks []string
+	// hardDisks are the images of the hard disks, and hardDiskLights the light
+	// of each
+	hardDisks      []string
+	hardDiskLights []light
 
 	// job is when what is being printed was begun, and idle for how many turns
 	// of run there has been no page in the printer
@@ -170,9 +173,12 @@ func newMachine(lisa *izlisa.Lisa, hardDisks []string) *Machine {
 		down:      map[uint8]bool{},
 		stopped:   make(chan struct{}),
 		hardDisks: hardDisks,
-		keyboard:  lisa.Keyboard(),
-		keys:      lisalayout.ForKeyboard(lisa.Keyboard()),
-		stream:    audio.NewStream(izlisa.SoundSampleRateHz, SampleRate, soundQueueSamples),
+
+		hardDiskLights: make([]light, len(hardDisks)),
+
+		keyboard: lisa.Keyboard(),
+		keys:     lisalayout.ForKeyboard(lisa.Keyboard()),
+		stream:   audio.NewStream(izlisa.SoundSampleRateHz, SampleRate, soundQueueSamples),
 	}
 	m.wake = sync.NewCond(&m.mutex)
 	m.width, m.height = lisa.ScreenSize()
@@ -208,6 +214,9 @@ func (m *Machine) run() {
 		now := time.Now()
 		m.floppyLight.update(m.lisa.FloppyAccesses(), now)
 		m.hardDiskLight.update(m.lisa.HardDiskAccesses(), now)
+		for i, file := range m.hardDisks {
+			m.hardDiskLights[i].update(m.lisa.HardDiskAccessesOf(file), now)
+		}
 		m.draw()
 		m.watchPrinter(now)
 		m.mutex.Unlock()
@@ -555,6 +564,17 @@ func (m *Machine) FloppyLight() bool {
 func (m *Machine) HardDiskLight() bool {
 	is := false
 	m.do(func() { is = time.Now().Before(m.hardDiskLight.until) })
+	return is
+}
+
+// HardDiskLightOf tells if the hard disk of a file is in use
+func (m *Machine) HardDiskLightOf(file string) bool {
+	is := false
+	m.do(func() {
+		if i := slices.Index(m.hardDisks, file); i >= 0 {
+			is = time.Now().Before(m.hardDiskLights[i].until)
+		}
+	})
 	return is
 }
 

@@ -500,6 +500,16 @@ func (l *Lisa) HardDiskAccesses() uint64 {
 	return n
 }
 
+// HardDiskAccessesOf is HardDiskAccesses for the hard disk of a file alone
+func (l *Lisa) HardDiskAccessesOf(filename string) uint64 {
+	for _, image := range l.hardDisks() {
+		if image.filename == filename {
+			return image.accesses
+		}
+	}
+	return 0
+}
+
 // hardDisks are the images of the hard disks, first the one inside or on the
 // built-in port
 func (l *Lisa) hardDisks() []*blockImage {

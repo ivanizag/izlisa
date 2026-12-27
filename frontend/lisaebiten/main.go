@@ -7,7 +7,9 @@ import (
 	"image/png"
 	"io/fs"
 	"os"
+	"os/signal"
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/ivanizag/izlisa"
@@ -73,6 +75,8 @@ type game struct {
 	// window was closed and the power switch pressed for it
 	offAt     time.Time
 	closingAt time.Time
+	// signals are Control-C on the terminal, which is as closing the window
+	signals chan os.Signal
 
 	frames      uint64
 	speedFrames uint64
@@ -157,7 +161,7 @@ switch off; a second close, or too long a wait, closes at once. A Lisa that
 has switched itself off closes the window after a moment.
 */
 func (g *game) done() bool {
-	if ebiten.IsWindowBeingClosed() {
+	if ebiten.IsWindowBeingClosed() || g.interrupted() {
 		if !g.closingAt.IsZero() || g.l.IsPoweredOff() {
 			return true
 		}
@@ -178,6 +182,19 @@ func (g *game) done() bool {
 		g.offAt = time.Now()
 	}
 	return time.Since(g.offAt) >= switchOffDelay
+}
+
+// interrupted tells of a Control-C on the terminal, once for each
+func (g *game) interrupted() bool {
+	select {
+	case <-g.signals:
+		if g.closingAt.IsZero() && !g.l.IsPoweredOff() {
+			fmt.Fprintln(os.Stderr, "\nTurning the Lisa off. Control-C again stops it at once.")
+		}
+		return true
+	default:
+		return false
+	}
 }
 
 func (g *game) functionKeys() {
@@ -328,7 +345,8 @@ Click on the window to use the mouse, right click to get the pointer back.
 Alt and the Windows/Super key are the Apple key, Control is Option.
 Drop a diskette image on the window to insert it.
 Closing the window turns the Lisa off as the power switch does: the Office
-System saves its work first. Close it again to stop at once.
+System saves its work first. Close it again to stop at once. Control-C here does
+the same.
 `
 
 func main() {
@@ -414,6 +432,9 @@ func run() error {
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetWindowTitle(g.title())
+
+	g.signals = make(chan os.Signal, 2)
+	signal.Notify(g.signals, os.Interrupt, syscall.SIGTERM)
 
 	runErr := ebiten.RunGame(g)
 	if err := l.Close(); err != nil {

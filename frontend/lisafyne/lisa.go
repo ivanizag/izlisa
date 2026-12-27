@@ -16,7 +16,6 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/ivanizag/izlisa/frontend/lisafyne/library"
@@ -39,7 +38,7 @@ type lisaView struct {
 	keyboard *keyboard
 	speaker  *speaker
 
-	bar     *statusBar
+	bar     *toolbar
 	content *fyne.Container
 	notice  *widget.Label
 
@@ -69,7 +68,7 @@ type lisaView struct {
 func newLisaView(d *desk, setup library.Setup) *lisaView {
 	w := &lisaView{d: d, setup: setup, window: d.window}
 	w.fullSpeed = setup.FullSpeed
-	w.bar = newStatusBar()
+	w.bar = newToolbar(w)
 	w.notice = widget.NewLabelWithStyle("", fyne.TextAlignCenter, fyne.TextStyle{})
 	w.notice.Wrapping = fyne.TextWrapWord
 	w.makeMenu()
@@ -92,15 +91,11 @@ func (w *lisaView) arrangeAs(full bool) {
 	}
 	black := canvas.NewRectangle(color.Black)
 	if full {
-		// The bar has nothing but the lights, on a corner of the screen
+		// Of the bar there are only the lights, on a corner of the screen
 		lights := container.NewVBox(layout.NewSpacer(), container.NewHBox(w.bar.lights()))
 		w.window.SetContent(container.NewStack(black, container.NewBorder(nil, keys, nil, nil, middle), lights))
 	} else {
-		bottom := container.NewVBox(w.bar.object)
-		if keys != nil {
-			bottom = container.NewVBox(keys, w.bar.object)
-		}
-		w.window.SetContent(container.NewBorder(nil, bottom, nil, nil, container.NewStack(black, middle)))
+		w.window.SetContent(container.NewBorder(w.bar.object, keys, nil, nil, container.NewStack(black, middle)))
 	}
 	w.focus()
 }
@@ -226,10 +221,6 @@ func (w *lisaView) started(m *bridge.Machine) {
 	w.screen, w.keyboard, w.speaker = newScreen(m), newKeyboard(m), newSpeaker(m)
 	w.screen.onKey, w.screen.onLeft = w.onKey, w.focusLost
 	w.bar.say("")
-	w.bar.hard.SetText("Hard disk")
-	if len(w.setup.HardDisks) == 0 {
-		w.bar.hard.SetText("No hard disk")
-	}
 	w.arrange()
 	w.stop, w.stuck, w.saveAt = make(chan struct{}), false, time.Now().Add(saveEvery)
 	go w.run(w.stop)
@@ -282,12 +273,12 @@ func (w *lisaView) frame() {
 	case w.fullSpeed:
 		state = fullSpeedState
 	}
-	diskette := "No diskette"
+	diskette := ""
 	if file := w.m.Diskette(); file != "" {
 		diskette = library.NameOf(file)
 	}
 	w.d.lib.LookAtDrive()
-	w.bar.update(w.m.FloppyLight(), w.m.HardDiskLight(), diskette, state)
+	w.bar.update(w.m.FloppyLight(), w.m.HardDiskLightOf, diskette, state)
 
 	if w.offering && !shutting {
 		// It was told to switch off, and has not in a while
@@ -792,113 +783,4 @@ func (w *lisaView) command(e *fyne.KeyEvent, name string) bool {
 		return false
 	}
 	return true
-}
-
-// The bar at the bottom
-
-type statusBar struct {
-	object                   fyne.CanvasObject
-	floppy, hardDisk         *canvas.Circle
-	fullFloppy, fullHardDisk *canvas.Circle
-	fullNote                 *canvas.Text
-	fullBack                 *canvas.Rectangle
-	diskette, state, note    *widget.Label
-	hard                     *widget.Label
-	noteUntil                time.Time
-	overScreen               string
-}
-
-// The colours of the lights of the disks, that of the diskette and that of the
-// hard disks
-var (
-	floppyLight   = color.NRGBA{0x30, 0xD0, 0x40, 0xFF}
-	hardDiskLight = color.NRGBA{0xF0, 0x30, 0x30, 0xFF}
-	noLight       = color.NRGBA{0x80, 0x80, 0x80, 0x60}
-)
-
-// fullSpeedState is told on the bar, and not over the screen all the time
-const fullSpeedState = "Full speed"
-
-// noteTime is how long something said in passing stays
-const noteTime = 6 * time.Second
-
-func newStatusBar() *statusBar {
-	b := &statusBar{
-		floppy: canvas.NewCircle(noLight), hardDisk: canvas.NewCircle(noLight),
-		fullFloppy: canvas.NewCircle(color.Transparent), fullHardDisk: canvas.NewCircle(color.Transparent),
-		fullNote: canvas.NewText("", color.White), fullBack: canvas.NewRectangle(color.Transparent),
-		diskette: widget.NewLabel(""), state: widget.NewLabel(""), note: widget.NewLabel(""), hard: widget.NewLabel("Hard disk"),
-	}
-	b.note.Truncation = fyne.TextTruncateEllipsis
-	b.note.Alignment = fyne.TextAlignTrailing
-	b.object = container.NewStack(
-		canvas.NewRectangle(theme.Color(theme.ColorNameBackground)),
-		container.NewBorder(nil, nil,
-			container.NewHBox(widget.NewLabel(""), light(b.floppy), b.diskette, light(b.hardDisk), b.hard, b.state), nil, b.note),
-	)
-	return b
-}
-
-func light(circle *canvas.Circle) fyne.CanvasObject {
-	return container.NewCenter(container.NewGridWrap(fyne.NewSize(11, 11), circle))
-}
-
-// lights are the ones over the screen when it is all there is
-func (b *statusBar) lights() fyne.CanvasObject {
-	return container.NewPadded(container.NewHBox(light(b.fullFloppy), light(b.fullHardDisk),
-		container.NewStack(b.fullBack, container.NewPadded(b.fullNote))))
-}
-
-func (b *statusBar) update(floppy, hardDisk bool, diskette, state string) {
-	paint := func(circle *canvas.Circle, on bool, lit, unlit color.Color) {
-		want := unlit
-		if on {
-			want = lit
-		}
-		if circle.FillColor != want {
-			circle.FillColor = want
-			circle.Refresh()
-		}
-	}
-	paint(b.floppy, floppy, floppyLight, noLight)
-	paint(b.hardDisk, hardDisk, hardDiskLight, noLight)
-	paint(b.fullFloppy, floppy, floppyLight, color.Transparent)
-	paint(b.fullHardDisk, hardDisk, hardDiskLight, color.Transparent)
-	set := func(label *widget.Label, text string) {
-		if label.Text != text {
-			label.SetText(text)
-		}
-	}
-	set(b.diskette, diskette)
-	set(b.state, state)
-	if b.note.Text != "" && time.Now().After(b.noteUntil) {
-		b.say("")
-	}
-	over := b.note.Text
-	if state != "" && state != fullSpeedState {
-		over = strings.TrimSuffix(state+".  "+over, ".  ")
-	}
-	if over != b.overScreen {
-		b.putOver(over)
-	}
-}
-
-// putOver puts a text over the screen, which is all there is when it is full
-func (b *statusBar) putOver(text string) {
-	b.overScreen = text
-	b.fullNote.Text = text
-	b.fullBack.FillColor = color.Transparent
-	if text != "" {
-		b.fullBack.FillColor = color.NRGBA{A: 0xC0}
-	}
-	b.fullBack.Refresh()
-	b.fullNote.Refresh()
-}
-
-// say tells something in passing
-func (b *statusBar) say(text string) { b.sayFor(noteTime, text) }
-
-func (b *statusBar) sayFor(long time.Duration, text string) {
-	b.noteUntil = time.Now().Add(long)
-	b.note.SetText(text)
 }

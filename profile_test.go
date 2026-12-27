@@ -350,6 +350,11 @@ func TestAccessesTellTheDisksApart(t *testing.T) {
 		t.Errorf("%v accesses in all, want 4", got)
 	}
 
+	l.profile.image.filename = "one.dc42"
+	if one, other := l.HardDiskAccessesOf("one.dc42"), l.HardDiskAccessesOf("other.dc42"); one != 1 || other != 0 {
+		t.Errorf("%v accesses of the ProFile and %v of one that isn't there, want 1 and 0", one, other)
+	}
+
 	l.floppy.eject()
 	if got := l.FloppyAccesses(); got != 0 {
 		t.Errorf("%v accesses with no diskette", got)
