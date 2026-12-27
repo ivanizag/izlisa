@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 Apple sold the Lisa in Europe with keyboards for each country: the keycaps
 were the country's, and the keyboard told the Lisa which it was when it
 started. The boot ROM then spoke the country's language, and the system typed

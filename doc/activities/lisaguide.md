@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaGuide was the Lisa's own teacher: a diskette that came with the Office
 System and took a new owner through the mouse, the menus and the desktop, one
 exercise at a time, checking that each task was done before going on. This

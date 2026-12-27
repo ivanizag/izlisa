@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 MacWorks XL made the Lisa run the software of the Macintosh as it was sold,
 on the diskettes of the Mac, with nothing changed in it. This page takes
 MacPaint 1.5, a 400K startup diskette of the Mac with System 2.0 and Finder

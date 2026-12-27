@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaTest was Apple's diagnostics diskette for the Lisa 2, for owners and for
 the service technicians. Its short test checks every board of the machine in
 about forty minutes; its service level checks one module at a time, as a

@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaProject planned projects: each task is a box with who does it and in how
 many days, and lines between the boxes say which task waits for which.
 LisaProject works out from them when each task starts and ends, and redraws

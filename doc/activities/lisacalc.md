@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaCalc was the spreadsheet of the Office System, and LisaGraph made charts
 of figures. What made the Lisa different was that its tools shared the
 Clipboard: figures copied from a spreadsheet went into a chart as they were.

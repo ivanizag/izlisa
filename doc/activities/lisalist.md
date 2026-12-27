@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 LisaList was the database of the Office System: a list of rows under columns,
 each column of a type (text, a number, money, a date, a telephone number),
 which LisaList could show in any order or search. This page makes a list of

@@ -2,6 +2,9 @@
 
 [Back to the activities](README.md)
 
+The commands are for the command line: see [what to do in the desktop and
+Android applications](README.md#with-the-desktop-and-the-android-applications).
+
 The Lisa 2/5 came with a ProFile, an external 5 or 10 megabyte hard disk, and
 the Lisa Office System on diskettes. The ProFile came blank: the first thing a
 new owner did was start the Lisa from the first diskette and install the

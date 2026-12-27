@@ -14,6 +14,26 @@ boot ROM by itself; the disks come from
 [Bitsavers](https://bitsavers.org/bits/Apple/Lisa/), the Internet Archive
 and the releases of the projects that made them.
 
+## With the desktop and the Android applications
+
+The commands in these pages are for `izlisa`, the one started from the command
+line. With `izlisa-desktop` and on Android there is nothing to type: make a Lisa,
+and give it in its settings what the command says.
+
+| In the command | In the applications |
+|---|---|
+| `-profile FILE`, `-widget FILE` | the first of the *Hard disks*. A new one is made blank there |
+| `-slot1 profile:FILE` and the like | another of the *Hard disks* |
+| a diskette, `FILE.dc42` | the *Diskette*, and the second one the *Next diskette*. With the Lisa on, insert it from its menu |
+| "drop it on the window" | the same on the desktop; on Android, insert it from the menu |
+| `-model 2/10`, `-model xl` | the *Model* |
+| `-keyboard NAME` | the *Keyboard* |
+| `-serial NUMBER` | the *Serial number* |
+| `-serialB imagewriter` | the *Printer*. The pages are in *Printed pages* |
+
+Many of the disks are in *Download software*, ready to use. The options that are
+not in the table have nothing like them in the applications.
+
 Each section below has a page of its own with a picture of each activity
 and a few lines on it.
 
