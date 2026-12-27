@@ -47,8 +47,11 @@ class HomeActivity : DeskActivity() {
 
     private fun LinearLayout.showSetups() {
         val disks = Emulator.disks().associateBy { it.id }
-        val isNew = disks.values.none { !it.isDiskette }
-        if (isNew) showBeginning()
+        if (Emulator.setups.all.isEmpty()) {
+            message(getString(R.string.no_lisas))
+            buttons(textButton(getString(R.string.new_lisa), true) { newLisa() })
+            return showAbout()
+        }
         for (setup in Emulator.setups.all) card(topMargin = 16) {
             val isOn = Emulator.running?.id == setup.id
             val settings = iconButton(R.drawable.ic_settings, getString(R.string.settings_of, setup.name)) {
@@ -78,82 +81,108 @@ class HomeActivity : DeskActivity() {
                 },
             ) { open(setup) }
         }
-        buttons(textButton(getString(R.string.new_lisa), false) { newSetup() })
-        if (!isNew && Emulator.setups.all.none { it.model.isMac }) card(topMargin = 16) { showMacintosh() }
+        buttons(textButton(getString(R.string.new_lisa), false) { newLisa() })
         if (Emulator.setups.all.any { !Emulator.hasRom(it.model) }) note(getString(R.string.first_time))
         showAbout()
     }
 
-    /** What to do with nothing yet: a Lisa does little without a system. */
-    private fun LinearLayout.showBeginning() {
-        heading(R.string.to_begin)
-        card {
-            row(getString(R.string.begin_ready), getString(R.string.begin_ready_about), R.drawable.ic_download) {
-                beginWith(Bridge.ReadyOffice) { disks ->
-                    newLisa().copy(hardDisks = disks.map { it.id })
-                }
+    /** Offers a blank Lisa, and some that are ready to turn on. */
+    private fun newLisa() {
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.new_lisa)
+            .setView(ScrollView(this).apply { addView(list) })
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        fun offer(title: Int, about: Int, icon: Int, action: () -> Unit) =
+            list.row(getString(title), getString(about), icon) {
+                dialog.dismiss()
+                action()
             }
-            row(getString(R.string.begin_install), getString(R.string.begin_install_about), R.drawable.ic_disks) {
-                explainInstalling {
-                    beginWith(Bridge.OfficeDiskettes) { diskettes ->
-                        val first = diskettes.first { it.name == Bridge.OfficeInstaller }
-                        newLisa().copy(diskette = first.id)
-                    }
-                }
-            }
-            showMacintosh()
+        offer(R.string.blank_lisa, R.string.blank_lisa_about, R.drawable.ic_lisa) { blankLisa(null) }
+        list.heading(R.string.proposed)
+        // It lines up with the rows, which have a margin of their own
+        list.getChildAt(list.childCount - 1).setPadding(dp(16), dp(16), dp(16), dp(4))
+        offer(R.string.begin_ready, R.string.begin_ready_about, R.drawable.ic_download, ::beginReady)
+        offer(R.string.begin_install, R.string.begin_install_about, R.drawable.ic_download, ::beginInstalling)
+        offer(R.string.begin_mac, R.string.begin_mac_about, R.drawable.ic_download, ::beginMac)
+        dialog.show()
+    }
+
+    /**
+     * Makes a Lisa and opens its settings, with a disk in it if there is one,
+     * which may be only for the Macintosh XL.
+     */
+    private fun blankLisa(disk: Disk?) {
+        val blank = newSetup(if (disk?.fits(Model.LISA25) == false) Model.XL else Model.LISA25)
+        val setup = when {
+            disk == null -> blank
+            disk.isDiskette -> blank.copy(diskette = disk.id)
+            else -> blank.copy(hardDisks = listOf(disk.id))
         }
+        Emulator.setups.put(setup)
+        // It is among the others when its settings are left
+        showsDisks = false
+        startActivity(SetupActivity.intent(this, setup))
+    }
+
+    private fun newSetup(model: Model) = Setup.new(Emulator.setups.freeName(model.label), model)
+
+    // The proposed configurations: a Lisa does little without a system
+
+    private fun begin(setup: Setup) {
+        Emulator.setups.put(setup)
+        onMachineChanged()
+        open(setup)
+    }
+
+    /** Each has a hard disk of its own, even if there is another here already. */
+    private fun beginReady() = download(software(Bridge.ReadyOffice)) { disks ->
+        begin(newSetup(Model.LISA25).copy(hardDisks = disks.map { it.id }))
     }
 
     /**
      * With no hard disk its ROM has nothing to ask, and with the System after
      * MacWorks it gets to the Finder by itself.
      */
-    private fun LinearLayout.showMacintosh() =
-        row(getString(R.string.begin_mac), getString(R.string.begin_mac_about), R.drawable.ic_download) {
-            fun begin(disks: List<Disk>) {
-                val setup = Setup.new(Emulator.setups.freeName(Model.XL.label), Model.XL)
-                    .copy(diskette = disks[0].id, nextDiskette = disks[1].id)
-                Emulator.setups.put(setup)
-                onMachineChanged()
-                open(setup)
-            }
-            val software = Software.all.first { it.name == Bridge.MacWorks }
-            // They may be here already
-            val here = Emulator.disks().associateBy { it.name }
-            val disks = software.disks.mapNotNull(here::get)
-            if (disks.size == software.disks.size) begin(disks) else download(software, ::begin)
-        }
+    private fun beginMac() = withDiskettes(software(Bridge.MacWorks)) { disks ->
+        begin(newSetup(Model.XL).copy(diskette = disks[0].id, nextDiskette = disks[1].id))
+    }
+
+    private fun software(name: String) = Software.all.first { it.name == name }
+
+    /** The disks of some software, in its order, if all are here. */
+    private fun disksOf(software: Software): List<Disk>? {
+        val here = Emulator.disks().associateBy { it.name }
+        return software.disks.mapNotNull(here::get).takeIf { it.size == software.disks.size }
+    }
+
+    /** Downloads some diskettes, unless they are here. */
+    private fun withDiskettes(software: Software, action: (List<Disk>) -> Unit) {
+        val disks = disksOf(software)
+        if (disks != null) action(disks) else download(software, action)
+    }
 
     /** The boot ROM looks at the hard disk first, and has to be told. */
-    private fun explainInstalling(go: () -> Unit) {
+    private fun beginInstalling() {
+        val software = software(Bridge.OfficeDiskettes)
         AlertDialog.Builder(this)
             .setTitle(R.string.begin_install)
             .setMessage(R.string.how_to_install)
-            .setPositiveButton(R.string.download) { _, _ -> go() }
+            .setPositiveButton(if (disksOf(software) == null) R.string.download else R.string.begin) { _, _ ->
+                withDiskettes(software) { diskettes ->
+                    // They are in the order of the catalogue, and may have other names
+                    val first = diskettes[software.disks.indexOf(Bridge.OfficeInstaller)]
+                    Emulator.create("ProFile", 10 * 1024) { made ->
+                        if (!isDestroyed && made.isNotEmpty()) {
+                            begin(newSetup(Model.LISA25).copy(diskette = first.id, hardDisks = listOf(made[0].id)))
+                        }
+                    }
+                }
+            }
             .setNeutralButton(R.string.read_how) { _, _ -> browse("$ACTIVITIES/installing.md") }
             .setNegativeButton(R.string.cancel, null)
             .show()
-    }
-
-    private fun newLisa() = Setup.new(Emulator.setups.freeName(Model.LISA25.label), Model.LISA25)
-
-    /** Downloads something, makes a Lisa for it and turns it on. */
-    private fun beginWith(name: String, lisaOf: (List<Disk>) -> Setup) {
-        val software = Software.all.first { it.name == name }
-        fun begin(setup: Setup) {
-            Emulator.setups.put(setup)
-            onMachineChanged()
-            open(setup)
-        }
-        download(software) { disks ->
-            val setup = lisaOf(disks)
-            if (setup.hardDisks.isNotEmpty()) return@download begin(setup)
-            // It is installed on a hard disk, which came blank
-            Emulator.create("ProFile", 10 * 1024) { made ->
-                if (!isDestroyed && made.isNotEmpty()) begin(setup.copy(hardDisks = listOf(made[0].id)))
-            }
-        }
     }
 
     /** What this is, and where there is more. */
@@ -189,22 +218,6 @@ class HomeActivity : DeskActivity() {
         ).joinToString(" · ")
         val names = (listOf(setup.diskette) + setup.hardDisks).mapNotNull { disks[it]?.name }
         return machine + "\n" + names.joinToString(", ").ifEmpty { getString(R.string.no_disks) }
-    }
-
-    private fun newSetup(disk: Disk? = null) = chooseModel(
-        this, null, { if (disk?.fits(it) == false) R.string.not_for_model else null },
-    ) { model ->
-        val setup = Setup.new(Emulator.setups.freeName(model.label), model).run {
-            when {
-                disk == null -> this
-                disk.isDiskette -> copy(diskette = disk.id)
-                else -> copy(hardDisks = listOf(disk.id))
-            }
-        }
-        Emulator.setups.put(setup)
-        // It is among the others when its settings are left
-        showsDisks = false
-        startActivity(SetupActivity.intent(this, setup))
     }
 
     // The disks
@@ -256,7 +269,7 @@ class HomeActivity : DeskActivity() {
         val unknown = if (software == null) R.string.no_info else null
         val actions = listOf(
             Action(R.string.contents) { startActivity(ContentsActivity.intent(this, disk)) },
-            Action(R.string.new_lisa_with) { newSetup(disk) },
+            Action(R.string.new_lisa_with) { blankLisa(disk) },
             Action(R.string.about_it, unknown) { software?.let { browse("$ACTIVITIES/${it.activity}.md") } },
             Action(R.string.info, unknown) { software?.let { showInfo(it, null, null) } },
             Action(R.string.rename, busy) { rename(disk) },
@@ -284,9 +297,7 @@ class HomeActivity : DeskActivity() {
 fun memoryOf(ramKb: Int) = if (ramKb % 1024 == 0) "${ramKb / 1024} MB" else "${ramKb}K"
 
 /** The models, with what makes each different. */
-fun chooseModel(
-    activity: DeskActivity, current: Model?, whyNot: (Model) -> Int? = { null }, chosen: (Model) -> Unit,
-) {
+fun chooseModel(activity: DeskActivity, current: Model?, chosen: (Model) -> Unit) {
     val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     val dialog = AlertDialog.Builder(activity)
         .setTitle(R.string.model)
@@ -294,9 +305,8 @@ fun chooseModel(
         .setNegativeButton(R.string.cancel, null)
         .create()
     for (model in Model.entries) list.row(
-        model.label, activity.getString(whyNot(model) ?: model.about),
+        model.label, activity.getString(model.about),
         if (model == current) R.drawable.ic_check else R.drawable.ic_lisa,
-        isEnabled = whyNot(model) == null,
     ) {
         dialog.dismiss()
         chosen(model)
