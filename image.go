@@ -5,17 +5,25 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 /*
 A disk image of 512 byte blocks, each with a tag the Lisa file system
 depends on: 12 bytes on a diskette, 20 on a ProFile. The images are Disk
-Copy 4.2, which keeps the tags after the data; or, named .image, each block
-whole, its tag and then its data, from block 0 on, as the ProFile sends
-them: the images of Cameo/Aphid, ESProFile and ArcaneByte's emulator,
-5,175,296 bytes for a 5 MB ProFile and 10,350,592 for a 10 MB one; or bare
-data with no tags.
+Copy 4.2, which keeps the tags after the data; or each block whole, its tag
+and then its data, from block 0 on, as the ProFile sends them: the images of
+Cameo/Aphid, ESProFile and ArcaneByte's emulator, 5,175,296 bytes for a 5 MB
+ProFile and 10,350,592 for a 10 MB one; or bare data with no tags.
+
+Which one it is comes from the file and not from its name, as those of whole
+blocks are called .image, .img or anything else. Taken for bare data their
+blocks are all out of place.
+
+A bare image is written back bare, as a Macintosh needs no more, unless there is
+now something of the Lisa on it: with no tags it would be lost. It is written
+then in a format with them.
 
 The Disk Copy 4.2 header, big endian, 84 bytes:
 
@@ -33,6 +41,9 @@ const (
 	blockSize      = 512
 	dc42HeaderSize = 84
 	dc42Magic      = 0x0100
+
+	// bootTag is in the tag of block 0 of a disk the Lisa starts from
+	bootTag = 0xaaaa
 )
 
 type blockImage struct {
@@ -46,7 +57,7 @@ type blockImage struct {
 
 	// name is the name in the Disk Copy header, and dc42 whether the file
 	// is a Disk Copy image, to write it back the same; whole, whether it
-	// is a .image, of blocks with their tags
+	// is of blocks with their tags; neither, bare data
 	name  string
 	dc42  bool
 	whole bool
@@ -76,7 +87,7 @@ func loadBlockImage(filename string, tagSize int) (*blockImage, error) {
 		return nil, err
 	}
 	b := &blockImage{filename: filename, tagSize: tagSize}
-	if isWholeImage(filename) {
+	if isWholeBlocks(raw, tagSize) {
 		err = b.parseWhole(raw)
 	} else {
 		err = b.parse(raw)
@@ -88,8 +99,41 @@ func loadBlockImage(filename string, tagSize int) (*blockImage, error) {
 	return b, nil
 }
 
-// isWholeImage says whether a file name is that of an image of whole
-// blocks, tag and data: a .image
+// isDC42 says whether an image is Disk Copy 4.2, and all there
+func isDC42(raw []uint8) bool {
+	if len(raw) < dc42HeaderSize || binary.BigEndian.Uint16(raw[82:]) != dc42Magic {
+		return false
+	}
+	data := uint64(binary.BigEndian.Uint32(raw[64:]))
+	tags := uint64(binary.BigEndian.Uint32(raw[68:]))
+	return data > 0 && data%blockSize == 0 && dc42HeaderSize+data+tags <= uint64(len(raw))
+}
+
+/*
+isWholeBlocks says whether an image is of whole blocks, each its tag and its
+data, by its size. The size of a ProFile is also one of bare data, but of 20216
+blocks and not of 19456. A size in blocks of both kinds is only taken for bare
+data if there is a volume of the Macintosh where it would be in it.
+*/
+func isWholeBlocks(raw []uint8, tagSize int) bool {
+	if len(raw) == 0 || len(raw)%(tagSize+blockSize) != 0 || isDC42(raw) {
+		return false
+	}
+	return len(raw)%blockSize != 0 || !hasMacVolume(raw[min(len(raw), 2*blockSize):])
+}
+
+// hasMacVolume says whether block 2 of a disk, at the start of the data, is
+// that of a Macintosh file system
+func hasMacVolume(data []uint8) bool {
+	if len(data) < 2 {
+		return false
+	}
+	signature := binary.BigEndian.Uint16(data)
+	return signature == mfsSignature || signature == hfsSignature
+}
+
+// isWholeImage says whether an image to be made is of whole blocks, by its
+// name: a .image
 func isWholeImage(filename string) bool {
 	return strings.EqualFold(filepath.Ext(filename), ".image")
 }
@@ -177,6 +221,7 @@ func (b *blockImage) flush() error {
 	if !b.dirty || b.readOnly || b.filename == "" {
 		return nil
 	}
+	b.keepTags()
 	out := b.data
 	if b.whole {
 		out = b.buildWhole()
@@ -188,6 +233,43 @@ func (b *blockImage) flush() error {
 	}
 	b.dirty = false
 	return nil
+}
+
+/*
+keepTags changes the format of a bare image to one with tags if the disk is now
+of the Lisa, which does not start from it nor finds its files without them: a
+hard disk to whole blocks, and a diskette to Disk Copy.
+*/
+func (b *blockImage) keepTags() {
+	if b.whole || b.dc42 || !b.needsTags() {
+		return
+	}
+	format := "Disk Copy 4.2"
+	if b.tagSize == profileTagSize {
+		b.whole = true
+		format = "whole blocks of 532 bytes"
+	} else {
+		b.dc42 = true
+		b.name = "Lisa"
+	}
+	fmt.Fprintf(os.Stderr, "%v had no tags, which this disk of the Lisa needs: it is now of %v\n", b.filename, format)
+}
+
+// needsTags says whether there are tags the Lisa needs: there is the boot tag,
+// or a volume of the Lisa OS
+func (b *blockImage) needsTags() bool {
+	if binary.BigEndian.Uint16(b.tags[4:]) == bootTag {
+		return true
+	}
+	if !slices.ContainsFunc(b.tags, func(v uint8) bool { return v != 0 }) {
+		return false
+	}
+	for block := 0; block < b.blocks; block++ {
+		if isMDDF(b.data[block*blockSize : (block+1)*blockSize]) {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *blockImage) buildDC42() []uint8 {

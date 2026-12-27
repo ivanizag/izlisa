@@ -14,8 +14,8 @@ that it goes where it belongs without an option to say which is which.
 A boot ROM is 16Kb, and says its revision in its last words: $0248 for H,
 $0341 for the 3A of the Macintosh XL. A Disk Copy 4.2 image says the size of
 its data in its header, and an image of 400K or 800K is a diskette; a bare
-image is told by its size the same way. A .image is a hard disk, and so is any
-other image bigger than a diskette: a ProFile or a Widget, the same blocks to
+image is told by its size the same way. An image of whole blocks, see image.go,
+is a hard disk, and so is any other image bigger than a diskette: a ProFile or a Widget, the same blocks to
 the files here.
 
 An image is for the Macintosh XL if it has a Macintosh file system, whose
@@ -67,7 +67,7 @@ func examineFile(filename string) (examinedFile, error) {
 	data := raw
 	kind := fileHardDisk
 	switch {
-	case isWholeImage(filename):
+	case isWholeBlocks(raw, profileTagSize):
 		// Each block whole, tag first: the data of block 2 is after the
 		// tags and data of the two before it
 		whole := profileTagSize + blockSize
@@ -88,11 +88,6 @@ func examineFile(filename string) (examinedFile, error) {
 		return examinedFile{}, fmt.Errorf("%v: %v bytes is not a diskette, a hard disk or a boot ROM",
 			filename, len(raw))
 	}
-	mac := false
-	if len(data) >= 2 {
-		signature := binary.BigEndian.Uint16(data)
-		mac = signature == mfsSignature || signature == hfsSignature
-	}
-	mac = mac || bytes.Contains(raw, macWorksMarker)
+	mac := hasMacVolume(data) || bytes.Contains(raw, macWorksMarker)
 	return examinedFile{kind: kind, mac: mac}, nil
 }

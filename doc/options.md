@@ -31,13 +31,17 @@ port is the Widget's.
 
 ## Images
 
-Images are Disk Copy 4.2 (`.dc42`) or bare, and are written back to their files:
-work on copies. A bare diskette is only its blocks, with no tags: 409,600
+Images are Disk Copy 4.2 (`.dc42`), whole blocks or bare, told by the file and not by
+its name, and are written back to their files: work on copies. A bare diskette is only its blocks, with no tags: 409,600
 bytes for 400K, as the `.dsk` images of the Macintosh, which the
-Macintosh XL starts unchanged. A ProFile can also be a `.image`, the format of Cameo/Aphid,
-ESProFile and ArcaneByte's emulator: each 532-byte block whole, its tag and
-then its data, from block 0 on. 5,175,296 bytes is a 5 MB ProFile and
-10,350,592 a 10 MB one. A missing `.image` is made in that format.
+Macintosh XL starts unchanged. A ProFile can also be in the format of Cameo/Aphid,
+ESProFile and ArcaneByte's emulator, `.image` or `.img`: each 532-byte block
+whole, its tag and then its data, from block 0 on. 5,175,296 bytes is a 5 MB
+ProFile and 10,350,592 a 10 MB one. A missing `.image` is made in that format.
+
+The Lisa needs the tags, and the Macintosh does not. A bare image with
+something of the Lisa put on it, as the Office System installed, is written back
+with them: a hard disk as whole blocks, and a diskette as Disk Copy 4.2.
 
 ## The model
 

@@ -59,8 +59,7 @@ func DiskContents(filename string) (string, error) {
 	return string(data), err
 }
 
-// extensions are those of the disk images. The one of .image matters, as it
-// says how the blocks are kept.
+// extensions are those of the disk images. What each is comes from the file.
 var extensions = map[string]bool{
 	".dc42": true, ".image": true, ".dsk": true, ".img": true, ".bin": true, ".raw": true,
 }
