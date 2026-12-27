@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** What is on a disk: the icons of the Desktop, and the files behind them. */
+/** What is on a disk: on the Desktop, and the system files that store it. */
 class ContentsActivity : DeskActivity() {
     private lateinit var page: Page
     private val file by lazy { File(intent.getStringExtra(EXTRA_FILE).orEmpty()) }
@@ -41,16 +41,22 @@ class ContentsActivity : DeskActivity() {
 
         val icons = disk.getJSONArray("icons")
         val files = disk.getJSONArray("files")
-        // The disks of the Workshop have files only
+        // The disks of the Workshop have system files only
         if (icons.length() > 0) {
             fun tab(label: Int, isFiles: Boolean) = textButton(getString(label), showsFiles == isFiles) {
                 showsFiles = isFiles
                 onMachineChanged()
             }.apply { isSelected = showsFiles == isFiles }
-            buttons(tab(R.string.icons, false), tab(R.string.files, true))
+            buttons(tab(R.string.desktop_items, false), tab(R.string.system_files, true))
         }
+        val listsFiles = showsFiles || icons.length() == 0
+        note(getString(when {
+            icons.length() == 0 -> R.string.no_desktop_items
+            listsFiles -> R.string.about_system_files
+            else -> R.string.about_desktop_items
+        }))
         card(topMargin = 16) {
-            if (showsFiles || icons.length() == 0) showFiles(files) else showIcons(icons)
+            if (listsFiles) showFiles(files) else showIcons(icons)
         }
     }
 
@@ -67,7 +73,7 @@ class ContentsActivity : DeskActivity() {
     private fun LinearLayout.showFiles(files: JSONArray) {
         for (file in files.objects()) {
             val detail = listOfNotNull(
-                file.getString("Owner").ifEmpty { null },
+                file.getString("Owner").ifEmpty { null }?.let { getString(R.string.belongs_to, it) },
                 getString(R.string.bytes, file.getLong("Size")),
                 file.getString("Modified").ifEmpty { null },
             )

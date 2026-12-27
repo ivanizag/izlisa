@@ -92,19 +92,25 @@ func contentsView(file string) fyne.CanvasObject {
 		}
 	}
 	headers(icons, "Name", "Kind", "Created")
-	headers(files, "Name", "Size", "Icon", "Modified")
+	headers(files, "Name", "Size", "Belongs to", "Modified")
 	for i, width := range []float32{200, 170, 165} {
 		icons.SetColumnWidth(i, width)
 	}
 	for i, width := range []float32{140, 100, 140, 165} {
 		files.SetColumnWidth(i, width)
 	}
-	tabs := container.NewAppTabs(
-		container.NewTabItem(fmt.Sprintf("Icons (%v)", len(c.Icons)), icons),
-		container.NewTabItem(fmt.Sprintf("Files (%v)", len(c.Files)), files))
-	if len(c.Icons) == 0 {
-		tabs.SelectIndex(1)
+	system := container.NewBorder(nil, nil, nil, nil, files)
+	tabs := container.NewAppTabs()
+	if len(c.Icons) > 0 {
+		tabs.Append(container.NewTabItem(fmt.Sprintf("On the Desktop (%v)", len(c.Icons)), container.NewBorder(
+			small("What the Lisa shows when you open this disk."), nil, nil, nil, icons)))
+		system = container.NewBorder(
+			small("How the Lisa stores it. Each file belongs to something on the Desktop, or to the system."),
+			nil, nil, nil, files)
+	} else {
+		about = append(about, "It has nothing on the Desktop: the Office System has not used this disk.")
 	}
+	tabs.Append(container.NewTabItem(fmt.Sprintf("System files (%v)", len(c.Files)), system))
 	return container.NewBorder(small(strings.Join(about, " ")), nil, nil, nil, tabs)
 }
 

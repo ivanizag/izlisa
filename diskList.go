@@ -239,7 +239,7 @@ func (p *PramInfo) Contents() (icons []DiskIcon, files []DiskFile, free int, blo
 		int(binary.BigEndian.Uint32(mddf[mddfBlocks:]))
 }
 
-// List writes the icons and the files on the disk
+// List writes what is on the disk: on the Desktop, and the system files
 func (p *PramInfo) List(w io.Writer) {
 	if !p.IsDisk() {
 		fmt.Fprintln(w, "\n  Not a disk, nothing to list.")
@@ -247,9 +247,10 @@ func (p *PramInfo) List(w io.Writer) {
 	}
 	icons, files, free, blocks := p.Contents()
 	if len(icons) == 0 {
-		fmt.Fprintln(w, "\n  No icons of the Desktop.")
+		fmt.Fprintln(w, "\n  On the Desktop: nothing, the Office System has not used this disk.")
 	} else {
-		fmt.Fprintln(w, "\n  Icons on the Desktop, sizes in blocks:")
+		fmt.Fprintln(w, "\n  On the Desktop, what the Lisa shows when you open this disk:")
+		fmt.Fprintf(w, "    %-36s %6s  %-16s  %s\n", "Name", "Blocks", "Created", "Kind")
 	}
 	for _, icon := range icons {
 		size := ""
@@ -259,8 +260,9 @@ func (p *PramInfo) List(w io.Writer) {
 		fmt.Fprintf(w, "    %-36s %6s  %-16s  %s\n", strings.Repeat("  ", icon.Depth)+icon.Name,
 			size, icon.Created, icon.About)
 	}
-	fmt.Fprintf(w, "\n  Files of the Lisa OS: %v, sizes in bytes. %v blocks free of %v.\n",
+	fmt.Fprintf(w, "\n  System files, how the Lisa stores it: %v. %v blocks free of %v.\n",
 		len(files), free, blocks)
+	fmt.Fprintf(w, "    %-32s %10v  %-16s  %s\n", "Name", "Bytes", "Modified", "Belongs to")
 	for _, f := range files {
 		text := fmt.Sprintf("    %-32s %10v  %-16s  %s", f.Name, f.Size, f.Modified, f.Owner)
 		fmt.Fprintln(w, strings.TrimRight(text, " "))

@@ -224,8 +224,12 @@
     <string name="contents">What is on it</string>
     <string name="on_the_desktop">On the Desktop it is “%1$s”</string>
     <string name="space">%1$dK free of %2$dK</string>
-    <string name="icons">Icons</string>
-    <string name="files">Files</string>
+    <string name="desktop_items">On the Desktop</string>
+    <string name="about_desktop_items">What the Lisa shows when you open this disk.</string>
+    <string name="no_desktop_items">It has nothing on the Desktop: the Office System has not used this disk.</string>
+    <string name="system_files">System files</string>
+    <string name="about_system_files">How the Lisa stores it. Each file belongs to something on the Desktop, or to the system.</string>
+    <string name="belongs_to">Belongs to %1$s</string>
     <string name="bytes">%1$,d bytes</string>
 
     <!-- The printed pages -->

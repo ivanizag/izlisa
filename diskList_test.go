@@ -49,7 +49,7 @@ func TestDiskList(t *testing.T) {
 		"\n      A folder ", "\n        A sheet ", "LisaCalc document\n",
 		"LisaWrite document, part 2, the last\n",
 		"\n    Lost ", "\n      (no name) ",
-		"Files of the Lisa OS: 1,", "{!CATALOG}  ",
+		"System files, how the Lisa stores it: 1.", "Belongs to\n", "{!CATALOG}  ",
 	} {
 		if strings.Count(out.String(), want) != 1 {
 			t.Errorf("not one %q in:\n%v", want, out.String())

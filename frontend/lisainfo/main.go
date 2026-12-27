@@ -1,7 +1,7 @@
 /*
 Lisainfo tells what a disk of the Lisa has: its names, its serial numbers, the
 copy of the parameter memory the Lisa OS keeps in its volume header and, with
--list, its icons and its files. It also tells what a file of the parameter
+-list, what it has on the Desktop and its system files. It also tells what a file of the parameter
 memory says, as -pram keeps it.
 
 	go run ./frontend/lisainfo izlisa_pram.bin LOS.image disk.dc42
@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	list := flag.Bool("list", false, "list also the icons and the files on each disk")
+	list := flag.Bool("list", false, "list also what each disk has on the Desktop, and its system files")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: %v [-list] FILE...\n", os.Args[0])

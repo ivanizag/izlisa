@@ -130,7 +130,8 @@ lisainfo -list LisaCalc.dc42
 ```
 
 ```
-  Icons on the Desktop, sizes in blocks:
+  On the Desktop, what the Lisa shows when you open this disk:
+    Name                                 Blocks  Created           Kind
     Clipboard                                                      clipboard
     LisaCalc – 3.0                                                 diskette
       LisaCalc                               99  1984-04-08 03:14  tool 3
@@ -139,7 +140,8 @@ lisainfo -list LisaCalc.dc42
       LisaCalc Paper                             1984-06-15 14:55  LisaCalc stationery pad
     Wastebasket                                                    wastebasket
 
-  Files of the Lisa OS: 13, sizes in bytes. 642 blocks free of 800.
+  System files, how the Lisa stores it: 13. 642 blocks free of 800.
+    Name                                  Bytes  Modified          Belongs to
     {!CATALOG}                             2560  1984-06-15 15:30
     {!CATALOG}$R                            512  1984-05-31 17:08
     {!SaveDesktop}                           14  1984-06-15 15:30
@@ -149,13 +151,14 @@ lisainfo -list LisaCalc.dc42
     ...
 ```
 
-First, the icons as the Desktop has them, with what is in each folder, and
-then the files of the Lisa OS, with the size in bytes and when each was last
-modified. A document or a tool is one icon but several files: `{T3}` starts
-the names of the files of the tool 3, LisaCalc, `{D109T3}` those of its
-document 109, and `{F108}` those of the folder 108, and the last column says
-whose they are. The disks of the Workshop have files but no icons. A disk with
-no Lisa file system, such as one of the Macintosh or Xenix, can't be listed.
+First, what the Desktop shows of the disk, with what is in each folder, and
+then the system files the Lisa OS stores it in, with the size in bytes and when
+each was last modified. A document or a tool is one icon but several files:
+`{T3}` starts the names of the files of the tool 3, LisaCalc, `{D109T3}` those
+of its document 109, and `{F108}` those of the folder 108, and the last column
+says what they belong to. The disks of the Workshop have nothing on the
+Desktop. A disk with no Lisa file system, such as one of the Macintosh or
+Xenix, can't be listed.
 
 It also tells the serial numbers it carries: of the Lisa that
 formatted it, of the Lisa its copy of the memory is of, and of the Lisa each

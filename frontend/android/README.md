@@ -71,7 +71,7 @@ each is in. There are three ways to have more:
 - *New disk* makes a blank one, a diskette or a hard disk, that the Lisa asks
   to initialize.
 
-Tap a disk to see what is on it, its icons and its files, as
+Tap a disk to see what is on it, on the Desktop and in system files, as
 [lisainfo](../../doc/activities/lisainfo.md) lists them, make a Lisa with it,
 read what to do with it, duplicate it,
 rename it, delete it, or *Export a copy…*, which takes it out with everything
