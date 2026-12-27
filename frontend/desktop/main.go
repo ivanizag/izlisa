@@ -26,8 +26,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 
-	"github.com/ivanizag/izlisa/frontend/bridge"
 	"github.com/ivanizag/izlisa/frontend/desktop/library"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 const (
@@ -45,7 +45,7 @@ func main() {
 	folder := flag.String("folder", defaultFolder(), "the folder with the Lisas and their disks")
 	flag.Parse()
 	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-		fmt.Fprintln(os.Stderr, "Error: there is no display to open a window on. The frontend lisaheadless needs none.")
+		fmt.Fprintln(os.Stderr, "Error: there is no display to open a window on. frontend/headless needs none.")
 		os.Exit(1)
 	}
 

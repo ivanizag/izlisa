@@ -3,7 +3,7 @@ package about
 
 import _ "embed"
 
-//go:generate go run github.com/ivanizag/izlisa/frontend/licences -o licences.json -on android/arm64,android/amd64 -kotlin ../../bridge golang.org/x/mobile/bind/seq
+//go:generate go run github.com/ivanizag/izlisa/frontend/shared/licences -o licences.json -on android/arm64,android/amd64 -kotlin ../../shared/bridge golang.org/x/mobile/bind/seq
 
 //go:embed licences.json
 var licences string

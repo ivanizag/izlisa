@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ivanizag/izlisa/frontend/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // Disk is a disk image of the library, that the Lisas write to

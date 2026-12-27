@@ -25,8 +25,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/ncruces/zenity"
 
-	"github.com/ivanizag/izlisa/frontend/bridge"
 	"github.com/ivanizag/izlisa/frontend/desktop/library"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // What the windows are made of

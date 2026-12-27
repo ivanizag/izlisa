@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 func must(t *testing.T, err error) {

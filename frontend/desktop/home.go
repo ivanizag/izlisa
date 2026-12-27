@@ -19,8 +19,8 @@ import (
 	"golang.org/x/image/draw"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/bridge"
 	"github.com/ivanizag/izlisa/frontend/desktop/library"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // homeWindow has the Lisas, the disks and what was printed

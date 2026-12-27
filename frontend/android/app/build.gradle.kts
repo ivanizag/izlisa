@@ -82,7 +82,7 @@ val bindGo = tasks.register<Exec>("bindGo") {
     inputs.files(fileTree(izlisa) {
         include(
             "*.go", "audio/*.go", "component/*.go", "imagewriter/*.go", "go.mod", "go.sum",
-            "frontend/bridge/*.go", "frontend/hand/*.go", "frontend/lisalayout/*.go", "frontend/typist/*.go",
+            "frontend/shared/bridge/*.go", "frontend/shared/hand/*.go", "frontend/shared/lisalayout/*.go", "frontend/shared/typist/*.go",
         )
         exclude("**/*_test.go")
     })
@@ -105,7 +105,7 @@ val bindGo = tasks.register<Exec>("bindGo") {
         "-target=android/arm64,android/amd64", "-androidapi=$oldestAndroid",
         "-javapkg=org.izaguirre.izlisa", "-trimpath", "-ldflags=-s -w",
         "-o", goLibrary.get().asFile.path,
-        "github.com/ivanizag/izlisa/frontend/bridge",
+        "github.com/ivanizag/izlisa/frontend/shared/bridge",
         "github.com/ivanizag/izlisa/frontend/android/about",
     )
 }

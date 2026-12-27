@@ -1,6 +1,6 @@
 package bridge
 
-import "github.com/ivanizag/izlisa/frontend/lisalayout"
+import "github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 
 // Key is a key of the keyboard, for the application to draw and to touch: its
 // name for PutKey, and where it is, in units of the width of a letter key

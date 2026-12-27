@@ -11,7 +11,7 @@ import (
 	"slices"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // MaxHardDisks is the one on its own port, and two on each of two cards. There

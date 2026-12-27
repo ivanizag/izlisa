@@ -5,6 +5,6 @@
 package tools
 
 import (
-	_ "github.com/ivanizag/izlisa/frontend/bridge"
+	_ "github.com/ivanizag/izlisa/frontend/shared/bridge"
 	_ "golang.org/x/mobile/bind"
 )

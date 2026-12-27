@@ -2,7 +2,7 @@ package main
 
 import (
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )

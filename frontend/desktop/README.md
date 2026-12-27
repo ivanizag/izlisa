@@ -89,5 +89,5 @@ go generate .    # licences.json, when the libraries change
 - The rest is the windows: `home.go` the one with everything, `lisa.go` and
   `screen.go` that of a Lisa, `settings.go`, and `dialogs.go`, with their keys in
   `box.go`.
-- [`frontend/bridge`](../bridge) runs the machine and has the software to
+- [`frontend/shared/bridge`](../shared/bridge) runs the machine and has the software to
   download, for this and for the [application for Android](../android/README.md).

@@ -9,7 +9,7 @@ package typist
 import (
 	"strings"
 
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 )
 
 // Keyboard is what the typist types on, the Lisa

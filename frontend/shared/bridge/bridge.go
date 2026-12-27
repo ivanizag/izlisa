@@ -23,9 +23,9 @@ import (
 
 	"github.com/ivanizag/izlisa"
 	"github.com/ivanizag/izlisa/audio"
-	"github.com/ivanizag/izlisa/frontend/hand"
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
-	"github.com/ivanizag/izlisa/frontend/typist"
+	"github.com/ivanizag/izlisa/frontend/shared/hand"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/typist"
 )
 
 const (

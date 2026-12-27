@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/typist"
+	"github.com/ivanizag/izlisa/frontend/shared/typist"
 	"github.com/ivanizag/izlisa/operator"
 )
 
