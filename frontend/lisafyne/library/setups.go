@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/ivanizag/izlisa"
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
@@ -23,7 +23,7 @@ var Memories = []int{512, 1024, 1536, 2048}
 
 /*
 Setup is a Lisa of the user's: what the simple frontend is told with options on
-the command line, with a name. The disks are the names of their files.
+the command line, with a name. The disks are the paths of their files.
 */
 type Setup struct {
 	ID    string `json:"id"`
@@ -41,12 +41,6 @@ type Setup struct {
 	// Serial is empty for the one of izlisa
 	Serial    string `json:"serial"`
 	FullSpeed bool   `json:"fullSpeed"`
-
-	// Held are the disks it had when it was left where it was: the diskette
-	// in the drive may be another by then
-	Held []string `json:"held,omitempty"`
-	// Left are the settings it had then. It goes on only with the same ones.
-	Left *Setup `json:"left,omitempty"`
 }
 
 // NewSetup is a Lisa as it comes. It is not in the library until Put.
@@ -84,46 +78,41 @@ func (s Setup) disks() []string {
 	return all
 }
 
+// Has tells whether a disk is in it
+func (s Setup) Has(file string) bool {
+	info, err := os.Stat(file)
+	return slices.ContainsFunc(s.disks(), func(disk string) bool {
+		if disk == file {
+			return true
+		}
+		// It can be named in other ways
+		other, failed := os.Stat(disk)
+		return err == nil && failed == nil && os.SameFile(info, other)
+	})
+}
+
+// Replaced has a disk in place of another, wherever it is
+func (s Setup) Replaced(from, to string) Setup {
+	if s.Diskette == from {
+		s.Diskette = to
+	}
+	if s.NextDiskette == from {
+		s.NextDiskette = to
+	}
+	s.HardDisks = slices.Clone(s.HardDisks)
+	for i, disk := range s.HardDisks {
+		if disk == from {
+			s.HardDisks[i] = to
+		}
+	}
+	return s
+}
+
 // SameMachine tells if two are the same but for what does not need a restart
 func (s Setup) SameMachine(as Setup) bool {
 	return s.Model == as.Model && s.RamKb == as.RamKb && s.Diskette == as.Diskette &&
 		s.NextDiskette == as.NextDiskette && slices.Equal(s.HardDisks, as.HardDisks) &&
 		s.Printer == as.Printer && s.Keyboard == as.Keyboard && s.Serial == as.Serial
-}
-
-// AsLeft are the settings it had when it was left where it was, with the name it
-// has now
-func (s Setup) AsLeft() Setup {
-	if s.Left == nil {
-		return s
-	}
-	as := *s.Left
-	as.Name, as.FullSpeed, as.Held, as.Left = s.Name, s.FullSpeed, s.Held, s.Left
-	return as
-}
-
-const setupsFile = "lisas.json"
-
-func (l *Library) loadSetups() error {
-	data, err := os.ReadFile(filepath.Join(l.folder, setupsFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(data, &l.setups); err != nil {
-		return fmt.Errorf("the list of Lisas, %v, can not be read: %w", filepath.Join(l.folder, setupsFile), err)
-	}
-	return nil
-}
-
-func (l *Library) saveSetups() error {
-	data, err := json.MarshalIndent(l.setups, "", "\t")
-	if err != nil {
-		return err
-	}
-	return writeWhole(filepath.Join(l.folder, setupsFile), data)
 }
 
 // writeWhole replaces a file once all of the new one is on the disk
@@ -148,106 +137,75 @@ func writeWhole(filename string, data []byte) error {
 	return err
 }
 
-// Setups are all the Lisas
+// Setups are all the Lisas, by their names, also the ones that another izlisa
+// has just made. Each is in a file, for two of them not to undo each other.
 func (l *Library) Setups() []Setup {
-	return slices.Clone(l.setups)
+	files, _ := os.ReadDir(l.setupsFolder())
+	var setups []Setup
+	for _, file := range files {
+		if id, is := strings.CutSuffix(file.Name(), ".json"); is {
+			if s, there := l.Setup(id); there {
+				setups = append(setups, s)
+			}
+		}
+	}
+	slices.SortStableFunc(setups, func(a, b Setup) int { return naturalOrder(a.Name, b.Name) })
+	return setups
 }
 
 // Setup is the one with an ID, if it is there
 func (l *Library) Setup(id string) (Setup, bool) {
-	at := l.indexOf(id)
-	if at < 0 {
+	data, err := os.ReadFile(l.setupFile(id))
+	if err != nil {
 		return Setup{}, false
 	}
-	return l.setups[at], true
-}
-
-func (l *Library) indexOf(id string) int {
-	return slices.IndexFunc(l.setups, func(s Setup) bool { return s.ID == id })
+	var s Setup
+	if err := json.Unmarshal(data, &s); err != nil {
+		fmt.Fprintf(os.Stderr, "%v can not be read: %v\n", l.setupFile(id), err)
+		return Setup{}, false
+	}
+	s.ID = id
+	return s, true
 }
 
 // Put adds a Lisa, or changes the one with its ID
 func (l *Library) Put(s Setup) error {
-	if at := l.indexOf(s.ID); at >= 0 {
-		l.setups[at] = s
-		if on := l.on[s.ID]; on != nil {
-			// These do not wait for it to restart
-			on.Setup.Name, on.Setup.FullSpeed = s.Name, s.FullSpeed
-		}
-	} else {
-		l.setups = append(l.setups, s)
+	data, err := json.MarshalIndent(s, "", "\t")
+	if err != nil {
+		return err
 	}
-	return l.saveSetups()
+	if err := writeWhole(l.setupFile(s.ID), data); err != nil {
+		return err
+	}
+	if l.IsOn(s) {
+		// These do not wait for it to restart
+		l.on.Setup.Name, l.on.Setup.FullSpeed = s.Name, s.FullSpeed
+	}
+	return nil
 }
 
-// Duplicate is another Lisa with the settings and the disks of one
+// Duplicate is another Lisa with the settings of one, and the same disks
 func (l *Library) Duplicate(s Setup) (Setup, error) {
-	s.ID, s.Name, s.Held = rand.Text(), l.FreeName(s.Name), nil
-	s.Left = nil
-	s.HardDisks = slices.Clone(s.HardDisks)
+	s.ID, s.Name = rand.Text(), l.FreeName(s.Name)
 	return s, l.Put(s)
 }
 
-// Remove forgets a Lisa that is not on, with its parameter memory and where it
-// was left. Its disks stay.
+// Remove forgets a Lisa that is not on, with its parameter memory. Its disks
+// stay.
 func (l *Library) Remove(s Setup) error {
-	if l.On(s.ID) != nil {
+	if l.IsOn(s) || l.IsElsewhere(s) {
 		return errors.New("the Lisa is on")
 	}
 	os.Remove(l.PramFile(s))
-	os.Remove(l.stateFile(s))
-	l.setups = slices.DeleteFunc(l.setups, func(other Setup) bool { return other.ID == s.ID })
-	return l.saveSetups()
-}
-
-// Using are the Lisas that have a disk in their settings
-func (l *Library) Using(disk Disk) []Setup {
-	var using []Setup
-	for _, s := range l.setups {
-		if slices.Contains(s.disks(), disk.ID()) {
-			using = append(using, s)
-		}
-	}
-	return using
+	return os.Remove(l.setupFile(s.ID))
 }
 
 // FreeName is a name no other Lisa has, by adding a number to it
 func (l *Library) FreeName(name string) string {
+	setups := l.Setups()
 	free := name
-	for i := 2; slices.ContainsFunc(l.setups, func(s Setup) bool { return s.Name == free }); i++ {
+	for i := 2; slices.ContainsFunc(setups, func(s Setup) bool { return s.Name == free }); i++ {
 		free = fmt.Sprintf("%v %v", name, i)
 	}
 	return free
-}
-
-// diskRenamed tells the Lisas that a disk has another name, or none if it is
-// not there any more
-func (l *Library) diskRenamed(from string, to string) error {
-	rename := func(disk string) string {
-		if disk == from {
-			return to
-		}
-		return disk
-	}
-	all := []*Setup{}
-	for i := range l.setups {
-		all = append(all, &l.setups[i])
-		if left := l.setups[i].Left; left != nil {
-			all = append(all, left)
-		}
-	}
-	for _, s := range all {
-		s.Diskette, s.NextDiskette = rename(s.Diskette), rename(s.NextDiskette)
-		if s.Diskette == "" {
-			s.Diskette, s.NextDiskette = s.NextDiskette, ""
-		}
-		var hardDisks []string
-		for _, disk := range s.HardDisks {
-			if disk = rename(disk); disk != "" {
-				hardDisks = append(hardDisks, disk)
-			}
-		}
-		s.HardDisks = hardDisks
-	}
-	return l.saveSetups()
 }

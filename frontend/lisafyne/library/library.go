@@ -1,6 +1,11 @@
 /*
-Package library keeps the Lisas of the user, their disks and what they print,
-in a folder, and knows which are on. It has nothing of the windows in it.
+Package library keeps the settings of the Lisas of the user, their parameter
+memories and what they print, in a folder, and runs the one that is on. The
+disks are files of the user, wherever they are. It has nothing of the windows
+in it.
+
+Several izlisas can have the same folder, each with one Lisa on: a Lisa and its
+disks are only of one of them at a time.
 
 Its methods are for the goroutine of the windows, but where it is said. What
 takes long is done elsewhere with what they return.
@@ -17,35 +22,37 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gofrs/flock"
-
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/claim"
 )
 
 // Library is the folder with everything
 type Library struct {
 	folder string
-	lock   *flock.Flock
-	setups []Setup
-	on     map[string]*Machine
+	claims *claim.Claims
+	on     *Machine
+	// printing is the Lisa whose pages are taken: the one that is on, or was
+	// the last
+	printing string
 
 	knownMutex sync.Mutex
 	known      map[string]knownDisk
 }
 
-// Machine is a Lisa that is on, or on its way
+// Machine is the Lisa that is on, or on its way
 type Machine struct {
-	// Setup is what it was started with, and starting the disks it has until
-	// it is on
-	Setup    Setup
-	starting []string
+	// Setup is what it was started with
+	Setup Setup
+	// diskettes are the ones in it the last time it was looked at
+	diskettes []string
 
 	// Machine is nil while it is starting
 	*bridge.Machine
 }
 
-// ErrInUse is that there is another izlisa with the library
-var ErrInUse = errors.New("izlisa is open already")
+// abandoned is how old what was being written has to be to know that nobody is
+// at it any more
+const abandoned = 24 * time.Hour
 
 // Open opens the library in a folder, which it makes if it is not there. There
 // is one for the whole program, as izlisa works in its folder.
@@ -54,39 +61,29 @@ func Open(folder string) (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Library{folder: folder, on: map[string]*Machine{}, known: map[string]knownDisk{}}
-	for _, needed := range []string{l.DisksFolder(), l.pagesFolder()} {
+	l := &Library{folder: folder, known: map[string]knownDisk{}}
+	for _, needed := range []string{l.setupsFolder(), l.pagesFolder()} {
 		if err := os.MkdirAll(needed, 0o700); err != nil {
 			return nil, err
 		}
 	}
-	// Two of them would write on the same disks
-	l.lock = flock.New(filepath.Join(folder, "lock"))
-	if locked, err := l.lock.TryLock(); err != nil {
+	if l.claims, err = claim.New(); err != nil {
 		return nil, err
-	} else if !locked {
-		return nil, ErrInUse
 	}
 	// What was being written when it was cut short: the ones before are there
 	for _, left := range []string{
 		filepath.Join(escapeGlob(folder), "*.part"),
-		filepath.Join(escapeGlob(l.DisksFolder()), "*.part"),
+		filepath.Join(escapeGlob(l.setupsFolder()), "*.part"),
 		filepath.Join(escapeGlob(folder), bridge.DownloadPrefix+"*"),
 	} {
 		parts, _ := filepath.Glob(left)
 		for _, part := range parts {
-			os.Remove(part)
+			if info, err := os.Stat(part); err == nil && time.Since(info.ModTime()) > abandoned {
+				os.Remove(part)
+			}
 		}
 	}
-	if err := l.loadSetups(); err != nil {
-		l.lock.Unlock()
-		return nil, err
-	}
-	if err := bridge.SetUp(folder, "Local"); err != nil {
-		l.lock.Unlock()
-		return nil, err
-	}
-	return l, nil
+	return l, bridge.SetUp(folder, "Local")
 }
 
 // escapeGlob has a folder found by its name, whatever it has in it
@@ -98,116 +95,43 @@ func escapeGlob(folder string) string {
 	return strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`).Replace(folder)
 }
 
-// Close lets another izlisa open the library
-func (l *Library) Close() error {
-	return l.lock.Unlock()
-}
+// Close lets go of what other izlisas may want
+func (l *Library) Close() { l.claims.Keep() }
 
-// Folder is where everything is
+// Folder is where everything is but the disks
 func (l *Library) Folder() string { return l.folder }
 
-// DisksFolder is where the images of the disks are
-func (l *Library) DisksFolder() string { return filepath.Join(l.folder, "disks") }
+func (l *Library) setupsFolder() string { return filepath.Join(l.folder, "lisas") }
 
 func (l *Library) pagesFolder() string { return filepath.Join(l.folder, "pages") }
 
-// PramFile is the parameter memory of a Lisa. That of one that is on is in it,
-// and the file is as it was before.
+func (l *Library) setupFile(id string) string { return filepath.Join(l.setupsFolder(), id+".json") }
+
+// PramFile is the parameter memory of a Lisa
 func (l *Library) PramFile(s Setup) string {
 	return filepath.Join(l.folder, "pram_"+s.ID+".bin")
 }
 
-func (l *Library) stateFile(s Setup) string {
-	return filepath.Join(l.folder, "state_"+s.ID+".bin")
-}
+// The Lisa that is on
 
-// The Lisas that are on
+// On is the Lisa that is on or on its way, or nil
+func (l *Library) On() *Machine { return l.on }
 
-// On is a Lisa if it is on or on its way, and nil if not
-func (l *Library) On(id string) *Machine {
-	return l.on[id]
-}
+// IsOn tells if it is the one that is on here
+func (l *Library) IsOn(s Setup) bool { return l.on != nil && l.on.Setup.ID == s.ID }
 
-// AllOn are all the ones that are on or on their way
-func (l *Library) AllOn() []*Machine {
-	var all []*Machine
-	for _, s := range l.setups {
-		if on := l.on[s.ID]; on != nil {
-			all = append(all, on)
+// IsElsewhere tells that a Lisa is on in another izlisa
+func (l *Library) IsElsewhere(s Setup) bool { return l.claims.IsTaken(l.setupFile(s.ID)) }
+
+// Missing are the disks of a Lisa that are not where they were
+func (l *Library) Missing(s Setup) []string {
+	var missing []string
+	for _, disk := range s.disks() {
+		if _, err := os.Stat(disk); err != nil && !slices.Contains(missing, disk) {
+			missing = append(missing, disk)
 		}
 	}
-	return all
-}
-
-// IsAsleep tells that a Lisa was left where it was, and goes on from there
-func (l *Library) IsAsleep(s Setup) bool {
-	_, err := os.Stat(l.stateFile(s))
-	return err == nil && l.on[s.ID] == nil
-}
-
-// StartsAfresh tells that a Lisa was left where it was, but can not go on, as
-// its settings are others by now
-func (l *Library) StartsAfresh(s Setup) bool {
-	return l.IsAsleep(s) && s.Left != nil && !s.SameMachine(*s.Left)
-}
-
-// disksOf are the disks a Lisa has: the ones in it if it is on, or the ones it
-// was left with, that nobody else can have meanwhile
-func (l *Library) disksOf(s Setup) []string {
-	if on := l.on[s.ID]; on != nil {
-		if on.Machine == nil {
-			return on.starting
-		}
-		disks := slices.Clone(on.Setup.HardDisks)
-		for _, diskette := range []string{on.Diskette(), on.NextDiskette()} {
-			if diskette != "" {
-				disks = append(disks, filepath.Base(diskette))
-			}
-		}
-		return disks
-	}
-	if l.IsAsleep(s) && s.Held != nil {
-		return s.Held
-	}
-	return s.disks()
-}
-
-// startsWith are the disks a Lisa will have when it is turned on
-func (l *Library) startsWith(s Setup) []string {
-	if l.on[s.ID] == nil && l.StartsAfresh(s) {
-		return s.disks()
-	}
-	return l.disksOf(s)
-}
-
-/*
-SharesDisk is another Lisa, on or left where it was, that has a disk of this
-one, if there is one. Only one can have it: two would ruin it, and the one left
-where it was could not go on, as it is not the disk it knows any more.
-*/
-func (l *Library) SharesDisk(s Setup) (Setup, bool) {
-	disks := l.startsWith(s)
-	for _, other := range l.setups {
-		if other.ID == s.ID || l.on[other.ID] == nil && !l.IsAsleep(other) {
-			continue
-		}
-		for _, disk := range l.disksOf(other) {
-			if slices.Contains(disks, disk) {
-				return other, true
-			}
-		}
-	}
-	return Setup{}, false
-}
-
-// Holder is the Lisa that is on, or was left where it was, with a disk in it
-func (l *Library) Holder(disk Disk) (Setup, bool) {
-	for _, s := range l.setups {
-		if (l.on[s.ID] != nil || l.IsAsleep(s)) && slices.Contains(l.disksOf(s), disk.ID()) {
-			return s, true
-		}
-	}
-	return Setup{}, false
+	return missing
 }
 
 /*
@@ -216,185 +140,141 @@ takes long, as it may download the ROM, and can be called on any goroutine.
 What it returns is for Started.
 */
 func (l *Library) Start(s Setup) (func() (*bridge.Machine, error), error) {
-	if on := l.on[s.ID]; on != nil && on.Machine == nil {
-		return nil, fmt.Errorf("%v is still on its way from before. Try again in a moment", s.Name)
-	} else if on != nil {
-		return nil, fmt.Errorf("%v is on already", s.Name)
+	if l.on != nil {
+		return nil, fmt.Errorf("“%v” is on already", l.on.Setup.Name)
 	}
-	if other, shares := l.SharesDisk(s); shares {
-		return nil, fmt.Errorf("%v shares a disk with %v", s.Name, other.Name)
+	if missing := l.Missing(s); len(missing) > 0 {
+		return nil, fmt.Errorf("the disk %v is missing", missing[0])
 	}
-	path := func(disk string) string {
-		if disk == "" {
-			return ""
-		}
-		return filepath.Join(l.DisksFolder(), disk)
+	if l.IsElsewhere(s) {
+		return nil, fmt.Errorf("“%v” %w", s.Name, claim.ErrTaken)
 	}
-	// Without one of them it would start as another machine, and forget where it
-	// was left
-	starting := l.startsWith(s)
-	for _, disk := range append(slices.Clone(starting), s.disks()...) {
-		if _, err := os.Stat(path(disk)); err != nil {
-			return nil, fmt.Errorf("the disk %v is missing from %v. Put it back there, or take it out of the Lisa in its settings",
-				disk, l.DisksFolder())
-		}
-	}
-	var hardDisks []string
-	for _, disk := range s.HardDisks {
-		hardDisks = append(hardDisks, path(disk))
+	if err := l.claims.Take(l.has(s)...); err != nil {
+		return nil, err
 	}
 	bridged := bridge.NewSetup()
 	bridged.Model, bridged.RamKb = s.Model, s.RamKb
-	bridged.Diskette, bridged.NextDiskette = path(s.Diskette), path(s.NextDiskette)
-	bridged.HardDisks = strings.Join(hardDisks, "\n")
+	bridged.Diskette, bridged.NextDiskette = s.Diskette, s.NextDiskette
+	bridged.HardDisks = strings.Join(s.HardDisks, "\n")
 	bridged.Printer, bridged.Keyboard, bridged.Serial = s.Printer, s.Keyboard, s.Serial
-	bridged.PramFile, bridged.StateFile = l.PramFile(s), l.stateFile(s)
-	bridged.StartAfresh = l.StartsAfresh(s)
+	bridged.PramFile = l.PramFile(s)
 	// The names of the pages say whose they are
-	bridged.PagePrefix = bridge.PagePrefix + "_" + s.ID + "_"
+	bridged.PagePrefix = pagesOf(s.ID)
 
-	s.Left, s.Held = nil, nil
-	l.on[s.ID] = &Machine{Setup: s, starting: starting}
-	return func() (*bridge.Machine, error) {
-		m, err := bridged.Start()
-		if err != nil {
-			// The disks are known by their names, not by where they are
-			text := strings.ReplaceAll(err.Error(), l.DisksFolder()+string(filepath.Separator), "")
-			return nil, errors.New(text)
-		}
-		return m, nil
-	}, nil
+	l.on, l.printing = &Machine{Setup: s}, s.ID
+	return bridged.Start, nil
+}
+
+// has are the files that are only of the izlisa with a Lisa on
+func (l *Library) has(s Setup) []string {
+	return append(s.disks(), l.setupFile(s.ID))
 }
 
 // Started takes notice of what came of a start: with no machine, it is off
-func (l *Library) Started(s Setup, m *bridge.Machine) {
+func (l *Library) Started(m *bridge.Machine) {
 	if m == nil {
-		delete(l.on, s.ID)
+		l.isOff()
 		return
 	}
-	l.on[s.ID].Machine = m
-	m.SetFullSpeed(s.FullSpeed)
+	l.on.Machine = m
+	m.SetFullSpeed(l.on.Setup.FullSpeed)
+	l.LookAtDrive()
 }
 
-// PutAside leaves a Lisa where it is, to go on from there the next time. If it
-// can not be, it is still on.
-func (l *Library) PutAside(id string) error {
-	on := l.on[id]
-	if on == nil {
-		return nil
-	}
-	if on.Machine == nil {
-		return fmt.Errorf("%v is still starting", on.Setup.Name)
-	}
-	if on.IsShuttingDown() {
-		return fmt.Errorf("%v is switching off", on.Setup.Name)
-	}
-	if err := l.noteHeld(id); err != nil {
-		return err
-	}
-	if err := on.PutAside(); err != nil {
-		return err
-	}
-	delete(l.on, id)
-	return nil
+func (l *Library) isOff() {
+	l.on = nil
+	l.claims.Keep()
 }
 
-// noteHeld keeps in the settings what a Lisa that is on has now: it is what
-// nobody else can have once it is left where it is
-func (l *Library) noteHeld(id string) error {
-	s, there := l.Setup(id)
-	if !there {
-		return nil
+// LookAtDrive lets others have the diskettes that have come out. It is quick,
+// to be called all the time.
+func (l *Library) LookAtDrive() {
+	if l.on == nil || l.on.Machine == nil {
+		return
 	}
-	held, left := l.disksOf(s), l.on[id].Setup
-	if slices.Equal(s.Held, held) && s.Left != nil && s.Left.SameMachine(left) {
-		return nil
+	now := []string{l.on.Diskette(), l.on.NextDiskette()}
+	if slices.Equal(now, l.on.diskettes) {
+		return
 	}
-	s.Held, s.Left = held, &left
-	return l.Put(s)
+	l.on.diskettes = now
+	keep := append([]string{l.setupFile(l.on.Setup.ID)}, l.on.Setup.HardDisks...)
+	for _, diskette := range now {
+		if diskette != "" {
+			keep = append(keep, diskette)
+		}
+	}
+	l.claims.Keep(keep...)
 }
 
-/*
-Checkpoint saves a Lisa that is on, without stopping it, for it to go on from
-there if the application or the computer do not end as they should. What it
-returns does it, takes a moment, and can be called on any goroutine: it tells
-whether it was done, or has to be tried again as it was busy.
-*/
-func (l *Library) Checkpoint(id string) (func() (bool, error), error) {
-	on := l.on[id]
-	if on == nil || on.Machine == nil {
-		return nil, errors.New("the Lisa is not on")
+// Insert puts a diskette in the drive of the Lisa that is on
+func (l *Library) Insert(disk Disk) error {
+	if l.on == nil || l.on.Machine == nil {
+		return errors.New("the Lisa is off")
 	}
-	return on.Checkpoint, l.noteHeld(id)
+	err := l.claims.Take(disk.File)
+	if err == nil {
+		err = l.on.Insert(disk.File)
+	}
+	l.on.diskettes = nil
+	l.LookAtDrive()
+	return err
 }
 
-// Stop pulls the plug of a Lisa, or takes notice that it has switched off. If
+// IsTaken tells whether another izlisa has a file
+func (l *Library) IsTaken(file string) bool { return l.claims.IsTaken(file) }
+
+// Uses tells whether the Lisa that is on has a disk
+func (l *Library) Uses(file string) bool {
+	return l.on != nil && l.on.Machine != nil && l.on.Uses(file)
+}
+
+// Stop pulls the plug of the Lisa, or takes notice that it has switched off. If
 // its disks can not be written it is still there, to try again or to Discard it.
-func (l *Library) Stop(id string) error {
-	on := l.on[id]
+func (l *Library) Stop() error {
+	on := l.on
 	if on == nil || on.Machine == nil {
 		return nil
 	}
 	if err := on.Flush(); err != nil {
 		return err
 	}
-	delete(l.on, id)
-	return on.Stop()
+	err := on.Stop()
+	l.isOff()
+	return err
 }
 
 // Discard gives up a Lisa whose disks can not be written: they are as they were
-// the last time they could, and it goes on from there if it was saved then
-func (l *Library) Discard(id string) {
-	if on := l.on[id]; on != nil && on.Machine != nil {
-		delete(l.on, id)
+// the last time they could
+func (l *Library) Discard() {
+	if on := l.on; on != nil && on.Machine != nil {
 		on.Discard()
+		l.isOff()
 	}
 }
 
 // finishTime is how long Finish waits for a Lisa that is switching off
 const finishTime = 5 * time.Second
 
-/*
-Finish leaves all the Lisas as they should be when the program ends, however it
-ends: one that is switching off is let do it, and the others are left where they
-are. What can not be saved is in the error.
-*/
+// Finish is for the end of the program, however it ends: a Lisa that is
+// switching off is let do it, and the plug of any other is pulled, with its
+// disks written.
 func (l *Library) Finish() error {
-	var errs []error
-	for _, on := range l.AllOn() {
-		if on.Machine == nil {
-			// It has not got anywhere yet
-			continue
-		}
-		var err error
-		if on.IsShuttingDown() {
-			for until := time.Now().Add(finishTime); !on.IsOff() && time.Now().Before(until); {
-				time.Sleep(20 * time.Millisecond)
-			}
-		}
-		if on.IsOff() {
-			err = l.Stop(on.Setup.ID)
-		} else if err = l.noteHeld(on.Setup.ID); err == nil {
-			if err = on.PutAside(); err == nil {
-				delete(l.on, on.Setup.ID)
-			}
-		}
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%v: %w", on.Setup.Name, err))
+	on := l.on
+	if on == nil || on.Machine == nil {
+		// It has not got anywhere yet
+		return nil
+	}
+	if on.IsShuttingDown() {
+		for until := time.Now().Add(finishTime); !on.IsOff() && time.Now().Before(until); {
+			time.Sleep(20 * time.Millisecond)
 		}
 	}
-	return errors.Join(errs...)
-}
-
-// ForgetState pulls the plug of a Lisa that was left where it was
-func (l *Library) ForgetState(s Setup) error {
-	if l.on[s.ID] != nil {
-		return errors.New("the Lisa is on")
-	}
-	return os.Remove(l.stateFile(s))
+	return l.Stop()
 }
 
 // The printed pages
+
+func pagesOf(id string) string { return bridge.PagePrefix + "_" + id + "_" }
 
 // settled is how old a page is to be taken for finished: it is written in one
 // go when it is
@@ -407,30 +287,30 @@ const sameJob = 3 * time.Minute
 const jobMark = "_job"
 
 /*
-TakePages puts away the pages the printers have finished, and tells how many
-there were. The names izlisa gives them start again each time: here they are in
-the order they came out.
+TakePages puts away the pages the printer of the Lisa has finished, and tells
+how many there were. The names izlisa gives them start again each time: here they
+are in the order they came out.
 */
 func (l *Library) TakePages() (int, error) {
+	if l.printing == "" {
+		return 0, nil
+	}
 	entries, err := os.ReadDir(l.folder)
 	if err != nil {
 		return 0, err
 	}
 	taken := 0
 	for _, entry := range entries {
-		if !strings.HasPrefix(entry.Name(), bridge.PagePrefix) {
+		if !strings.HasPrefix(entry.Name(), pagesOf(l.printing)) {
 			continue
 		}
 		info, err := entry.Info()
 		if err != nil || time.Since(info.ModTime()) < settled {
 			continue
 		}
-		// It is of the job of its Lisa, if it is still on
 		job := ""
-		for _, on := range l.on {
-			if on.Machine != nil && strings.HasPrefix(entry.Name(), bridge.PagePrefix+"_"+on.Setup.ID+"_") {
-				job = fmt.Sprintf("%v%v-%v", jobMark, on.PrintJob(), on.Setup.ID)
-			}
+		if l.on != nil && l.on.Machine != nil {
+			job = fmt.Sprintf("%v%v-%v", jobMark, l.on.PrintJob(), l.printing)
 		}
 		name := fmt.Sprintf("%d_%s%s.png", info.ModTime().UnixMilli(), strings.TrimSuffix(entry.Name(), ".png"), job)
 		if err := os.Rename(filepath.Join(l.folder, entry.Name()), filepath.Join(l.pagesFolder(), name)); err != nil {

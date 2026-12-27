@@ -303,3 +303,29 @@ func (c *Configuration) serialDigits() ([8]uint8, error) {
 	}
 	return parseSerial(c.Serial)
 }
+
+// DiskFiles are the images the machine will have, hard disks and diskettes. It
+// goes after Validate.
+func (c *Configuration) DiskFiles() []string {
+	return append(c.HardDiskFiles(), c.Diskettes...)
+}
+
+// HardDiskFiles are the images of the hard disks, wherever they are connected
+func (c *Configuration) HardDiskFiles() []string {
+	var files []string
+	for _, file := range []string{c.Profile, c.Widget} {
+		if file != "" {
+			files = append(files, file)
+		}
+	}
+	for _, slot := range c.Slots {
+		if _, connectors, err := parseSlot(slot); err == nil {
+			for _, device := range connectors {
+				if file, is := strings.CutPrefix(device, "profile:"); is {
+					files = append(files, file)
+				}
+			}
+		}
+	}
+	return files
+}

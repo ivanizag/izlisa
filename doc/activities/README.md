@@ -22,8 +22,8 @@ and give it in its settings what the command says.
 
 | In the command | In the applications |
 |---|---|
-| `-profile FILE`, `-widget FILE` | the first of the *Hard disks*. A new one is made blank there |
-| `-slot1 profile:FILE` and the like | another of the *Hard disks* |
+| `-profile FILE`, `-widget FILE` | the first hard disk. A new one is made blank there |
+| `-slot1 profile:FILE` and the like | another hard disk |
 | a diskette, `FILE.dc42` | the *Diskette*, and the second one the *Next diskette*. With the Lisa on, insert it from its menu |
 | "drop it on the window" | the same on the desktop; on Android, insert it from the menu |
 | `-model 2/10`, `-model xl` | the *Model* |

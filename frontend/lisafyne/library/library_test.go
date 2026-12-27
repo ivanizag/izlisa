@@ -1,7 +1,9 @@
 package library
 
 import (
+	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -13,7 +15,7 @@ import (
 	"time"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/shared/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/claim"
 )
 
 func must(t *testing.T, err error) {
@@ -29,153 +31,245 @@ var sources, _ = os.Getwd()
 func open(t *testing.T) *Library {
 	t.Helper()
 	t.Chdir(t.TempDir())
+	// The claims are not those of the user
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	l, err := Open("a [library]")
 	must(t, err)
 	t.Cleanup(func() { l.Close() })
 	return l
 }
 
-func TestSetupsAreKept(t *testing.T) {
-	l := open(t)
-	s := l.NewSetup(izlisa.Model25)
-	s.HardDisks = []string{"one", "two"}
-	must(t, l.Put(s))
-	other, err := l.Duplicate(s)
-	must(t, err)
-	if s.Name != "Lisa 2/5" || other.Name != "Lisa 2/5 2" || other.ID == s.ID {
-		t.Errorf("they are %q and %q", s.Name, other.Name)
-	}
-	if _, err := Open(l.Folder()); err != ErrInUse {
-		t.Errorf("a second one got %v", err)
-	}
-	must(t, l.Close())
+func file(t *testing.T, name string) string {
+	return filepath.Join(t.TempDir(), name)
+}
 
-	again, err := Open(l.Folder())
+func blank(t *testing.T, l *Library, name string, sizeKb int) Disk {
+	t.Helper()
+	disk, err := l.Create(file(t, name), sizeKb)
 	must(t, err)
-	defer again.Close()
-	if got, ok := again.Setup(s.ID); !ok || !got.SameMachine(s) || got.Name != s.Name {
-		t.Errorf("it has come back as %+v", got)
+	return disk
+}
+
+func TestSetups(t *testing.T) {
+	l := open(t)
+	var last Setup
+	for _, name := range []string{"Lisa 10", "Lisa 9", "Another"} {
+		last = l.NewSetup(izlisa.Model25)
+		last.Name = name
+		must(t, l.Put(last))
 	}
-	must(t, again.Remove(s))
-	if _, ok := again.Setup(s.ID); ok || len(again.Setups()) != 1 {
-		t.Error("it was not removed")
+	// Another izlisa on the same folder sees them, and does not undo what this
+	// one does
+	other, err := Open(l.Folder())
+	must(t, err)
+	defer other.Close()
+	setups := other.Setups()
+	if len(setups) != 3 || setups[0].Name != "Another" || setups[1].Name != "Lisa 9" {
+		t.Fatalf("they are %v", setups)
+	}
+	setups[1].RamKb = 512
+	must(t, other.Put(setups[1]))
+	must(t, l.Remove(last))
+	if s, there := l.Setup(setups[1].ID); !there || s.RamKb != 512 || len(other.Setups()) != 2 {
+		t.Error("one izlisa undoes what the other does")
+	}
+	copied, err := l.Duplicate(setups[1])
+	must(t, err)
+	if copied.Name != "Lisa 9 2" || copied.ID == setups[1].ID {
+		t.Errorf("the copy is %+v", copied)
+	}
+	// One that can not be read does not take the others with it
+	must(t, os.WriteFile(l.setupFile("BAD"), []byte("{"), 0o600))
+	if len(l.Setups()) != 3 {
+		t.Error("they are lost with a damaged one")
 	}
 }
 
 func TestDisks(t *testing.T) {
 	l := open(t)
-	for _, name := range []string{"Disk 10", "Disk 9", "With spaces  in it"} {
-		_, err := l.Create(name, 400)
-		must(t, err)
+	hard, diskette := blank(t, l, "ProFile.dc42", 5*1024), blank(t, l, "Diskette.dc42", 400)
+	if hard.IsDiskette || hard.Size() != "5 MB" || !diskette.IsDiskette || diskette.Size() != "400K" || hard.Name() != "ProFile" {
+		t.Errorf("they are %v and %v", hard, diskette)
 	}
-	hard, err := l.Create("ProFile", 5*1024)
+	// In place of another
+	replaced, err := l.Create(hard.File, 10*1024)
 	must(t, err)
-	disks := l.Disks()
-	if len(disks) != 4 || disks[0].Name() != "Disk 9" || disks[1].Name() != "Disk 10" {
-		t.Fatalf("they are %v", disks)
+	if replaced.Size() != "10 MB" {
+		t.Errorf("it is of %v", replaced.Size())
 	}
-	if hard.IsDiskette || hard.Size() != "5 MB" || !disks[0].IsDiskette || disks[0].Size() != "400K" {
-		t.Errorf("a hard disk of %v and a diskette of %v", hard.Size(), disks[0].Size())
+	bad := file(t, "Bad.dc42")
+	must(t, os.WriteFile(bad, []byte("no disk"), 0o600))
+	if _, err := l.Disk(bad); err == nil || !strings.Contains(err.Error(), "Bad.dc42") {
+		t.Errorf("of a damaged one it says %v", err)
+	}
+
+	archive := file(t, "Disks.zip")
+	out, err := os.Create(archive)
+	must(t, err)
+	z := zip.NewWriter(out)
+	for _, name := range []string{"One.dc42", "read me.txt"} {
+		w, err := z.Create(name)
+		must(t, err)
+		data, err := os.ReadFile(diskette.File)
+		must(t, err)
+		w.Write(data)
+	}
+	must(t, z.Close())
+	must(t, out.Close())
+	folder := t.TempDir()
+	disks, err := l.Extract(archive, folder)
+	must(t, err)
+	if len(disks) != 1 || disks[0].File != filepath.Join(folder, "One.dc42") {
+		t.Errorf("there came out %v", disks)
+	}
+	if l.Find(folder, []string{"One"}) == nil || l.Find(folder, []string{"One", "Two"}) != nil {
+		t.Error("what is in a folder is not found")
+	}
+	if free := FreeFile(folder, "One", ".dc42"); filepath.Base(free) != "One 2.dc42" {
+		t.Errorf("a free name is %v", free)
 	}
 
 	s := l.NewSetup(izlisa.Model25)
-	s.Diskette, s.NextDiskette, s.HardDisks = disks[0].ID(), disks[1].ID(), []string{hard.ID()}
-	must(t, l.Put(s))
-	renamed, err := l.Rename(hard, "Another")
-	must(t, err)
-	if renamed != "Another.dc42" {
-		t.Errorf("it is %q now", renamed)
+	s.Diskette, s.HardDisks = diskette.File, []string{hard.File}
+	if was := s.HardDisks; s.Replaced(hard.File, "new").HardDisks[0] != "new" || was[0] != hard.File {
+		t.Error("a disk is not replaced, or in both")
 	}
-	must(t, l.Delete(disks[0]))
-	s, _ = l.Setup(s.ID)
-	if s.HardDisks[0] != "Another.dc42" || s.Diskette != disks[1].ID() || s.NextDiskette != "" {
-		t.Errorf("the Lisa has %+v", s)
-	}
-
-	hard, ok := l.Disk("Another.dc42")
-	if !ok || len(l.Using(hard)) != 1 {
-		t.Error("it is not known by its new name")
-	}
-	out := filepath.Join(t.TempDir(), "out.dc42")
-	must(t, l.Copy(hard, out))
-	added, err := l.Import([]string{out})
-	must(t, err)
-	if len(added) != 1 || added[0].SizeKb != hard.SizeKb {
-		t.Errorf("it came back as %v", added)
-	}
-	if err := l.Copy(hard, hard.File); err == nil {
-		t.Error("it was copied over itself")
+	if !s.Has(hard.File) || s.Has(disks[0].File) {
+		t.Error("it does not know its disks")
 	}
 }
 
-// TestSeveralOn needs the ROM of the activities, and their disk
-func TestSeveralOn(t *testing.T) {
+func withROM(t *testing.T) *Library {
+	t.Helper()
 	l := open(t)
-	cache := filepath.Join(sources, "..", "..", "..", "build", "cache")
-	rom, err := os.ReadFile(filepath.Join(cache, "lisa_boot_rom_h.bin"))
+	rom, err := os.ReadFile(filepath.Join(sources, "..", "..", "..", "build", "cache", "lisa_boot_rom_h.bin"))
 	if err != nil {
 		t.Skip("needs the ROM of the activities: ", err)
 	}
 	must(t, os.WriteFile(izlisa.DefaultRomFile, rom, 0o600))
+	return l
+}
 
-	hard, err := l.Create("ProFile", 5*1024)
+func turnOn(t *testing.T, l *Library, s Setup) {
+	t.Helper()
+	run, err := l.Start(s)
 	must(t, err)
-	diskette, err := l.Create("Diskette", 400)
+	m, err := run()
 	must(t, err)
+	l.Started(m)
+}
+
+// Two izlisas, with the ROM of the activities
+func TestTwoIzlisas(t *testing.T) {
+	l := withROM(t)
+	other, err := Open(l.Folder())
+	must(t, err)
+	defer other.Close()
+
+	hard, diskette := blank(t, l, "ProFile.dc42", 5*1024), blank(t, l, "Diskette.dc42", 400)
 	one := l.NewSetup(izlisa.Model25)
-	one.HardDisks = []string{hard.ID()}
+	one.HardDisks = []string{hard.File}
 	must(t, l.Put(one))
-	two := l.NewSetup(izlisa.Model25)
-	two.Diskette = diskette.ID()
-	must(t, l.Put(two))
-	three, err := l.Duplicate(one)
+	two, err := l.Duplicate(one)
 	must(t, err)
 
-	start := func(s Setup) {
-		t.Helper()
-		run, err := l.Start(s)
-		must(t, err)
-		m, err := run()
-		must(t, err)
-		l.Started(s, m)
+	turnOn(t, l, one)
+	if _, err := l.Start(two); err == nil {
+		t.Error("one izlisa has two on")
 	}
-	start(one)
-	start(two)
-	if len(l.AllOn()) != 2 {
-		t.Errorf("there are %v on", len(l.AllOn()))
+	if _, err := other.Start(two); !errors.Is(err, claim.ErrTaken) {
+		t.Errorf("two are on with the same disk: %v", err)
 	}
-	if other, shares := l.SharesDisk(three); !shares || other.ID != one.ID {
-		t.Error("it does not tell that they share a disk")
+	if !other.IsElsewhere(one) || other.IsElsewhere(two) || l.IsElsewhere(one) {
+		t.Error("it is not told which one is on elsewhere")
 	}
-	if _, err := l.Start(three); err == nil {
-		t.Error("two are on with the same disk")
+	if other.Remove(one) == nil || l.Remove(one) == nil {
+		t.Error("one that is on was deleted")
 	}
-	if err := l.Delete(hard); err == nil {
-		t.Error("the disk of one that is on was deleted")
+	if _, err := other.Create(hard.File, 5*1024); !errors.Is(err, claim.ErrTaken) {
+		t.Errorf("a disk in use was replaced: %v", err)
+	}
+	if _, err := l.Create(hard.File, 5*1024); err == nil {
+		t.Error("the disk of the Lisa was replaced")
 	}
 
-	// A diskette put in is held as well, though the settings do not say it
-	inserted, err := l.Create("Inserted", 400)
-	must(t, err)
-	must(t, l.On(one.ID).Insert(inserted.File))
-	must(t, l.PutAside(one.ID))
-	one, _ = l.Setup(one.ID)
-	if l.On(one.ID) != nil || !l.IsAsleep(one) {
-		t.Error("it was not left where it was")
+	// A diskette is of the one that has it in the drive
+	must(t, l.Insert(diskette))
+	if !other.IsTaken(diskette.File) {
+		t.Error("the diskette in the drive is for anybody")
 	}
-	if holder, held := l.Holder(inserted); !held || holder.ID != one.ID {
-		t.Error("nobody has the diskette in its drive")
+	if l.Insert(blank(t, l, "Second.dc42", 400)) == nil {
+		t.Error("there are two in the drive")
 	}
-	start(one)
-	if !l.On(one.ID).WentOn() {
-		t.Error("it did not go on: ", l.On(one.ID).StartNote())
+	must(t, l.Stop())
+	if other.IsTaken(diskette.File) || other.IsTaken(hard.File) || l.On() != nil {
+		t.Error("they are held with the Lisa off")
 	}
-	must(t, l.Stop(one.ID))
-	must(t, l.Stop(two.ID))
-	if l.IsAsleep(one) || len(l.AllOn()) != 0 {
-		t.Error("they are not off")
+	turnOn(t, other, two)
+	must(t, other.Finish())
+}
+
+func TestMissingDisk(t *testing.T) {
+	l := withROM(t)
+	disk := blank(t, l, "ProFile.dc42", 5*1024)
+	s := l.NewSetup(izlisa.Model25)
+	s.HardDisks = []string{disk.File}
+	must(t, l.Put(s))
+	moved := disk.File + ".moved"
+	must(t, os.Rename(disk.File, moved))
+	if _, err := l.Start(s); err == nil || len(l.Missing(s)) != 1 {
+		t.Errorf("it started without its disk: %v", err)
 	}
-	must(t, l.Delete(hard))
+	if _, err := os.Stat(disk.File); err == nil {
+		t.Error("a blank one was made in its place")
+	}
+	turnOn(t, l, s.Replaced(disk.File, moved))
+	must(t, l.Stop())
+}
+
+// The disks that can not be written do not take the Lisa with them. It needs the
+// disk of the activities, as with nothing on it nothing is written.
+func TestCanNotWrite(t *testing.T) {
+	l := withROM(t)
+	data, err := os.ReadFile(filepath.Join(sources, "..", "..", "..", "build", "cache", "profile-office.dc42"))
+	if err != nil {
+		t.Skip("needs the disk of the activities: ", err)
+	}
+	disk := file(t, "ProFile.dc42")
+	must(t, os.WriteFile(disk, data, 0o600))
+	// A folder in the way of the new file
+	inTheWay := disk + ".part"
+	must(t, os.Mkdir(inTheWay, 0o755))
+	s := l.NewSetup(izlisa.Model25)
+	s.HardDisks, s.FullSpeed = []string{disk}, true
+	turnOn(t, l, s)
+	for until := time.Now().Add(30 * time.Second); l.On().Flush() == nil; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatal("there is nothing to write")
+		}
+	}
+	if err := l.Stop(); err == nil || l.On() == nil {
+		t.Fatalf("it is off, with something to write: %v", err)
+	}
+	must(t, os.Remove(inTheWay))
+	must(t, l.Stop())
+	if now, err := os.ReadFile(disk); err != nil || bytes.Equal(now, data) {
+		t.Errorf("it was not written: %v", err)
+	}
+}
+
+func TestRenameOnly(t *testing.T) {
+	l := open(t)
+	s := l.NewSetup(izlisa.Model25)
+	must(t, l.Put(s))
+	// What does not wait for a restart gets to the one that is on
+	l.on = &Machine{Setup: s}
+	s.Name, s.FullSpeed, s.RamKb = "Other", true, 2048
+	must(t, l.Put(s))
+	if on := l.on.Setup; on.Name != "Other" || !on.FullSpeed || on.RamKb == 2048 {
+		t.Errorf("the one that is on has %+v", on)
+	}
+	l.on = nil
 }
 
 func TestPages(t *testing.T) {
@@ -189,14 +283,17 @@ func TestPages(t *testing.T) {
 		must(t, os.Chtimes(file, at, at))
 	}
 	now := time.Now()
-	write(bridge.PagePrefix+"_001.png", now.Add(-time.Hour))
-	write(bridge.PagePrefix+"_002.png", now.Add(-time.Hour+time.Minute))
+	l.printing = "ONE"
+	// Another izlisa takes the pages of its Lisa
+	write(pagesOf("OTHER")+"001.png", now.Add(-time.Hour))
+	write(pagesOf("ONE")+"001.png", now.Add(-time.Hour))
+	write(pagesOf("ONE")+"002.png", now.Add(-time.Hour+time.Minute))
 	if n, err := l.TakePages(); n != 2 || err != nil {
 		t.Fatalf("%v pages, %v", n, err)
 	}
 	// Another run of the Lisa starts the names again, and one is being written
-	write(bridge.PagePrefix+"_001.png", now.Add(-time.Minute))
-	write(bridge.PagePrefix+"_002.png", now)
+	write(pagesOf("ONE")+"001.png", now.Add(-time.Minute))
+	write(pagesOf("ONE")+"002.png", now)
 	if n, err := l.TakePages(); n != 1 || err != nil {
 		t.Fatalf("%v pages, %v", n, err)
 	}
@@ -210,174 +307,6 @@ func TestPages(t *testing.T) {
 	must(t, err)
 	if !bytes.HasPrefix(data, []byte("%PDF-")) || !bytes.Contains(data, []byte("/Count 2")) {
 		t.Error("it is no PDF of two pages")
-	}
-}
-
-// turnOn has a Lisa on, at rest
-func turnOn(t *testing.T, l *Library, s Setup) *Machine {
-	t.Helper()
-	run, err := l.Start(s)
-	must(t, err)
-	m, err := run()
-	must(t, err)
-	l.Started(s, m)
-	return l.On(s.ID)
-}
-
-// newLisa has a hard disk of its own
-func newLisa(t *testing.T, l *Library, name string) (Setup, Disk) {
-	t.Helper()
-	disk, err := l.Create(name, 5*1024)
-	must(t, err)
-	s := l.NewSetup(izlisa.Model25)
-	s.HardDisks = []string{disk.ID()}
-	must(t, l.Put(s))
-	return s, disk
-}
-
-// A Lisa left where it was, and given then the disk of another
-func TestChangedWhileAsleep(t *testing.T) {
-	l := open(t)
-	one, _ := newLisa(t, l, "One")
-	two, _ := newLisa(t, l, "Two")
-	turnOn(t, l, one)
-	must(t, l.PutAside(one.ID))
-	turnOn(t, l, two)
-
-	one, _ = l.Setup(one.ID)
-	was := one.HardDisks
-	one.HardDisks = two.HardDisks
-	must(t, l.Put(one))
-	if !l.StartsAfresh(one) {
-		t.Error("it does not tell that it starts afresh")
-	}
-	if _, err := l.Start(one); err == nil {
-		t.Fatal("two are on with the same disk")
-	}
-	if back := one.AsLeft(); !slices.Equal(back.HardDisks, was) || !back.SameMachine(*one.Left) {
-		t.Errorf("it had %v", back.HardDisks)
-	}
-	must(t, l.Stop(two.ID))
-	if on := turnOn(t, l, one); on.WentOn() {
-		t.Error("it went on with another disk")
-	}
-	must(t, l.Stop(one.ID))
-}
-
-// A Lisa does not start without a disk, and does not forget where it was
-func TestMissingDisk(t *testing.T) {
-	l := open(t)
-	s, disk := newLisa(t, l, "One")
-	turnOn(t, l, s)
-	must(t, l.PutAside(s.ID))
-	away := disk.File + ".away"
-	must(t, os.Rename(disk.File, away))
-	s, _ = l.Setup(s.ID)
-	if _, err := l.Start(s); err == nil || !strings.Contains(err.Error(), disk.ID()) {
-		t.Errorf("it started without its disk: %v", err)
-	}
-	must(t, os.Rename(away, disk.File))
-	if !l.IsAsleep(s) || !turnOn(t, l, s).WentOn() {
-		t.Error("it did not go on when the disk was back")
-	}
-	must(t, l.Stop(s.ID))
-}
-
-func TestCopyWhilePaused(t *testing.T) {
-	l := open(t)
-	s, disk := newLisa(t, l, "One")
-	on := turnOn(t, l, s)
-	copied := func() {
-		t.Helper()
-		must(t, l.Copy(disk, filepath.Join(t.TempDir(), "copy.dc42")))
-	}
-	copied()
-	if on.IsSuspended() {
-		t.Error("it is stopped after a copy")
-	}
-	must(t, on.Suspend())
-	copied()
-	if !on.IsSuspended() {
-		t.Error("a copy set a paused Lisa running")
-	}
-
-	// What is put in the drive in a pause is saved too
-	diskette, err := l.Create("Diskette", 400)
-	must(t, err)
-	must(t, on.Insert(diskette.File))
-	must(t, l.PutAside(s.ID))
-	s, _ = l.Setup(s.ID)
-	if on = turnOn(t, l, s); on.Diskette() != diskette.File {
-		t.Errorf("it has %q in the drive", on.Diskette())
-	}
-	must(t, l.Stop(s.ID))
-}
-
-// If its state can not be saved it is still there, and running
-func TestCanNotSave(t *testing.T) {
-	l := open(t)
-	s, _ := newLisa(t, l, "One")
-	on := turnOn(t, l, s)
-	// A folder with something in it can not be replaced by a file
-	inTheWay := filepath.Join(l.stateFile(s), "in")
-	must(t, os.MkdirAll(inTheWay, 0o755))
-	if err := l.PutAside(s.ID); err == nil {
-		t.Fatal("it says that it was saved")
-	}
-	if l.On(s.ID) == nil || on.IsSuspended() {
-		t.Error("it is not running any more")
-	}
-	must(t, os.RemoveAll(l.stateFile(s)))
-	must(t, l.PutAside(s.ID))
-}
-
-// A Lisa goes on from the last checkpoint if the program ends badly
-func TestCheckpoint(t *testing.T) {
-	l := open(t)
-	s, _ := newLisa(t, l, "One")
-	on := turnOn(t, l, s)
-	for until := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		save, err := l.Checkpoint(s.ID)
-		must(t, err)
-		done, err := save()
-		must(t, err)
-		if done {
-			break
-		} else if time.Now().After(until) {
-			t.Fatal("it is always busy")
-		}
-	}
-	if on.IsSuspended() {
-		t.Error("it stopped")
-	}
-	folder := l.Folder()
-	on.Discard()
-	l.Close()
-	l, err := Open(folder)
-	must(t, err)
-	defer l.Close()
-	s, _ = l.Setup(s.ID)
-	if !l.IsAsleep(s) || !turnOn(t, l, s).WentOn() {
-		t.Error("it does not go on")
-	}
-	must(t, l.Finish())
-	if s, _ = l.Setup(s.ID); !l.IsAsleep(s) || len(l.AllOn()) != 0 {
-		t.Error("it was not left where it was at the end")
-	}
-}
-
-func TestImportGoesOn(t *testing.T) {
-	l := open(t)
-	from := t.TempDir()
-	bad, good := filepath.Join(from, "bad.dc42"), filepath.Join(from, "good.dc42")
-	must(t, os.WriteFile(bad, []byte("no disk"), 0o600))
-	must(t, izlisa.CreateDiskette(good))
-	disks, err := l.Import([]string{bad, good})
-	if len(disks) != 1 || disks[0].Name() != "good" {
-		t.Errorf("came in %v", disks)
-	}
-	if err == nil || strings.Count(err.Error(), "bad.dc42") != 1 {
-		t.Errorf("of the other it says: %v", err)
 	}
 }
 
@@ -402,41 +331,5 @@ func TestJobsOfPages(t *testing.T) {
 	slices.Sort(pages)
 	if !slices.Equal(pages, []int{1, 1, 3}) {
 		t.Errorf("the jobs are of %v pages", pages)
-	}
-}
-
-func TestRenameOnly(t *testing.T) {
-	l := open(t)
-	s := l.NewSetup(izlisa.Model25)
-	must(t, l.Put(s))
-	// What does not wait for a restart gets to the one that is on
-	l.on[s.ID] = &Machine{Setup: s}
-	s.Name, s.FullSpeed, s.RamKb = "Other", true, 2048
-	must(t, l.Put(s))
-	on := l.on[s.ID].Setup
-	if on.Name != "Other" || !on.FullSpeed || on.RamKb == 2048 {
-		t.Errorf("the one that is on has %+v", on)
-	}
-	delete(l.on, s.ID)
-}
-
-func TestDamagedFiles(t *testing.T) {
-	l := open(t)
-	disk, err := l.Create("Good", 400)
-	must(t, err)
-	must(t, os.WriteFile(filepath.Join(l.DisksFolder(), "Bad.dc42"), []byte("no disk"), 0o600))
-	if bad := l.Damaged(); len(bad) != 1 || bad[0] != "Bad.dc42" {
-		t.Errorf("the damaged ones are %v", bad)
-	}
-	archive := filepath.Join(t.TempDir(), "Cut.zip")
-	must(t, os.WriteFile(archive, []byte("PK cut short"), 0o600))
-	if _, err := l.Import([]string{archive}); err == nil || !strings.Contains(err.Error(), "damaged") {
-		t.Errorf("a cut archive says %v", err)
-	}
-	// The names of the devices of Windows are no names for files there
-	renamed, err := l.Rename(disk, "aux")
-	must(t, err)
-	if renamed != "_aux.dc42" {
-		t.Errorf("it is called %q", renamed)
 	}
 }

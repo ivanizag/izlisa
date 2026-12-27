@@ -7,9 +7,11 @@ import (
 	"image/png"
 	"io/fs"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/ivanizag/izlisa"
+	"github.com/ivanizag/izlisa/frontend/shared/claim"
 	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 	"github.com/ivanizag/izlisa/frontend/shared/version"
 
@@ -76,6 +78,10 @@ type game struct {
 	speedFrames uint64
 	speedSince  time.Time
 	speed       float64
+
+	// claims keep the disks to this izlisa, and hard are its hard disks
+	claims *claim.Claims
+	hard   []string
 }
 
 func (g *game) Update() error {
@@ -212,6 +218,12 @@ func (g *game) dropped() {
 		fmt.Printf("%v not inserted: there is a diskette in the drive\n", filename)
 		return
 	}
+	if g.claims != nil {
+		if err := g.claims.Take(filename); err != nil {
+			fmt.Printf("Not inserted: %v\n", err)
+			return
+		}
+	}
 	if err := g.l.InsertDiskette(filename); err != nil {
 		fmt.Printf("%v not inserted: %v\n", filename, err)
 		return
@@ -221,6 +233,10 @@ func (g *game) dropped() {
 	// queued
 	if n := g.l.ClearDisketteQueue(); n > 0 {
 		fmt.Printf("%v queued diskettes forgotten\n", n)
+	}
+	if g.claims != nil {
+		// The ones that have come out are for anybody
+		g.claims.Keep(append(slices.Clone(g.hard), filename)...)
 	}
 }
 
@@ -348,6 +364,16 @@ func run() error {
 		return err
 	}
 
+	// Without a place for the claims there is nobody to share the disks with
+	claims, err := claim.New()
+	if err == nil {
+		if err := claims.Take(config.DiskFiles()...); err != nil {
+			return err
+		}
+	} else {
+		claims = nil
+	}
+
 	l, err := izlisa.NewLisa(config)
 	if err != nil {
 		return err
@@ -360,6 +386,8 @@ func run() error {
 		model:    config.MachineName(),
 		keyboard: newEbitenKeyboard(l),
 		noAccel:  *noAccel,
+		claims:   claims,
+		hard:     config.HardDiskFiles(),
 	}
 	g.screenWidth, g.screenHeight = l.ScreenSize()
 	g.pixelWidth, g.pixelHeight = pixelSize(l)

@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -27,6 +26,7 @@ import (
 
 	"github.com/ivanizag/izlisa/frontend/lisafyne/library"
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/claim"
 )
 
 // What the windows are made of
@@ -93,11 +93,6 @@ func count(n int, one, many string) string {
 	return fmt.Sprintf("%v %v", n, many)
 }
 
-// nameOf is what a disk is called, by its file
-func nameOf(file string) string {
-	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
-}
-
 func paths(files []fyne.URI) []string {
 	var all []string
 	for _, file := range files {
@@ -114,20 +109,22 @@ func (d *desk) showError(err error, window fyne.Window) {
 	box.Show()
 }
 
-// isOpen tells if a window is still there to show something on it
-func (d *desk) isOpen(window fyne.Window) bool {
-	return slices.Contains(d.app.Driver().AllWindows(), window)
-}
+// report tells of an error if there is one, over the window of the Lisas
+func (d *desk) report(err error) bool { return d.reportOn(err, d.window) }
 
-// report tells of an error if there is one
-func (d *desk) report(err error, window fyne.Window) bool {
+func (d *desk) reportOn(err error, window fyne.Window) bool {
 	if err != nil && !errors.Is(err, bridge.ErrCancelled) {
 		d.showError(err, window)
 	}
 	return err == nil
 }
 
-func (d *desk) confirm(title, text, yes string, window fyne.Window, action func()) {
+// confirm asks before what loses something
+func (d *desk) confirm(title, text, yes string, action func()) *box {
+	return d.confirmOn(d.window, title, text, yes, action)
+}
+
+func (d *desk) confirmOn(window fyne.Window, title, text, yes string, action func()) *box {
 	question := newBox(title, wrapped(text), window)
 	question.answers(
 		newButton("Cancel", question.Hide),
@@ -135,6 +132,7 @@ func (d *desk) confirm(title, text, yes string, window fyne.Window, action func(
 	)
 	question.Resize(fyne.NewSize(460, 180))
 	question.Show()
+	return question
 }
 
 // askForText asks for a line, and gives it with nothing around
@@ -172,7 +170,7 @@ func (d *desk) show(address *url.URL) {
 		if address.Scheme == "file" {
 			text = filepath.FromSlash(address.Path)
 		}
-		tell("The computer could not open it", "There may be no application for it. It is:\n\n"+text, d.front())
+		tell("The computer could not open it", "There may be no application for it. It is:\n\n"+text, d.window)
 	}
 	if runtime.GOOS != "linux" {
 		if err := d.app.OpenURL(address); err != nil {
@@ -191,14 +189,6 @@ func (d *desk) show(address *url.URL) {
 			fyne.Do(d.unlessEnded(func() { failed(err) }))
 		}
 	}()
-}
-
-// front is the window in use, or the one with everything
-func (d *desk) front() fyne.Window {
-	if d.used != nil && d.isOpen(d.used) {
-		return d.used
-	}
-	return d.showHome()
 }
 
 // openFile has the computer show a file, or a folder, with what it has for it
@@ -231,10 +221,48 @@ func (d *desk) asking(title string, window fyne.Window) []zenity.Option {
 	return options
 }
 
-func (d *desk) pickFiles(title string, window fyne.Window, several bool, patterns []string, picked func([]string)) {
+// folder is where the dialogs begin: where the last file was, and at first the
+// documents
+func (d *desk) folder() string {
+	if last := d.app.Preferences().String("folder"); isFolder(last) {
+		return last
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "."
+	}
+	if documents := filepath.Join(home, "Documents"); isFolder(documents) {
+		return documents
+	}
+	return home
+}
+
+// inside is what to give the dialog of the system for it to show a folder. That
+// of Linux shows the one with the file it is given, be it a folder or not.
+func inside(folder string) string {
+	if runtime.GOOS == "linux" {
+		entries, _ := os.ReadDir(folder)
+		for _, entry := range entries {
+			if !strings.HasPrefix(entry.Name(), ".") {
+				return filepath.Join(folder, entry.Name())
+			}
+		}
+	}
+	return folder + string(filepath.Separator)
+}
+
+func (d *desk) remember(folder string) { d.app.Preferences().SetString("folder", folder) }
+
+// pickFiles asks for a file that is there
+func (d *desk) pickFiles(title string, window fyne.Window, patterns []string, given func(string)) {
 	options := d.asking(title, window)
 	if options == nil {
 		return
+	}
+	options = append(options, zenity.Filename(inside(d.folder())))
+	picked := func(file string) {
+		d.remember(filepath.Dir(file))
+		given(file)
 	}
 	d.pickers.Add(1)
 	go func() {
@@ -245,25 +273,17 @@ func (d *desk) pickFiles(title string, window fyne.Window, several bool, pattern
 				{Name: "All the files", Patterns: []string{"*"}},
 			})
 		}
-		var files []string
-		var err error
-		if several {
-			files, err = zenity.SelectFileMultiple(options...)
-		} else {
-			var file string
-			file, err = zenity.SelectFile(options...)
-			files = []string{file}
-		}
+		file, err := zenity.SelectFile(options...)
 		fyne.Do(d.unlessEnded(func() {
 			d.picking = false
 			switch {
 			case err == nil:
-				picked(files)
+				picked(file)
 			case !errors.Is(err, zenity.ErrCanceled):
 				open := dialog.NewFileOpen(func(file fyne.URIReadCloser, err error) {
 					if err == nil && file != nil {
 						file.Close()
-						picked(paths([]fyne.URI{file.URI()}))
+						picked(paths([]fyne.URI{file.URI()})[0])
 					}
 				}, window)
 				if patterns != nil {
@@ -273,13 +293,57 @@ func (d *desk) pickFiles(title string, window fyne.Window, several bool, pattern
 					}
 					open.SetFilter(storage.NewExtensionFileFilter(extensions))
 				}
+				if at, err := storage.ListerForURI(storage.NewFileURI(d.folder())); err == nil {
+					open.SetLocation(at)
+				}
 				open.Show()
 			}
 		}))
 	}()
 }
 
-func (d *desk) pickSave(title, name string, window fyne.Window, picked func(string)) {
+// pickFolder asks where to put some files
+func (d *desk) pickFolder(title string, given func(string)) {
+	options := d.asking(title, d.window)
+	if options == nil {
+		return
+	}
+	options = append(options, zenity.Directory(), zenity.Filename(d.folder()+string(filepath.Separator)))
+	picked := func(folder string) {
+		d.remember(folder)
+		given(folder)
+	}
+	d.pickers.Add(1)
+	go func() {
+		defer d.pickers.Done()
+		folder, err := zenity.SelectFile(options...)
+		fyne.Do(d.unlessEnded(func() {
+			d.picking = false
+			switch {
+			case err == nil:
+				picked(folder)
+			case !errors.Is(err, zenity.ErrCanceled):
+				open := dialog.NewFolderOpen(func(folder fyne.ListableURI, err error) {
+					if err == nil && folder != nil {
+						picked(paths([]fyne.URI{folder})[0])
+					}
+				}, d.window)
+				open.SetTitleText(title)
+				if at, err := storage.ListerForURI(storage.NewFileURI(d.folder())); err == nil {
+					open.SetLocation(at)
+				}
+				open.Show()
+			}
+		}))
+	}()
+}
+
+// pickSave asks for a file to make, or to replace
+func (d *desk) pickSave(title, name string, window fyne.Window, given func(string)) {
+	picked := func(file string) {
+		d.remember(filepath.Dir(file))
+		given(file)
+	}
 	// save makes sure of the extension, and of what is there already if nobody
 	// has asked about that name
 	save := func(file string, asked bool) {
@@ -291,20 +355,17 @@ func (d *desk) pickSave(title, name string, window fyne.Window, picked func(stri
 			picked(file)
 			return
 		}
-		d.confirm("Replace "+short(filepath.Base(file))+"?", "There is one with that name already in "+filepath.Dir(file)+".",
-			"Replace", window, func() { picked(file) })
+		d.confirmOn(window, "Replace "+short(filepath.Base(file))+"?", "There is one with that name already in "+filepath.Dir(file)+".",
+			"Replace", func() { picked(file) })
 	}
 	options := d.asking(title, window)
 	if options == nil {
 		return
 	}
+	suggested := filepath.Join(d.folder(), name)
 	d.pickers.Add(1)
 	go func() {
 		defer d.pickers.Done()
-		suggested := name
-		if home, err := os.UserHomeDir(); err == nil {
-			suggested = filepath.Join(home, name)
-		}
 		file, err := zenity.SelectFileSave(append(options, zenity.Filename(suggested), zenity.ConfirmOverwrite())...)
 		fyne.Do(d.unlessEnded(func() {
 			d.picking = false
@@ -333,7 +394,7 @@ func (d *desk) pickSave(title, name string, window fyne.Window, picked func(stri
 
 // busy shows that something is being done until it is, with how much if it is
 // known, and then calls back. It can be cancelled if there is a way to.
-func (d *desk) busy(title, text string, window fyne.Window, howMuch func() float64, cancel func(), work func() error, done func()) {
+func (d *desk) busy(title, text string, howMuch func() float64, cancel func(), work func() error, done func()) {
 	stop := make(chan struct{})
 	var bar fyne.CanvasObject
 	if howMuch == nil {
@@ -352,7 +413,7 @@ func (d *desk) busy(title, text string, window fyne.Window, howMuch func() float
 			}
 		}()
 	}
-	box := newBox(title, container.NewVBox(widget.NewLabel(text), bar), window)
+	box := newBox(title, container.NewVBox(widget.NewLabel(text), bar), d.window)
 	if cancel != nil {
 		box.answers(newButton("Cancel", cancel))
 	}
@@ -369,178 +430,183 @@ func (d *desk) busy(title, text string, window fyne.Window, howMuch func() float
 	})
 	go func() {
 		err := work()
-		fyne.Do(func() {
+		fyne.Do(d.unlessEnded(func() {
 			close(stop)
 			timer.Stop()
 			box.Hide()
-			d.changed()
-			at := window
-			if err != nil && !d.isOpen(window) {
-				at = d.front()
-			}
-			d.report(err, at)
+			d.report(err)
 			done()
-		})
+		}))
 	}()
 }
 
 // The disks
 
-func (d *desk) addDisks(window fyne.Window, added func([]library.Disk)) {
-	d.pickFiles("Add disk images", window, true, diskPatterns, func(files []string) {
-		d.importFiles(files, window, added)
-	})
-}
-
-func (d *desk) importFiles(files []string, window fyne.Window, added func([]library.Disk)) {
-	if len(files) == 0 {
+/*
+useFile looks at a file of the user that may be a disk, or an archive with some,
+which the Lisa can not write on: they are taken out of it first.
+*/
+func (d *desk) useFile(file string, use func(library.Disk)) {
+	if !library.IsArchive(file) {
+		if disk, err := d.lib.Disk(file); d.report(err) {
+			use(disk)
+		}
 		return
 	}
-	var disks []library.Disk
-	d.busy("Adding disks", "They are copied, and your files are not touched", window, nil, nil, func() (err error) {
-		disks, err = d.lib.Import(files)
-		return err
-	}, func() {
-		if len(disks) > 0 {
-			added(disks)
-		}
-	})
+	d.extract(file, func(disks []library.Disk) { d.chooseAmong(disks, use) })
 }
 
-// newDisk makes an empty disk. With kinds only diskettes, or only hard disks,
-// are offered.
-func (d *desk) newDisk(kinds *bool, window fyne.Window, added func([]library.Disk)) {
-	const diskette, five, ten = "Diskette, 400K", "Hard disk, 5 MB", "Hard disk, 10 MB"
-	sizes := map[string]int{diskette: 400, five: 5 * 1024, ten: 10 * 1024}
-	options := []string{diskette, five, ten}
-	chosen := diskette
-	if kinds != nil && *kinds {
-		options = options[:1]
-	} else if kinds != nil {
-		options, chosen = options[1:], ten
-	}
-	name := newLine("Untitled")
-	size := widget.NewRadioGroup(options, nil)
-	size.Required = true
-	size.SetSelected(chosen)
-	form := newBox("New empty disk", widget.NewForm(widget.NewFormItem("Name", name), widget.NewFormItem("Kind", size)), window)
-	form.answers(newButton("Cancel", form.Hide), primary("Create", func() {
-		form.Hide()
-		disk, err := d.lib.Create(name.Text, sizes[size.Selected])
-		if d.report(err, window) {
-			d.changed()
-			added([]library.Disk{disk})
-		}
+func (d *desk) extract(archive string, extracted func([]library.Disk)) {
+	question := newBox("It is an archive", wrapped(
+		"The Lisa writes on its disks, so they have to be taken out of "+filepath.Base(archive)+" first. The archive stays as it is."), d.window)
+	question.answers(newButton("Cancel", question.Hide), primary("Extract to…", func() {
+		question.Hide()
+		d.pickFolder("Extract the disks to", func(folder string) {
+			var disks []library.Disk
+			d.busy("Extracting", "From "+filepath.Base(archive), nil, nil, func() (err error) {
+				disks, err = d.lib.Extract(archive, folder)
+				return err
+			}, func() {
+				if len(disks) > 0 {
+					extracted(disks)
+				}
+			})
+		})
 	}))
-	form.Resize(fyne.NewSize(420, 260))
-	form.Show()
-	window.Canvas().Focus(name)
-	name.TypedShortcut(&fyne.ShortcutSelectAll{})
+	question.Resize(fyne.NewSize(460, 200))
+	question.Show()
 }
 
-/*
-chooser is what a disk is chosen for. All of the kind are shown, and the ones
-that can not be chosen say why: a list without them looks like they are lost.
-*/
-type chooser struct {
-	title     string
-	diskettes bool
-	setup     library.Setup
-	window    fyne.Window
-
-	// whyNot is why one can not be chosen, or nothing
-	whyNot func(library.Disk) string
-	chosen func(library.Disk)
-	// elsewhere takes what was downloaded that goes in another place, if there
-	// is one for it
-	elsewhere func([]library.Disk)
-}
-
-func (d *desk) chooseDisk(c chooser) {
-	whyNot := func(disk library.Disk) string {
-		if c.whyNot != nil {
-			if why := c.whyNot(disk); why != "" {
-				return why
-			}
-		}
-		if !disk.Fits(c.setup) {
-			return "for the Macintosh XL"
-		}
-		if holder, held := d.lib.Holder(disk); held {
-			return "in " + holder.Name
-		}
-		return ""
+// chooseAmong asks for one of some disks, if they are several
+func (d *desk) chooseAmong(disks []library.Disk, chosen func(library.Disk)) {
+	if len(disks) == 1 {
+		chosen(disks[0])
+		return
 	}
 	var box *box
-	added := func(disks []library.Disk) {
-		var right []library.Disk
-		for _, disk := range disks {
-			if disk.IsDiskette == c.diskettes && disk.Fits(c.setup) {
-				right = append(right, disk)
-			}
-		}
-		switch {
-		case len(right) == 1:
-			c.chosen(right[0])
-		case len(right) > 1:
-			d.chooseDisk(c)
-		case c.elsewhere != nil && disks[0].Fits(c.setup):
-			c.elsewhere(disks)
-		default:
-			tell("Added to your disks", "None of them fits here.", c.window)
-		}
-	}
-
-	var can, not []library.Disk
-	for _, disk := range d.lib.Disks() {
-		if disk.IsDiskette != c.diskettes {
-			continue
-		}
-		if whyNot(disk) == "" {
-			can = append(can, disk)
-		} else {
-			not = append(not, disk)
-		}
-	}
 	rows := container.NewVBox()
-	for _, disk := range append(can, not...) {
-		text := disk.Name() + "  ·  " + disk.Size()
-		why := whyNot(disk)
-		if why != "" {
-			text += "  ·  " + why
-		}
-		row := newIconButton(text, diskIcon(disk), func() { box.Hide(); c.chosen(disk) })
+	for _, disk := range disks {
+		row := newIconButton(disk.Name()+"  ·  "+disk.Size(), kindIcon(disk.IsDiskette), func() { box.Hide(); chosen(disk) })
 		row.Alignment = widget.ButtonAlignLeading
 		row.Importance = widget.LowImportance
-		if why != "" {
-			row.Disable()
-		}
 		rows.Add(row)
 	}
-	if len(rows.Objects) == 0 {
-		rows.Add(small("There are none yet: add them from your files, make an empty one or download some."))
-	}
-	another := func(label string, icon fyne.Resource, action func()) fyne.CanvasObject {
-		return newIconButton(label, icon, func() { box.Hide(); action() })
-	}
-	more := container.NewHBox(
-		another("From your files…", theme.FolderOpenIcon(), func() { d.addDisks(c.window, added) }),
-		another("New disk…", theme.ContentAddIcon(), func() { d.newDisk(&c.diskettes, c.window, added) }),
-		another("Download…", theme.DownloadIcon(), func() {
-			var only *bool
-			if c.elsewhere == nil {
-				only = &c.diskettes
-			}
-			d.chooseSoftware(only, &c.setup, c.window, added)
-		}),
-	)
-	box = newNote(c.title, "Cancel", container.NewBorder(nil, more, nil, nil, container.NewVScroll(rows)), c.window)
-	box.Resize(fyne.NewSize(560, 460))
+	box = newNote("Which one?", "Cancel", container.NewVScroll(rows), d.window)
+	box.Resize(fyne.NewSize(480, 420))
 	box.Show()
 }
 
-func diskIcon(disk library.Disk) fyne.Resource {
-	return kindIcon(disk.IsDiskette)
+/*
+place is where a disk is to go in a Lisa: its drive or a place for a hard disk.
+*/
+type place struct {
+	diskettes bool
+	setup     library.Setup
+	chosen    func(library.Disk)
+	// elsewhere takes what was downloaded that is of the other kind, if there is
+	// something to do with it
+	elsewhere func([]library.Disk)
+}
+
+// whyNot is why a disk can not go in a place, or nothing
+func (d *desk) whyNot(disk library.Disk, p place) error {
+	switch {
+	case disk.IsDiskette && !p.diskettes:
+		return fmt.Errorf("“%v” is a diskette, and this is the place of a hard disk", disk.Name())
+	case !disk.IsDiskette && p.diskettes:
+		return fmt.Errorf("“%v” is a hard disk, and it does not go in the drive: connect it in the settings", disk.Name())
+	case !disk.Fits(p.setup):
+		return fmt.Errorf("“%v” is for the Macintosh XL", disk.Name())
+	case d.lib.IsTaken(disk.File):
+		return fmt.Errorf("“%v” %w", disk.Name(), claim.ErrTaken)
+	}
+	return nil
+}
+
+func (d *desk) putIn(p place, disk library.Disk) {
+	if d.report(d.whyNot(disk, p)) {
+		p.chosen(disk)
+	}
+}
+
+func (d *desk) fromFile(p place) {
+	title := "Choose a hard disk"
+	if p.diskettes {
+		title = "Choose a diskette"
+	}
+	d.pickFiles(title, d.window, diskPatterns, func(file string) {
+		d.useFile(file, func(disk library.Disk) { d.putIn(p, disk) })
+	})
+}
+
+func (d *desk) fromSoftware(p place) {
+	var only *bool
+	if p.elsewhere == nil {
+		only = &p.diskettes
+	}
+	d.chooseSoftware(only, &p.setup, func(disks []library.Disk) {
+		var right []library.Disk
+		for _, disk := range disks {
+			if d.whyNot(disk, p) == nil {
+				right = append(right, disk)
+			}
+		}
+		if len(right) > 0 {
+			d.chooseAmong(right, p.chosen)
+		} else if p.elsewhere != nil {
+			p.elsewhere(disks)
+		}
+	})
+}
+
+// ways are those of having a disk for a place, for a menu
+func (d *desk) ways(p place) []*fyne.MenuItem {
+	return []*fyne.MenuItem{
+		fyne.NewMenuItem("Choose a file…", func() { d.fromFile(p) }),
+		fyne.NewMenuItem("New blank disk…", func() { d.newDisk(&p.diskettes, p.chosen) }),
+		fyne.NewMenuItem("Download software…", func() { d.fromSoftware(p) }),
+	}
+}
+
+// findDisk asks for a disk that is not where it was
+func (d *desk) findDisk(missing string, setup library.Setup, found func(library.Disk)) {
+	diskette := missing == setup.Diskette || missing == setup.NextDiskette
+	d.pickFiles("Find "+filepath.Base(missing), d.window, diskPatterns, func(file string) {
+		d.useFile(file, func(disk library.Disk) { d.putIn(place{diskettes: diskette, setup: setup, chosen: found}, disk) })
+	})
+}
+
+// newDisk makes a blank disk, for the Lisa to initialize. With kinds it is only a
+// diskette, or only a hard disk.
+func (d *desk) newDisk(kinds *bool, made func(library.Disk)) {
+	save := func(sizeKb int) {
+		d.pickSave("New blank disk", "Untitled.dc42", d.window, func(file string) {
+			disk, err := d.lib.Create(file, sizeKb)
+			if d.report(err) {
+				made(disk)
+			}
+		})
+	}
+	if kinds != nil && *kinds {
+		save(400)
+		return
+	}
+	const diskette, five, ten = "Diskette, 400K", "Hard disk, 5 MB", "Hard disk, 10 MB"
+	sizes := map[string]int{diskette: 400, five: 5 * 1024, ten: 10 * 1024}
+	options, chosen := []string{diskette, five, ten}, diskette
+	if kinds != nil {
+		options, chosen = options[1:], ten
+	}
+	size := widget.NewRadioGroup(options, nil)
+	size.Required = true
+	size.SetSelected(chosen)
+	form := newBox("New blank disk", container.NewVBox(size, small("The Lisa asks to initialize it.")), d.window)
+	form.answers(newButton("Cancel", form.Hide), primary("Save as…", func() {
+		form.Hide()
+		save(sizes[size.Selected])
+	}))
+	form.Resize(fyne.NewSize(420, 240))
+	form.Show()
 }
 
 func kindIcon(diskette bool) fyne.Resource {
@@ -613,11 +679,7 @@ func (s software) size() string {
 
 // chooseSoftware shows all there is to download, for a place of one kind of disk
 // or for any, and for a Lisa or for none
-func (d *desk) chooseSoftware(only *bool, setup *library.Setup, window fyne.Window, added func([]library.Disk)) {
-	here := map[string]bool{}
-	for _, disk := range d.lib.Disks() {
-		here[disk.Name()] = true
-	}
+func (d *desk) chooseSoftware(only *bool, setup *library.Setup, added func([]library.Disk)) {
 	var box *box
 	list := container.NewVBox()
 	group := ""
@@ -626,14 +688,8 @@ func (d *desk) chooseSoftware(only *bool, setup *library.Setup, window fyne.Wind
 			group = s.Group
 			list.Add(heading(group))
 		}
-		missing := false
-		for _, name := range s.Disks {
-			missing = missing || !here[name]
-		}
 		why := ""
 		switch {
-		case !missing:
-			why = "In your disks"
 		case setup != nil && s.IsMac && !setup.IsMac():
 			why = "For the Macintosh XL"
 		case setup != nil && !s.IsMac && setup.IsMac():
@@ -645,7 +701,7 @@ func (d *desk) chooseSoftware(only *bool, setup *library.Setup, window fyne.Wind
 		}
 		get := newIconButton("Download", theme.DownloadIcon(), func() {
 			box.Hide()
-			d.download(s, window, added)
+			d.download(s, added)
 		})
 		about := s.About + ". It is " + s.size() + ", from " + s.from() + "."
 		if why != "" {
@@ -659,24 +715,47 @@ func (d *desk) chooseSoftware(only *bool, setup *library.Setup, window fyne.Wind
 			container.NewVBox(widget.NewLabel(s.Name), small(about))))
 	}
 	note := small("The question mark opens what to do with it, step by step, and the i where it comes from.")
-	box = newNote("Software to download", "Close", container.NewBorder(nil, note, nil, nil, container.NewVScroll(list)), window)
+	box = newNote("Software to download", "Close", container.NewBorder(nil, note, nil, nil, container.NewVScroll(list)), d.window)
 	box.Resize(fyne.NewSize(680, 540))
 	box.Show()
 }
 
-func (d *desk) download(s software, window fyne.Window, added func([]library.Disk)) {
+/*
+download asks where to save some software and gets it. It can be there from
+another time, and used again.
+*/
+func (d *desk) download(s software, added func([]library.Disk)) {
 	if d.downloading != "" {
-		d.showError(errors.New(d.downloading+" is being downloaded. Wait for it, or cancel it"), window)
+		d.report(errors.New(d.downloading + " is being downloaded. Wait for it, or cancel it"))
 		return
 	}
+	d.pickFolder("Where to save "+s.Name, func(folder string) {
+		here := d.lib.Find(folder, s.Disks)
+		if here == nil {
+			d.downloadTo(folder, s, added)
+			return
+		}
+		question := newBox(short(s.Name)+" is there already", wrapped(
+			"Those in "+folder+" may have been written on since they were downloaded. Downloaded again, the new ones get other names."), d.window)
+		question.answers(
+			newButton("Cancel", question.Hide),
+			newButton("Download again", func() { question.Hide(); d.downloadTo(folder, s, added) }),
+			primary("Use what is there", func() { question.Hide(); added(here) }),
+		)
+		question.Resize(fyne.NewSize(500, 220))
+		question.Show()
+	})
+}
+
+func (d *desk) downloadTo(folder string, s software, added func([]library.Disk)) {
 	d.downloading = s.Name
 	d.downloads.Add(1)
 	var disks []library.Disk
-	d.busy("Downloading "+s.Name, library.SizeOf(s.DownloadKb)+", from "+s.from(), window,
+	d.busy("Downloading "+s.Name, library.SizeOf(s.DownloadKb)+", from "+s.from(),
 		func() float64 { return float64(bridge.DownloadedKb()) / float64(s.DownloadKb) }, bridge.CancelDownloads,
 		func() (err error) {
 			defer d.downloads.Done()
-			disks, err = d.lib.Download(s.Name)
+			disks, err = d.lib.Download(s.Name, folder)
 			return err
 		}, func() {
 			d.downloading = ""
