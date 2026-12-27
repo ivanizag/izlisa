@@ -83,7 +83,6 @@ func showKeys(window fyne.Window) {
 		{"Caps Lock", "Alpha Lock, which locks as on the Lisa"},
 		{"F1", "Turn off"},
 		{"F2", "Insert a diskette"},
-		{"F3", "All the Lisas and disks"},
 		{"F4", "Settings"},
 		{"F5", "Full speed, and back. The Lisa does not beep then"},
 		{"F8", "Type the text of the clipboard of the computer. Again, or Esc, stops it"},
@@ -95,7 +94,7 @@ func showKeys(window fyne.Window) {
 	} {
 		form.Append(key[0], wrapped(key[1]))
 	}
-	box := newNote("Keys, in the window of a Lisa", "Close", container.NewVScroll(form), window)
+	box := newNote("Keys, with a Lisa on", "Close", container.NewVScroll(form), window)
 	box.Resize(fyne.NewSize(560, 560))
 	box.Show()
 }

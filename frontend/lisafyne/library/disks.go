@@ -3,19 +3,19 @@ package library
 import (
 	"errors"
 	"fmt"
-	"io"
 	"math/big"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/ivanizag/izlisa"
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/claim"
 )
 
-// Disk is a disk image of the library, that the Lisas write to
+// Disk is a disk image, a file of the user that the Lisas write on
 type Disk struct {
 	File string
 	bridge.Disk
@@ -25,14 +25,16 @@ type Disk struct {
 type knownDisk struct {
 	modified time.Time
 	size     int64
-	disk     *bridge.Disk
+	disk     bridge.Disk
 }
 
-// ID is what it goes by in the setups, the name of its file
-func (d Disk) ID() string { return filepath.Base(d.File) }
+// NameOf is what a disk is called, by its file
+func NameOf(file string) string {
+	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
+}
 
 // Name is what it is called
-func (d Disk) Name() string { return strings.TrimSuffix(d.ID(), filepath.Ext(d.File)) }
+func (d Disk) Name() string { return NameOf(d.File) }
 
 // Size is what fits in it
 func (d Disk) Size() string { return SizeOf(d.SizeKb) }
@@ -49,40 +51,12 @@ func SizeOf(kb int) string {
 	return fmt.Sprintf("%v MB", (kb+512)/1024)
 }
 
-// Disks are all the disks, by their names. It can be called on any goroutine.
-func (l *Library) Disks() []Disk {
-	entries, _ := os.ReadDir(l.DisksFolder())
-	var disks []Disk
-	for _, entry := range entries {
-		if disk, ok := l.Disk(entry.Name()); ok {
-			disks = append(disks, disk)
-		}
-	}
-	slices.SortStableFunc(disks, func(a, b Disk) int { return naturalOrder(a.Name(), b.Name()) })
-	return disks
-}
-
-// Damaged are the files among the disks that can not be read as one
-func (l *Library) Damaged() []string {
-	entries, _ := os.ReadDir(l.DisksFolder())
-	var names []string
-	for _, entry := range entries {
-		if _, ok := l.Disk(entry.Name()); !ok && !entry.IsDir() && !strings.HasSuffix(entry.Name(), ".part") {
-			names = append(names, entry.Name())
-		}
-	}
-	return names
-}
-
-// Disk is one of the disks, by its ID, if it is there
-func (l *Library) Disk(id string) (Disk, bool) {
-	if id == "" {
-		return Disk{}, false
-	}
-	file := filepath.Join(l.DisksFolder(), id)
+// Disk looks at a disk image. It can be called on any goroutine, as the ones
+// below that make disks.
+func (l *Library) Disk(file string) (Disk, error) {
 	info, err := os.Stat(file)
-	if err != nil || info.IsDir() {
-		return Disk{}, false
+	if err != nil {
+		return Disk{}, err
 	}
 	l.knownMutex.Lock()
 	defer l.knownMutex.Unlock()
@@ -91,131 +65,101 @@ func (l *Library) Disk(id string) (Disk, bool) {
 		// It goes through all of the file
 		read, err := bridge.ReadDisk(file)
 		if err != nil {
-			read = nil
+			return Disk{}, fmt.Errorf("%v is damaged, or is not a disk of the Lisa", filepath.Base(file))
 		}
-		known = knownDisk{info.ModTime(), info.Size(), read}
+		known = knownDisk{info.ModTime(), info.Size(), *read}
 		l.known[file] = known
 	}
-	if known.disk == nil {
-		return Disk{}, false
-	}
-	return Disk{file, *known.disk}, true
+	return Disk{file, known.disk}, nil
 }
 
-func (l *Library) named(names string, err error) ([]Disk, error) {
+// IsArchive tells the files with disks in them, which have to be taken out
+func IsArchive(file string) bool {
+	extension := strings.ToLower(filepath.Ext(file))
+	return extension == ".zip" || extension == ".7z"
+}
+
+// Extract takes the disks out of an archive, into a folder
+func (l *Library) Extract(archive string, folder string) ([]Disk, error) {
+	return l.put(folder, func() (string, error) { return bridge.ImportDisks(archive, folder) })
+}
+
+// Download fetches software of the catalogue into a folder
+func (l *Library) Download(name string, folder string) ([]Disk, error) {
+	return l.put(folder, func() (string, error) { return bridge.DownloadSoftware(name, folder) })
+}
+
+func (l *Library) put(folder string, do func() (string, error)) ([]Disk, error) {
+	names, err := do()
 	var disks []Disk
 	for _, name := range strings.Split(names, "\n") {
-		if disk, ok := l.Disk(name); ok {
+		if name == "" {
+			continue
+		}
+		file := filepath.Join(folder, name)
+		// They are as any other file of the user
+		os.Chmod(file, 0o644)
+		if disk, err := l.Disk(file); err == nil {
 			disks = append(disks, disk)
 		}
 	}
 	return disks, err
 }
 
-// Import copies images in, unpacking the archives, and returns the ones added,
-// also when some fail. It can be called on any goroutine, as the ones below that
-// add disks.
-func (l *Library) Import(files []string) ([]Disk, error) {
-	var all []Disk
-	var errs []error
-	for _, file := range files {
-		disks, err := l.named(bridge.ImportDisks(file, l.DisksFolder()))
-		all = append(all, disks...)
-		if err != nil {
-			// Some say already which one it is
-			if name := filepath.Base(file); !strings.Contains(err.Error(), name) {
-				err = fmt.Errorf("%v: %w", name, err)
+// Find are some disks by their names, if all are in a folder
+func (l *Library) Find(folder string, names []string) []Disk {
+	entries, _ := os.ReadDir(folder)
+	var disks []Disk
+	for _, name := range names {
+		for _, entry := range entries {
+			if NameOf(entry.Name()) != name || entry.IsDir() {
+				continue
 			}
-			errs = append(errs, err)
+			if disk, err := l.Disk(filepath.Join(folder, entry.Name())); err == nil {
+				disks = append(disks, disk)
+				break
+			}
 		}
 	}
-	return all, errors.Join(errs...)
+	if len(disks) < len(names) {
+		return nil
+	}
+	return disks
 }
 
-// Create makes a blank disk, of 400K a diskette and of 5 or 10 MB a hard one
-func (l *Library) Create(name string, sizeKb int) (Disk, error) {
-	disks, err := l.named(bridge.CreateDisk(l.DisksFolder(), name, sizeKb))
+// Create makes a blank disk, of 400K a diskette and of 5 or 10 MB a hard one, in
+// place of the file there may be
+func (l *Library) Create(file string, sizeKb int) (Disk, error) {
+	if l.Uses(file) {
+		return Disk{}, errors.New("the Lisa has that disk, and it can not be replaced")
+	}
+	if l.IsTaken(file) {
+		return Disk{}, fmt.Errorf("%v %w", file, claim.ErrTaken)
+	}
+	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Disk{}, err
+	}
+	var err error
+	if sizeKb == 400 {
+		err = izlisa.CreateDiskette(file)
+	} else {
+		err = izlisa.CreateHardDisk(file, sizeKb/1024)
+	}
 	if err != nil {
 		return Disk{}, err
 	}
-	return disks[0], nil
+	return l.Disk(file)
 }
 
-// Download fetches software of the catalogue, on disks of the library
-func (l *Library) Download(name string) ([]Disk, error) {
-	return l.named(bridge.DownloadSoftware(name, l.DisksFolder()))
-}
-
-// Rename gives another name to a disk that is in no Lisa that is on, and tells
-// the ID it has then
-func (l *Library) Rename(disk Disk, name string) (string, error) {
-	if s, held := l.Holder(disk); held {
-		return disk.ID(), fmt.Errorf("%v is in %v", disk.Name(), s.Name)
-	}
-	renamed, err := bridge.RenameDisk(disk.File, name)
-	if err != nil {
-		return disk.ID(), err
-	}
-	return renamed, l.diskRenamed(disk.ID(), renamed)
-}
-
-// Delete deletes a disk that is in no Lisa that is on
-func (l *Library) Delete(disk Disk) error {
-	if s, held := l.Holder(disk); held {
-		return fmt.Errorf("%v is in %v", disk.Name(), s.Name)
-	}
-	if err := os.Remove(disk.File); err != nil {
-		return err
-	}
-	return l.diskRenamed(disk.ID(), "")
-}
-
-/*
-Copy copies a disk to a file. If a Lisa has it, it is stopped meanwhile with
-everything written back, so that the copy is all of a piece.
-*/
-func (l *Library) Copy(disk Disk, to string) error {
-	for _, on := range l.on {
-		if on.Machine != nil && on.Uses(disk.File) {
-			was := on.IsSuspended()
-			err := on.Suspend()
-			if !was {
-				defer on.Resume()
-			}
-			if err != nil {
-				return err
-			}
-		}
-	}
-	return copyFile(disk.File, to)
-}
-
-// CopyName is a file for a copy of a disk in the library
-func (l *Library) CopyName(disk Disk) string {
+// FreeFile is a name for a file in a folder that is not there
+func FreeFile(folder, name, extension string) string {
+	file := filepath.Join(folder, name+extension)
 	for i := 2; ; i++ {
-		file := filepath.Join(l.DisksFolder(), fmt.Sprintf("%v %v%v", disk.Name(), i, filepath.Ext(disk.File)))
-		if _, err := os.Stat(file); err != nil {
+		if _, err := os.Lstat(file); err != nil {
 			return file
 		}
+		file = filepath.Join(folder, fmt.Sprintf("%v %v%v", name, i, extension))
 	}
-}
-
-func copyFile(from string, to string) error {
-	if a, err := os.Stat(from); err == nil {
-		if b, err := os.Stat(to); err == nil && os.SameFile(a, b) {
-			return fmt.Errorf("%v is the disk itself", to)
-		}
-	}
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	data, err := io.ReadAll(in)
-	if err != nil {
-		return err
-	}
-	return writeWhole(to, data)
 }
 
 var digitsOrNot = regexp.MustCompile(`\d+|\D+`)

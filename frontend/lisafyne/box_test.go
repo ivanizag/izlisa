@@ -23,7 +23,7 @@ func TestKeysOfBoxes(t *testing.T) {
 	d := &desk{}
 	done := 0
 
-	d.confirm("", "", "Delete", w, func() { done++ })
+	d.confirmOn(w, "", "", "Delete", func() { done++ })
 	press(fyne.KeyReturn)
 	if boxOver(w.Canvas()) == nil || done != 0 {
 		t.Error("Return does what loses something")

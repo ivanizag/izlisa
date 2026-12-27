@@ -1,14 +1,15 @@
 # izlisa for the desktop
 
-An application for Linux, Windows and macOS with everything at hand: several
-Lisas, each with its settings and its disks, the software to download, menus and
-full screen. It is `izlisa-desktop` in the releases, `izlisa.app` on a Mac, beside `izlisa`, which is
-one Lisa in a window told everything on the command line.
+An application for Linux, Windows and macOS with everything at hand: your
+Lisas, each with its settings, the software to download, menus and full screen.
+It is `izlisa-desktop` in the releases, `izlisa.app` on a Mac, beside `izlisa`,
+which is one Lisa in a window told everything on the command line.
 
 ## Beginning
 
 *New Lisa* offers a **Blank Lisa**, which has no disks and opens its settings to
-choose everything, and three proposed configurations, which are turned on at once:
+choose everything, and three proposed configurations, which ask where to save
+their disks and are turned on at once:
 
 - **The Office System, ready to use**: a hard disk with it installed.
 - **Install the Office System**, from its diskettes, as in 1984.
@@ -19,29 +20,41 @@ mostly Bitsavers. Nothing of Apple comes with izlisa.
 
 ## The Lisas
 
-Each has a window of its own, and several can be on at once, as long as they do
-not share a disk.
+The window has the list of them. Turned on, a Lisa takes the window, and the
+list is back when it is off. For two at once open another window, with *File,
+New window*, which is izlisa run again.
 
-- **Closing its window** leaves the Lisa where it is, and so does quitting. It
-  goes on from there the next time. If its disks or its settings have changed
-  meanwhile, it asks whether to go on as it was or to start afresh.
 - **Turn off** presses its power switch, and the Office System saves the work
   first. **Pull the plug** stops it at once.
-- **It is saved about once a minute** while it is on, disks and all, when it is
-  not busy. If the computer or izlisa stop suddenly, it goes on from there.
+- **Closing the window** turns the Lisa off, and izlisa ends when it is.
+  Closing it again does not wait. The Macintosh XL does not save by itself, so
+  it asks first.
 
 What is changed in the settings of a Lisa that is on is used when it restarts,
 but for its name and its speed.
 
+## The disks
+
+They are files of yours, wherever you have them, and **the Lisa writes on them**:
+make a copy of the ones to keep as they are. A disk is written when it is
+ejected, when the Lisa is turned off, and about once a minute if it is not busy.
+
+- In the settings, each disk is chosen from a file, made blank or downloaded.
+  What is made or downloaded asks where to save it.
+- Those in a zip or a 7z are taken out of it first, to a folder you choose.
+- If a file is not where it was, the Lisa asks for it.
+- A disk is only of one Lisa at a time. With another izlisa using it, the simple
+  one too, it says so.
+- *File, Look inside a disk* shows its icons and its files.
+
 ## Keys
 
-In the window of a Lisa, Alt or Super is the Apple key and Control is Option.
+With a Lisa on, Alt or Super is the Apple key and Control is Option.
 
 | Key | |
 |---|---|
 | F1 | turn off |
 | F2 | insert a diskette. Dropping an image on the window does it too |
-| F3 | all the Lisas and disks |
 | F4 | settings |
 | F5 | full speed, and back. The Lisa does not beep then |
 | F8 | type the text of the clipboard of the computer; again, or Esc, stops it |
@@ -51,21 +64,19 @@ In the window of a Lisa, Alt or Super is the Apple key and Control is Option.
 | F12 | save a screenshot, in the folder of the pictures |
 | Pause | stop the Lisa, and go on |
 
-In the window with all of them, with Command in place of Control on a Mac:
-Control-N makes a Lisa, Control-O adds disk images, Control-Shift-N makes an
-empty disk, Control-D downloads software, Control-1 to 3 go to each page,
-Control-W closes the window and Control-Q quits.
+In the list, with Command in place of Control on a Mac: Control-N makes a Lisa,
+Control-Shift-N opens another window, Control-D downloads software, Control-O
+looks inside a disk, Control-P shows the printed pages and Control-Q quits.
 
 In a dialog Escape cancels, and Return does what the blue button says. Tab goes
 through the buttons: what loses something has no key of its own.
 
 ## The files
 
-They are in `~/.local/share/izlisa` on Linux, `%AppData%\izlisa` on Windows and
-`~/Library/Application Support/izlisa` on macOS. *File, Open the folder of the
-disks* shows them. `izlisa-desktop -folder other` uses another one. The disks are copies:
-the images added are never written to. *Export a copy* takes one out, with what
-the Lisa saved on it.
+The settings of the Lisas, their parameter memories, the boot ROMs and the printed
+pages are in `~/.local/share/izlisa` on Linux, `%AppData%\izlisa` on Windows and
+`~/Library/Application Support/izlisa` on macOS. `izlisa-desktop -folder other`
+uses another folder. The disks are where you put them.
 
 On Linux the dialogs to choose files are the ones of the system if `zenity` is
 installed, and plainer ones if not. On a Wayland desktop with XWayland the
@@ -84,10 +95,11 @@ go test ./...
 go generate .    # licences.json, when the libraries change
 ```
 
-- `library` has the Lisas and the disks and what can be done with them, with no
+- `library` has the Lisas, the disks and what can be done with them, with no
   windows.
-- The rest is the windows: `home.go` the one with everything, `lisa.go` and
-  `screen.go` that of a Lisa, `settings.go`, and `dialogs.go`, with their keys in
-  `box.go`.
+- The rest is the window: `list.go` the Lisas, `lisa.go` and `screen.go` the one
+  that is on, `settings.go`, `look.go` the contents of a disk, `pages.go` what is
+  printed, and `dialogs.go`, with their keys in `box.go`.
+- [`frontend/shared/claim`](../shared/claim) keeps a disk to one izlisa.
 - [`frontend/shared/bridge`](../shared/bridge) runs the machine and has the software to
   download, for this and for the [application for Android](../android/README.md).

@@ -1,6 +1,8 @@
 /*
-Izlisa-desktop is izlisa as an application of the desktop: it keeps the Lisas of
-the user and their disks, and each one that is on has a window with its menus.
+Izlisa-desktop is izlisa as an application of the desktop: a window with the
+Lisas of the user, and in its place the one that is on, with its menus. Their
+disks are files of the user, used where they are. For two Lisas at once the
+program is run twice.
 
 The simple frontend, lisaebiten, does what it is told on the command line. This
 one is told nothing, and shares with the application for Android what it does,
@@ -10,13 +12,14 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -24,7 +27,9 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
+	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/ivanizag/izlisa/frontend/lisafyne/library"
 	"github.com/ivanizag/izlisa/frontend/shared/bridge"
@@ -40,7 +45,7 @@ const (
 
 func main() {
 	preferX11()
-	folder := flag.String("folder", defaultFolder(), "the folder with the Lisas and their disks")
+	folder := flag.String("folder", defaultFolder(), "the folder with the settings of the Lisas")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
@@ -67,17 +72,22 @@ func main() {
 		fmt.Fprintln(os.Stderr, "There is no sound:", err)
 	}
 	running, end := context.WithCancel(context.Background())
-	d := &desk{app: a, running: running, lib: lib, lisas: map[string]*lisaWindow{}, settings: map[string]*settingsWindow{}}
+	d := &desk{app: a, running: running, lib: lib}
 
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	go func() {
+		// As closing the window. The second one does not wait, nor ask.
 		<-signals
-		fyne.Do(d.quit)
+		fyne.Do(d.unlessEnded(d.quit))
+		<-signals
+		fyne.Do(d.unlessEnded(d.end))
 	}()
 	go d.watchPages()
+	// Another izlisa may have made a Lisa, or turned one off
+	a.Lifecycle().SetOnEnteredForeground(func() { fyne.Do(d.unlessEnded(d.changed)) })
 
-	d.showHome()
+	d.openWindow()
 	a.Run()
 
 	d.ending.Lock()
@@ -90,7 +100,7 @@ func main() {
 	if d.temporary != "" {
 		os.RemoveAll(d.temporary)
 	}
-	// However it ends, no Lisa is left half written
+	// However it ends, no disk is left half written
 	bridge.CancelDownloads()
 	if err := lib.Finish(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
@@ -126,12 +136,7 @@ func preferX11() {
 func showFatal(a fyne.App, folder string, err error) {
 	fmt.Fprintln(os.Stderr, "Error:", err)
 	w := a.NewWindow("izlisa")
-	text := err.Error()
-	if errors.Is(err, library.ErrInUse) {
-		text = "izlisa is open already."
-	} else {
-		text += "\n\nIts folder is " + folder
-	}
+	text := err.Error() + "\n\nIts folder is " + folder
 	w.SetContent(container.NewBorder(nil, container.NewCenter(newButton("Close", w.Close)), nil, nil, wrapped(text)))
 	w.Resize(fyne.NewSize(460, 180))
 	w.CenterOnScreen()
@@ -171,27 +176,31 @@ func isFolder(name string) bool {
 	return err == nil && info.IsDir()
 }
 
-// desk is the application: the window with everything, and one for each Lisa
+// desk is the application: a window with the Lisas, or with the one that is on
 type desk struct {
-	app      fyne.App
-	lib      *library.Library
-	home     *homeWindow
-	lisas    map[string]*lisaWindow
-	settings map[string]*settingsWindow
+	app    fyne.App
+	lib    *library.Library
+	window fyne.Window
+	list   *lisaList
+	// lisa is the one that is on, or nil
+	lisa  *lisaView
+	pages *pagesWindow
 
 	// downloading is what is being downloaded, one at a time, or nothing
 	downloading string
 	downloads   sync.WaitGroup
+	// giveUp asks whether to quit in the middle of it
+	giveUp *box
 
 	// running is over when the application ends, and picking is that a dialog of
 	// the system is open
 	running context.Context
 	picking bool
 	pickers sync.WaitGroup
-	// used is the last window that something was done on
-	used fyne.Window
 	// temporary is the folder of what is made only to be seen
 	temporary string
+	// sizeBefore is that of the window before the full screen
+	sizeBefore fyne.Size
 
 	// ended is that there are no windows any more. Fyne calls then what it is
 	// given on any goroutine, and ending is held while something is being done.
@@ -199,211 +208,219 @@ type desk struct {
 	ended  bool
 }
 
+func (d *desk) openWindow() {
+	d.window = d.app.NewWindow("izlisa")
+	d.window.SetPadded(false)
+	d.window.SetCloseIntercept(d.quit)
+	d.window.SetOnDropped(func(_ fyne.Position, files []fyne.URI) {
+		if dropped := paths(files); len(dropped) > 0 && boxOver(d.window.Canvas()) == nil {
+			if d.lisa != nil {
+				d.lisa.dropped(dropped[0])
+			} else {
+				d.useFile(dropped[0], d.newLisaWith)
+			}
+		}
+	})
+	// A dialog has the keys, but these are of the window
+	d.window.Canvas().(desktop.Canvas).SetOnKeyDown(func(e *fyne.KeyEvent) {
+		if w := d.lisa; w != nil && w.m != nil && (e.Name == fyne.KeyF9 || e.Name == fyne.KeyF11 || e.Name == fyne.KeyF12) {
+			w.command(e, "")
+		}
+	})
+	d.list = newLisaList(d)
+	d.showList()
+	d.window.Resize(d.fitting(fyne.NewSize(1080, 860)))
+	d.window.CenterOnScreen()
+	d.window.Show()
+}
+
+// showList has the window show the Lisas, with none on
+func (d *desk) showList() {
+	d.window.SetTitle("izlisa")
+	d.window.SetMainMenu(d.list.menu)
+	d.window.SetContent(d.list.content)
+	d.changed()
+}
+
 // changed has the windows show what there is by now
 func (d *desk) changed() {
-	if d.home != nil {
-		d.home.refresh()
-	}
-	for _, s := range d.settings {
-		s.refresh()
-	}
-	for _, w := range d.lisas {
-		w.takeSettings()
-	}
-}
-
-func (d *desk) showHome() fyne.Window {
-	if d.home == nil {
-		d.home = newHomeWindow(d)
-		d.home.window.Show()
+	if d.lisa != nil {
+		d.lisa.takeSettings()
 	} else {
-		d.home.window.RequestFocus()
+		d.list.refresh()
 	}
-	return d.home.window
+	if d.pages != nil {
+		d.pages.refresh()
+	}
 }
 
-func (d *desk) showSettings(id string) {
-	if open := d.settings[id]; open != nil {
-		open.window.RequestFocus()
-		return
+// titleBar is about what the system puts around a window
+const titleBar = 40
+
+// fitting is a size, or less if the monitor has no room for it
+func (d *desk) fitting(size fyne.Size) fyne.Size {
+	monitor := glfw.GetPrimaryMonitor()
+	if monitor == nil {
+		return size
 	}
-	if setup, there := d.lib.Setup(id); there {
-		d.settings[id] = newSettingsWindow(d, setup)
-		d.settings[id].window.Show()
+	_, _, width, height := monitor.GetWorkarea()
+	scale := d.window.Canvas().Scale()
+	if runtime.GOOS == "darwin" || scale <= 0 {
+		// It is measured in points there
+		scale = 1
 	}
+	if width <= 0 || height <= 0 {
+		return size
+	}
+	return size.Min(fyne.NewSize(float32(width)/scale, float32(height)/scale-titleBar))
+}
+
+// fileMenu is the menu of what is not of the Lisa that is on. Its keys are only
+// for the list: with a Lisa on, Control is a key of the Lisa.
+func (d *desk) fileMenu(isList bool) *fyne.Menu {
+	at := func() fyne.Window { return d.window }
+	control := func(name fyne.KeyName, more fyne.KeyModifier) fyne.Shortcut {
+		if !isList {
+			return nil
+		}
+		return key(name, fyne.KeyModifierShortcutDefault|more)
+	}
+	create := item("New Lisa…", control(fyne.KeyN, 0), unlessAsking(at, d.newLisa))
+	create.Disabled = !isList
+	quit := item("Quit", control(fyne.KeyQ, 0), d.quit)
+	quit.IsQuit = true
+	return fyne.NewMenu("File",
+		create,
+		item("New window", control(fyne.KeyN, fyne.KeyModifierShift), d.newWindow),
+		fyne.NewMenuItemSeparator(),
+		fyne.NewMenuItem("New blank disk…", unlessAsking(at, func() {
+			d.newDisk(nil, func(disk library.Disk) { d.tellSaved(disk.Name()+" is ready", disk.File) })
+		})),
+		item("Download software…", control(fyne.KeyD, 0), unlessAsking(at, func() {
+			d.chooseSoftware(nil, nil, func(disks []library.Disk) {
+				d.tellSaved(count(len(disks), "disk", "disks")+" downloaded", filepath.Dir(disks[0].File))
+			})
+		})),
+		item("Look inside a disk…", control(fyne.KeyO, 0), unlessAsking(at, d.lookInside)),
+		fyne.NewMenuItemSeparator(),
+		item("Printed pages…", control(fyne.KeyP, 0), d.showPages),
+		fyne.NewMenuItemSeparator(),
+		quit,
+	)
+}
+
+// newWindow runs izlisa again, for another Lisa at the same time
+func (d *desk) newWindow() {
+	program, err := os.Executable()
+	if err == nil {
+		another := exec.Command(program, "-folder", d.lib.Folder())
+		if err = another.Start(); err == nil {
+			go another.Wait()
+		}
+	}
+	d.report(err)
+}
+
+func (d *desk) tellSaved(title, file string) {
+	folder := file
+	if !isFolder(file) {
+		folder = filepath.Dir(file)
+	}
+	box := newBox(title, wrapped("In "+file), d.window)
+	box.answers(newButton("Open the folder", func() { box.Hide(); d.openFile(folder) }), primary("Close", func() { box.Hide() }))
+	box.Resize(fyne.NewSize(480, 180))
+	box.Show()
 }
 
 /*
-open goes to a Lisa, and turns it on if it is not. Of two that share a disk only
-one can be on: the other has to be turned off first, or its plug pulled.
+turnOn turns on a Lisa. Its disks have to be where they were, and are asked for
+if they are not.
 */
-func (d *desk) open(setup library.Setup, from fyne.Window) {
-	d.used = from
-	if open := d.lisas[setup.ID]; open != nil {
-		open.window.RequestFocus()
+func (d *desk) turnOn(setup library.Setup) {
+	if d.lisa != nil {
 		return
 	}
-	if other, shares := d.lib.SharesDisk(setup); shares {
-		d.askAboutShared(setup, other, from)
+	if missing := d.lib.Missing(setup); len(missing) > 0 {
+		d.askForMissing(setup, missing[0])
 		return
 	}
-	if d.lib.StartsAfresh(setup) {
-		d.askAboutAfresh(setup, from)
-		return
-	}
-	if disk := d.unfit(setup); disk != "" && !d.lib.IsAsleep(setup) {
+	if disk := d.unfit(setup); disk != "" {
 		question := newBox("Turn on "+short(setup.Name)+"?", wrapped(disk+" is for the Macintosh XL, and this is a "+
-			library.ModelName(setup.Model)+": it may not start, or not draw as it should."), from)
+			library.ModelName(setup.Model)+": it may not start, or not draw as it should."), d.window)
 		question.answers(newButton("Cancel", question.Hide), newButton("Settings…", func() {
 			question.Hide()
-			d.showSettings(setup.ID)
-		}), primary("Turn it on", func() { question.Hide(); d.turnOn(setup) }))
+			d.showSettings(setup, false)
+		}), primary("Turn it on", func() { question.Hide(); d.start(setup) }))
 		question.Resize(fyne.NewSize(460, 180))
 		question.Show()
 		return
 	}
-	d.turnOn(setup)
+	d.start(setup)
 }
 
-// unfit is a disk of a Lisa that is for another model, or nothing
-func (d *desk) unfit(setup library.Setup) string {
-	for _, id := range append([]string{setup.Diskette, setup.NextDiskette}, setup.HardDisks...) {
-		if disk, there := d.lib.Disk(id); there && !disk.Fits(setup) {
-			return disk.Name()
-		}
+func (d *desk) start(setup library.Setup) {
+	run, err := d.lib.Start(setup)
+	if err != nil {
+		d.changed()
+		d.report(err)
+		return
 	}
-	return ""
+	d.lisa = newLisaView(d, setup)
+	d.lisa.start(run)
 }
 
-func (d *desk) turnOn(setup library.Setup) {
-	w := newLisaWindow(d, setup)
-	d.lisas[setup.ID] = w
-	w.window.Show()
-	w.start()
-}
-
-// askAboutAfresh is for a Lisa that was left where it was and has other settings
-// now: it goes on only as the machine it was
-func (d *desk) askAboutAfresh(setup library.Setup, from fyne.Window) {
-	question := newBox("The settings have changed", wrapped(
-		setup.Name+" was left where it was, and can go on only with the settings and the disks it had. "+
-			"With the new ones it starts afresh, as after pulling the plug: what was not saved is lost."), from)
+func (d *desk) askForMissing(setup library.Setup, missing string) {
+	question := newBox("A disk of "+short(setup.Name)+" is missing", wrapped(
+		library.NameOf(missing)+" is not where it was:\n\n"+missing), d.window)
 	question.answers(
 		newButton("Cancel", question.Hide),
-		danger("Start afresh", func() { question.Hide(); d.turnOn(setup) }),
-		primary("Go on as it was", func() {
+		newButton("Settings…", func() { question.Hide(); d.showSettings(setup, false) }),
+		primary("Find it…", func() {
 			question.Hide()
-			if d.report(d.lib.Put(setup.AsLeft()), from) {
-				d.changed()
-				if setup, there := d.lib.Setup(setup.ID); there {
-					d.open(setup, from)
+			d.findDisk(missing, setup, func(found library.Disk) {
+				setup = setup.Replaced(missing, found.File)
+				if d.report(d.lib.Put(setup)) {
+					d.changed()
+					d.turnOn(setup)
 				}
-			}
+			})
 		}),
 	)
 	question.Resize(fyne.NewSize(520, 220))
 	question.Show()
 }
 
-func (d *desk) askAboutShared(setup, other library.Setup, from fyne.Window) {
-	state := " is on"
-	isOn := d.lib.On(other.ID) != nil
-	if !isOn {
-		state = " is where you left it"
+// unfit is a disk of a Lisa that is for another model, or nothing
+func (d *desk) unfit(setup library.Setup) string {
+	for _, file := range append([]string{setup.Diskette, setup.NextDiskette}, setup.HardDisks...) {
+		if disk, err := d.lib.Disk(file); err == nil && !disk.Fits(setup) {
+			return disk.Name()
+		}
 	}
-	question := newBox(short(setup.Name)+" shares a disk with "+short(other.Name),
-		wrapped(other.Name+state+", and only one of them can have the disk. Go to it to turn it off as it should be. "+
-			"If you pull its plug, what was not saved is lost."), from)
-	buttons := []*button{newButton("Cancel", question.Hide)}
-	if !isOn {
-		buttons = append(buttons, danger("Pull its plug…", func() {
-			question.Hide()
-			d.askToPull(other, from, func() { d.open(setup, from) })
-		}))
-	}
-	question.answers(append(buttons, primary("Go to "+short(other.Name), func() {
-		question.Hide()
-		d.open(other, from)
-	}))...)
-	question.Show()
-}
-
-// askToPull pulls the plug of a Lisa that was left where it was, if it is meant
-func (d *desk) askToPull(setup library.Setup, window fyne.Window, done func()) {
-	d.confirm("Pull the plug of "+short(setup.Name)+"?",
-		"It starts afresh the next time, and what was not saved is lost. To turn it off as it should be, go on with it first.",
-		"Pull the plug", window, func() {
-			ok := d.report(d.lib.ForgetState(setup), window)
-			d.changed()
-			if ok {
-				done()
-			}
-		})
-}
-
-func (d *desk) lisaClosed(w *lisaWindow) {
-	delete(d.lisas, w.setup.ID)
-	// There is always a window to go on from
-	if len(d.lisas) == 0 {
-		d.showHome()
-	}
+	return ""
 }
 
 func (d *desk) showsKeyboard() bool {
 	return d.app.Preferences().Bool("keyboard")
 }
 
-func (d *desk) showKeyboard(show bool) {
-	d.app.Preferences().SetBool("keyboard", show)
-	for _, w := range d.lisas {
-		w.letGo()
-		w.check(w.keyboardItem, show)
-		w.arrange()
-	}
-}
-
-func (d *desk) quitItem() *fyne.MenuItem {
-	quit := fyne.NewMenuItem("Quit", d.quit)
-	quit.IsQuit = true
-	return quit
-}
-
 /*
-quit leaves each Lisa where it is. One that can not be left keeps it open, and
-the ones that are switching off or on their way are left to Finish.
+quit ends the application. A Lisa that is on is turned off first, for the system
+to save its work: to be told again is not to wait for it.
 */
 func (d *desk) quit() {
 	if d.downloading != "" {
-		at := d.showHome()
-		d.confirm("Quit izlisa?", d.downloading+" is being downloaded. It will have to be downloaded again from the beginning.", "Quit", at, func() {
+		if d.giveUp != nil && slices.Contains(boxes, d.giveUp) {
+			return
+		}
+		d.giveUp = d.confirm("Quit izlisa?", d.downloading+" is being downloaded. It will have to be downloaded again from the beginning.", "Quit", func() {
 			d.downloading = ""
 			d.quit()
 		})
 		return
 	}
-	var left []*lisaWindow
-	for _, w := range d.lisas {
-		var err error
-		if w.stuck {
-			err = fmt.Errorf("the disks of %v could not be written", w.setup.Name)
-		} else if w.m == nil || w.m.IsShuttingDown() {
-			continue
-		} else {
-			err = w.putAside()
-		}
-		if err != nil {
-			// There is nothing in the windows of the others any more
-			for _, w := range left {
-				w.close()
-			}
-			w.window.RequestFocus()
-			d.showError(err, w.window)
-			return
-		}
-		left = append(left, w)
-	}
-	for _, w := range left {
-		w.gone = true
+	if d.lisa != nil && !d.lisa.quit() {
+		return
 	}
 	d.end()
 }
@@ -430,10 +447,12 @@ func (d *desk) watchPages() {
 			if pages == 0 {
 				return
 			}
-			for _, w := range d.lisas {
-				w.bar.say("The printer has finished " + count(pages, "page", "pages") + ": F3 and Printed pages")
+			if d.lisa != nil {
+				d.lisa.bar.say("The printer has finished " + count(pages, "page", "pages") + ": see File, Printed pages")
 			}
-			d.changed()
+			if d.pages != nil {
+				d.pages.refresh()
+			}
 		}))
 	}
 }
