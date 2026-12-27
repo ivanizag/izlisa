@@ -513,3 +513,29 @@ func TestFullSpeedHandled(t *testing.T) {
 	m.Button(false)
 	wait(t, "the full speed again", 5, hurries)
 }
+
+// The power switch pressed while the Lisa starts, when nobody listens to it yet:
+// in the boot ROM, and as the system loads
+func TestShutDownWhileStarting(t *testing.T) {
+	folder := t.TempDir()
+	must(t, SetUp(folder, "Europe/Madrid"))
+	t.Chdir(folder)
+	cached(t, folder, izlisa.DefaultRomFile)
+	for _, frames := range []int{100, 1700} {
+		s := NewSetup()
+		s.HardDisks = cached(t, folder, "profile-office.dc42")
+		m, err := s.Start()
+		must(t, err)
+		m.do(func() {
+			for range frames {
+				m.frame()
+			}
+		})
+		m.ShutDown()
+		wait(t, "it to switch off", 60, m.SwitchedOff)
+		if !m.lisa.IsPoweredOff() {
+			t.Errorf("told after %v frames, it had to be cut off", frames)
+		}
+		must(t, m.Stop())
+	}
+}

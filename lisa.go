@@ -467,6 +467,15 @@ func (l *Lisa) Reset() {
 	l.reset()
 }
 
+/*
+PowerKeyEvery is after how many frames to press the power switch again while the
+Lisa is not off. Nobody may be listening the first time: while the system loads
+it is lost, and to the boot ROM it is any other key, that opens its Startup From
+menu. MacWorks takes 235 frames to switch off, and another press meanwhile has it
+begin again.
+*/
+const PowerKeyEvery = 300
+
 // PowerKey presses the soft power switch
 func (l *Lisa) PowerKey() {
 	l.cops.powerKey()

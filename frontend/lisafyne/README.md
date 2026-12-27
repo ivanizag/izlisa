@@ -32,8 +32,8 @@ New window*, which is izlisa run again.
 
 The bar over the screen has what is used most, each with its name while the
 mouse is on it. The light by the diskette is green when the drive is in use, and
-there is a red one for each hard disk, with its name too. In full screen only the lights are left, on a
-corner.
+there is a red one for each hard disk, with its name too. In full screen only
+the lights are left, on a corner, and Esc leaves it.
 
 What is changed in the settings of a Lisa that is on is used when it restarts,
 but for its name and its speed.
@@ -66,7 +66,8 @@ With a Lisa on, Alt or Super is the Apple key and Control is Option.
 | F8 | type the text of the clipboard of the computer; again, or Esc, stops it |
 | Shift F8 | copy from the Clipboard of the Lisa: after Copy, click on its desktop first |
 | F9 | the keyboard of the Lisa, to click on |
-| F11 | full screen, and back |
+| F11 | full screen, and back. On a Mac, Control-Command-F, as F11 is of the system |
+| Esc | leave the full screen |
 | F12 | save a screenshot, in the folder of the pictures |
 | Pause | stop the Lisa, and go on |
 

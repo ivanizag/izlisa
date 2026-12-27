@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -114,6 +115,14 @@ func key(name fyne.KeyName, modifier fyne.KeyModifier) fyne.Shortcut {
 	return &desktop.CustomShortcut{KeyName: name, Modifier: modifier}
 }
 
+// fullScreenKey is F11, but on a Mac, where the system keeps it for itself
+var fullScreenKey, fullScreenKeyName = func() (fyne.Shortcut, string) {
+	if runtime.GOOS == "darwin" {
+		return key(fyne.KeyF, fyne.KeyModifierControl|fyne.KeyModifierSuper), "Control-Command-F"
+	}
+	return key(fyne.KeyF11, 0), "F11"
+}()
+
 func item(label string, shortcut fyne.Shortcut, action func()) *fyne.MenuItem {
 	is := fyne.NewMenuItem(label, action)
 	is.Shortcut = shortcut
@@ -127,7 +136,7 @@ func (w *lisaView) makeMenu() {
 	w.speedItem = item("Full speed", key(fyne.KeyF5, 0), w.toggleSpeed)
 	w.pauseItem = fyne.NewMenuItem("Pause", w.togglePause)
 	w.pasteItem = item("Paste as typing", key(fyne.KeyF8, 0), w.paste)
-	w.fullItem = item("Full screen", key(fyne.KeyF11, 0), w.toggleFullScreen)
+	w.fullItem = item("Full screen", fullScreenKey, w.toggleFullScreen)
 	w.keyboardItem = item("Keyboard of the Lisa", key(fyne.KeyF9, 0), w.toggleKeyboard)
 	w.keyboardItem.Checked = w.d.showsKeyboard()
 	w.speedItem.Checked = w.fullSpeed
@@ -578,7 +587,7 @@ func (w *lisaView) toggleFullScreen() {
 		w.window.SetFullScreen(true)
 		w.window.SetMainMenu(nil)
 		w.arrange()
-		w.bar.say("F11 leaves the full screen")
+		w.bar.say("Esc leaves the full screen")
 	} else {
 		w.window.SetMainMenu(w.menu)
 		w.arrangeAs(false)
@@ -777,8 +786,13 @@ func (w *lisaView) command(e *fyne.KeyEvent, name string) bool {
 		w.toggleFullScreen()
 	case e.Name == fyne.KeyF12:
 		w.saveScreenshot()
-	case e.Name == fyne.KeyEscape:
+	case e.Name == fyne.KeyEscape && w.m.PasteLeft() > 0:
 		w.m.StopPaste()
+	case e.Name == fyne.KeyEscape:
+		// The Lisa has no such key
+		if w.window.FullScreen() {
+			w.toggleFullScreen()
+		}
 	default:
 		return false
 	}

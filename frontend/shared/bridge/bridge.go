@@ -119,6 +119,8 @@ type Machine struct {
 	// first seen to be off
 	shutDownAt time.Time
 	offAt      time.Time
+	// pressedFor is how many frames ago the power switch was last pressed
+	pressedFor int
 
 	// stateFile is where the state is left when it is suspended, to go on in
 	// another run of the application; wentOn, whether this one did, and
@@ -235,6 +237,12 @@ func (m *Machine) frame() {
 		m.paste.Frame()
 	}
 	m.lisa.RunFrames(1)
+	if !m.shutDownAt.IsZero() && !m.lisa.IsPoweredOff() {
+		m.pressedFor++
+		if m.pressedFor >= izlisa.PowerKeyEvery {
+			m.pressPower()
+		}
+	}
 }
 
 // hurries tells if it goes as fast as it can: when it is asked to, and while
@@ -445,17 +453,22 @@ func (m *Machine) StartNote() string {
 	return m.startNote
 }
 
-// ShutDown presses the power switch: the system saves its work and switches
-// off, which SwitchedOff tells
+// ShutDown presses the power switch, for as many times as it takes for the
+// system to be there: it saves its work and switches off, which SwitchedOff tells
 func (m *Machine) ShutDown() {
 	m.do(func() {
 		m.paste.Stop()
 		m.saved = false
 		if m.shutDownAt.IsZero() {
 			m.shutDownAt = time.Now()
-			m.lisa.PowerKey()
+			m.pressPower()
 		}
 	})
+}
+
+func (m *Machine) pressPower() {
+	m.pressedFor = 0
+	m.lisa.PowerKey()
 }
 
 /*

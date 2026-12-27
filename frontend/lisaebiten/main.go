@@ -75,6 +75,9 @@ type game struct {
 	// window was closed and the power switch pressed for it
 	offAt     time.Time
 	closingAt time.Time
+	// pressedFor is how many frames ago the power switch was last pressed to
+	// close
+	pressedFor int
 	// signals are Control-C on the terminal, which is as closing the window
 	signals chan os.Signal
 
@@ -139,6 +142,12 @@ func (g *game) runFrame() {
 	g.paste.frame()
 	g.l.RunFrames(1)
 	g.frames++
+	if !g.closingAt.IsZero() && !g.l.IsPoweredOff() {
+		if g.pressedFor++; g.pressedFor >= izlisa.PowerKeyEvery {
+			g.pressedFor = 0
+			g.l.PowerKey()
+		}
+	}
 }
 
 /*

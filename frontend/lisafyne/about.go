@@ -88,7 +88,7 @@ func showKeys(window fyne.Window) {
 		{"F8", "Type the text of the clipboard of the computer. Again, or Esc, stops it"},
 		{"Shift F8", "Copy from the Clipboard of the Lisa. After Copy on the Lisa, click on its desktop first"},
 		{"F9", "The keyboard of the Lisa"},
-		{"F11", "Full screen, and back"},
+		{fullScreenKeyName, "Full screen. Esc leaves it"},
 		{"F12", "Save a screenshot"},
 		{"Pause", "Stop the Lisa, and go on"},
 	} {

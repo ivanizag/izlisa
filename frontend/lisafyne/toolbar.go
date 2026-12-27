@@ -112,7 +112,7 @@ func newToolbar(w *lisaView) *toolbar {
 		add(theme.MediaFastForwardIcon(), "Full speed (F5)", w.toggleSpeed, func() bool { return w.fullSpeed }),
 		gap(),
 		add(icon("keyboard"), "Keyboard of the Lisa (F9)", w.toggleKeyboard, w.d.showsKeyboard),
-		add(theme.ViewFullScreenIcon(), "Full screen (F11)", w.toggleFullScreen, nil),
+		add(theme.ViewFullScreenIcon(), "Full screen ("+fullScreenKeyName+")", w.toggleFullScreen, nil),
 	)
 	right := container.NewHBox(
 		add(theme.SettingsIcon(), "Settings (F4)", unlessAsking(at, w.showSettings), nil),
