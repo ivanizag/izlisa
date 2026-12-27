@@ -165,6 +165,15 @@ fun LinearLayout.note(text: String) = addView(TextView(context).apply {
     setPadding(dp(4), dp(10), dp(4), 0)
 })
 
+/** What there is to say of a page with nothing in it yet. */
+fun LinearLayout.message(text: String) = addView(TextView(context).apply {
+    this.text = text
+    textSize = 16f
+    gravity = Gravity.CENTER
+    setTextColor(context.getColor(R.color.text))
+    setPadding(dp(4), dp(56), dp(4), dp(8))
+})
+
 fun LinearLayout.card(topMargin: Int = 0, fill: LinearLayout.() -> Unit) = addView(
     LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL

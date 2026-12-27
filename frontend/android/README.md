@@ -15,18 +15,19 @@ uninstalling it deletes them, so export before the disks you want to keep.
 
 ## The Lisas
 
-The application opens on the list of your Lisas. With no hard disk yet, it
-offers three ways to begin:
+The application opens on the list of your Lisas. *New Lisa* adds one:
 
-- *The Office System, ready to use* downloads a hard disk with it installed,
-  and turns on a Lisa 2/5 with it.
-- *Install the Office System* downloads its diskettes and turns on a Lisa with
-  a blank hard disk and the first of them, to
-  [install it](../../doc/activities/installing.md) as its owner did in 1984.
-- *A Macintosh XL with MacWorks* downloads its two diskettes and starts up to the
-  Finder. It stays there until you have a Macintosh XL.
+- *Blank Lisa* has no disks, and opens its settings to choose everything.
+- The *proposed configurations* are turned on at once:
+  - *The Office System, ready to use* downloads a hard disk with it installed,
+    for a Lisa 2/5.
+  - *Install the Office System* downloads its diskettes, for a Lisa 2/5 with
+    a blank hard disk and the first of them, to
+    [install it](../../doc/activities/installing.md) as its owner did in 1984.
+  - *A Macintosh XL with MacWorks* downloads its two diskettes and starts up to
+    the Finder.
 
-*New Lisa* adds more. **Tap one to turn it on**; the button at its right opens
+**Tap a Lisa to turn it on**; the button at its right opens
 its settings. They are to the application what the
 [command line options](../../doc/options.md) are on a computer, and each Lisa
 keeps its own:
