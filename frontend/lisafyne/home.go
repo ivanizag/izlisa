@@ -115,43 +115,25 @@ func (h *homeWindow) refresh() {
 // The Lisas
 
 func (h *homeWindow) refreshLisas() {
-	rows := []fyne.CanvasObject{}
 	setups := h.d.lib.Setups()
-	hasMac := slices.ContainsFunc(setups, library.Setup.IsMac)
-	disks := h.d.lib.Disks()
-	isNew := !slices.ContainsFunc(disks, func(d library.Disk) bool { return !d.IsDiskette })
-	if isNew {
-		rows = append(rows, heading("To begin with"),
-			h.beginning("The Office System, ready to use",
-				"Downloads a hard disk of 10 MB with it installed, and turns on a Lisa with it.", h.beginReady),
-			h.beginning("Install the Office System",
-				"As its owner did in 1984: downloads "+library.SizeOf(softwareNamed(bridge.OfficeDiskettes).DownloadKb)+" with its diskettes, and turns on a Lisa with a blank hard disk and the first one.", h.beginInstalling))
+	if len(setups) == 0 {
+		create := newIconButton("New Lisa…", theme.ContentAddIcon(), func() { h.newLisa(nil) })
+		create.Importance = widget.HighImportance
+		h.lisas.Objects = []fyne.CanvasObject{spacer(),
+			container.NewCenter(widget.NewLabel("There are no Lisas yet.")), container.NewCenter(create), spacer()}
+		h.lisas.Refresh()
+		return
 	}
-	if !hasMac && isNew {
-		rows = append(rows, h.beginningMac())
-	}
+	rows := []fyne.CanvasObject{}
 	for _, setup := range setups {
 		rows = append(rows, h.lisaRow(setup))
 	}
 	rows = append(rows, container.NewHBox(newIconButton("New Lisa…", theme.ContentAddIcon(), func() { h.newLisa(nil) })))
-	if !hasMac && !isNew {
-		rows = append(rows, h.beginningMac())
-	}
 	if slices.ContainsFunc(setups, func(s library.Setup) bool { return !bridge.HasROM(s.Model) }) {
 		rows = append(rows, small("The first time a Lisa is turned on, its boot ROM is downloaded from Bitsavers."))
 	}
 	h.lisas.Objects = rows
 	h.lisas.Refresh()
-}
-
-func (h *homeWindow) beginning(title, about string, begin func()) fyne.CanvasObject {
-	return widget.NewCard("", "", container.NewBorder(nil, nil, widget.NewIcon(theme.DownloadIcon()),
-		container.NewCenter(primary("Begin", begin)), container.NewVBox(heading(title), small(about))))
-}
-
-func (h *homeWindow) beginningMac() fyne.CanvasObject {
-	return h.beginning("A Macintosh XL with MacWorks",
-		"Downloads its two diskettes, "+library.SizeOf(softwareNamed(bridge.MacWorks).DownloadKb)+", and turns on a Lisa made into a Macintosh, up to the Finder.", h.beginMac)
 }
 
 func memoryOf(ramKb int) string {
@@ -242,23 +224,59 @@ func (d *desk) askToDeleteLisa(setup library.Setup, window fyne.Window) {
 	})
 }
 
-// newLisa asks for the model, and shows the settings of a new one with a disk in
-// it if there is one
+// newLisa offers a blank Lisa, and some that are ready to turn on. With a disk to
+// put in it there is only the blank one.
 func (h *homeWindow) newLisa(disk *library.Disk) {
+	if disk != nil {
+		h.blankLisa(disk)
+		return
+	}
+	var box *box
+	offer := func(icon fyne.Resource, title, about string, action func()) fyne.CanvasObject {
+		choose := newButton("Create", func() { box.Hide(); action() })
+		return container.NewBorder(nil, nil, widget.NewIcon(icon), container.NewCenter(choose),
+			container.NewVBox(heading(title), small(about)))
+	}
+	list := container.NewVBox(
+		offer(theme.ComputerIcon(), "Blank Lisa",
+			"With no disks. Its settings open, to choose everything.", func() { h.blankLisa(nil) }),
+		widget.NewSeparator(),
+		heading("Proposed configurations"),
+		offer(theme.DownloadIcon(), "The Office System, ready to use",
+			"A Lisa 2/5 with the system on its hard disk. Downloads "+downloadOf(bridge.ReadyOffice)+".", h.beginReady),
+		offer(theme.DownloadIcon(), "Install the Office System",
+			"A Lisa 2/5 with a blank hard disk and the diskettes, as in 1984. Downloads "+
+				downloadOf(bridge.OfficeDiskettes)+", unless you have them.", h.beginInstalling),
+		offer(theme.DownloadIcon(), "A Macintosh XL with MacWorks",
+			"A Lisa made into a Macintosh, up to the Finder. Downloads "+
+				downloadOf(bridge.MacWorks)+", unless you have its diskettes.", h.beginMac),
+	)
+	box = newNote("New Lisa", "Cancel", container.NewVScroll(container.NewPadded(list)), h.window)
+	box.Resize(fyne.NewSize(740, 520))
+	box.Show()
+}
+
+func downloadOf(name string) string { return library.SizeOf(softwareNamed(name).DownloadKb) }
+
+// blankLisa makes a Lisa and shows its settings, with a disk in it if there is
+// one, which may be only for the Macintosh XL
+func (h *homeWindow) blankLisa(disk *library.Disk) {
 	d := h.d
-	d.chooseModel("New Lisa", "", disk, h.window, func(model string) {
-		setup := d.lib.NewSetup(model)
-		if disk != nil && disk.IsDiskette {
-			setup.Diskette = disk.ID()
-		} else if disk != nil {
-			setup.HardDisks = []string{disk.ID()}
-		}
-		if d.report(d.lib.Put(setup), h.window) {
-			h.tabs.SelectIndex(0)
-			d.changed()
-			d.showSettings(setup.ID)
-		}
-	})
+	model := izlisa.Model25
+	if disk != nil && !disk.Fits(library.Setup{Model: model}) {
+		model = izlisa.ModelXL
+	}
+	setup := d.lib.NewSetup(model)
+	if disk != nil && disk.IsDiskette {
+		setup.Diskette = disk.ID()
+	} else if disk != nil {
+		setup.HardDisks = []string{disk.ID()}
+	}
+	if d.report(d.lib.Put(setup), h.window) {
+		h.tabs.SelectIndex(0)
+		d.changed()
+		d.showSettings(setup.ID)
+	}
 }
 
 var models = []struct{ model, about string }{
@@ -267,7 +285,7 @@ var models = []struct{ model, about string }{
 	{izlisa.ModelXL, "1985. A Lisa 2/10 made into a Macintosh, with square pixels. It runs MacWorks, and nothing of the Lisa."},
 }
 
-func (d *desk) chooseModel(title, current string, disk *library.Disk, window fyne.Window, chosen func(string)) {
+func (d *desk) chooseModel(current string, window fyne.Window, chosen func(string)) {
 	var box *box
 	list := container.NewVBox()
 	for _, m := range models {
@@ -276,22 +294,18 @@ func (d *desk) chooseModel(title, current string, disk *library.Disk, window fyn
 			name += "  ·  the one it is"
 		}
 		choose := newButton("Choose", func() { box.Hide(); chosen(m.model) })
-		about := m.about
-		if disk != nil && !disk.Fits(library.Setup{Model: m.model}) {
-			choose.Disable()
-			about = "The disk is for the Macintosh XL."
-		}
-		list.Add(container.NewBorder(nil, nil, nil, container.NewCenter(choose), container.NewVBox(heading(name), small(about))))
+		list.Add(container.NewBorder(nil, nil, nil, container.NewCenter(choose), container.NewVBox(heading(name), small(m.about))))
 	}
-	box = newNote(title, "Cancel", list, window)
+	box = newNote("Model", "Cancel", list, window)
 	box.Resize(fyne.NewSize(560, 340))
 	box.Show()
 }
 
-// Beginning with nothing: a Lisa does little without a system
+// The proposed configurations: a Lisa does little without a system
 
 func (h *homeWindow) begin(setup library.Setup) {
 	if h.d.report(h.d.lib.Put(setup), h.window) {
+		h.tabs.SelectIndex(0)
 		h.d.changed()
 		h.d.open(setup, h.window)
 	}

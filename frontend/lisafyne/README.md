@@ -7,8 +7,8 @@ one Lisa in a window told everything on the command line.
 
 ## Beginning
 
-The first time, the window offers three ways to begin, and turns on a Lisa with
-any of them:
+*New Lisa* offers a **Blank Lisa**, which has no disks and opens its settings to
+choose everything, and three proposed configurations, which are turned on at once:
 
 - **The Office System, ready to use**: a hard disk with it installed.
 - **Install the Office System**, from its diskettes, as in 1984.
