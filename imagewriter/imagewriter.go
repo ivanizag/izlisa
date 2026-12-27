@@ -484,6 +484,9 @@ func (w *ImageWriter) advance(units int) error {
 	return nil
 }
 
+// Printing tells if there is a page half printed
+func (w *ImageWriter) Printing() bool { return w.paper != nil }
+
 // formFeed takes the paper to the top of the next page, which is what a
 // program that drives the printer itself would send
 func (w *ImageWriter) formFeed() error {

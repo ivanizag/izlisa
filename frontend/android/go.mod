@@ -11,7 +11,6 @@ tool (
 )
 
 require (
-	github.com/bodgit/sevenzip v1.6.5
 	github.com/ivanizag/izlisa v0.0.0-00010101000000-000000000000
 	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
 )
@@ -19,6 +18,7 @@ require (
 require (
 	github.com/andybalholm/brotli v1.2.2 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
+	github.com/bodgit/sevenzip v1.6.5 // indirect
 	github.com/bodgit/windows v1.0.1 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
 	github.com/ivanizag/iz68000 v1.1.2 // indirect

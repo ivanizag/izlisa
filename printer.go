@@ -71,6 +71,16 @@ func (p *printer) load() *imagewriter.ImageWriter {
 	return w
 }
 
+// Printing tells if a printer of the serial ports has a page half printed
+func (l *Lisa) Printing() bool {
+	for _, p := range l.serialPrinters {
+		if w, ok := p.out.(*imagewriter.ImageWriter); ok && w.Printing() {
+			return true
+		}
+	}
+	return false
+}
+
 // close finishes the page being printed
 func (p *printer) close() error {
 	if p.out == nil {

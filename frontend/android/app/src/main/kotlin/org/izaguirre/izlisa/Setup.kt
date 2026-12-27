@@ -80,8 +80,8 @@ data class Setup(
         .put("fullSpeed", isFullSpeed)
 
     companion object {
-        /** The one on its own port, and two on each of three cards. */
-        const val MAX_HARD_DISKS = 7
+        /** The one on its own port, and two on each of two cards: the one in slot 3 fails its test. */
+        const val MAX_HARD_DISKS = 5
 
         fun new(name: String, model: Model) = Setup(UUID.randomUUID().toString(), name, model)
 
@@ -94,7 +94,7 @@ data class Setup(
                 ramKb = json.optInt("ram").takeIf { it in memories } ?: 1024,
                 diskette = json.optString("diskette"),
                 nextDiskette = json.optString("nextDiskette"),
-                hardDisks = List(hardDisks.length(), hardDisks::getString).take(MAX_HARD_DISKS),
+                hardDisks = List(hardDisks.length(), hardDisks::getString),
                 printer = json.optBoolean("printer", true),
                 keyboard = json.optString("keyboard", "us"),
                 serial = json.optString("serial"),

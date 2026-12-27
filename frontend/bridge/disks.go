@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/bodgit/sevenzip"
@@ -138,6 +139,10 @@ func eachFile(filename string, do func(name string, open func() (io.ReadCloser, 
 		}
 		return true, nil
 	}
+	switch strings.ToLower(filepath.Ext(filename)) {
+	case ".zip", ".7z":
+		return true, fmt.Errorf("the archive “%v” is damaged, or is not one", filepath.Base(filename))
+	}
 	return false, nil
 }
 
@@ -162,11 +167,11 @@ func addImage(folder string, name string, content io.Reader) (string, error) {
 		err = closed
 	}
 	if err == nil && n > imageLimit {
-		err = fmt.Errorf("%v: %w, it is too big", name, errNoDisk)
+		err = fmt.Errorf("“%v”: %w, it is too big", name, errNoDisk)
 	}
 	if err == nil {
 		if _, bad := izlisa.ExamineDisk(file.Name()); bad != nil {
-			err = fmt.Errorf("%v: %w", name, errNoDisk)
+			err = fmt.Errorf("“%v”: %w", name, errNoDisk)
 		}
 	}
 	if err != nil {
@@ -205,6 +210,13 @@ func RenameDisk(filename string, name string) (string, error) {
 	if fileNameFor(name)+extension == filepath.Base(filename) {
 		return filepath.Base(filename), nil
 	}
+	renamed := filepath.Join(filepath.Dir(filename), fileNameFor(name)+extension)
+	if there, err := os.Stat(renamed); err == nil {
+		// Where the case of the letters does not count, it can be the same file
+		if itself, err := os.Stat(filename); err == nil && os.SameFile(there, itself) {
+			return filepath.Base(renamed), os.Rename(filename, renamed)
+		}
+	}
 	file, err := createNew(filepath.Dir(filename), name, extension)
 	if err != nil {
 		return "", err
@@ -232,8 +244,14 @@ func fileNameFor(name string) string {
 	if clean = strings.TrimLeft(clean, "."); clean == "" {
 		return "Untitled"
 	}
+	// Windows has devices with these names, with any extension
+	if device, _, _ := strings.Cut(clean, "."); devices.MatchString(strings.TrimSpace(device)) {
+		return "_" + clean
+	}
 	return clean
 }
+
+var devices = regexp.MustCompile(`(?i)^(con|prn|aux|nul|(com|lpt)[1-9])$`)
 
 // createNew creates a file that was not there
 func createNew(folder string, name string, extension string) (*os.File, error) {
