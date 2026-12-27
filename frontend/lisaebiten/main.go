@@ -11,6 +11,7 @@ import (
 
 	"github.com/ivanizag/izlisa"
 	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/version"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -332,8 +333,13 @@ func run() error {
 		"run the boot ROM's memory test, a paste and the shutdown for a closed window at the speed of a Lisa, not at full speed")
 	noLeds := fs.Bool("noleds", false,
 		"don't show the lights of the disks in use on the bottom left of the screen")
+	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
+	}
+	if *showVersion {
+		fmt.Println("izlisa", version.String())
+		return nil
 	}
 	if err := config.AddFiles(fs.Args()); err != nil {
 		return err
@@ -346,6 +352,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	fmt.Println("izlisa", version.String())
 	fmt.Print(help)
 
 	g := &game{

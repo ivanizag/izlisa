@@ -5,6 +5,13 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# The programs tell their version, that of the tag. Of a run by hand they only
+# tell the commit
+env:
+  LDFLAGS: >-
+    -s -w -X github.com/ivanizag/izlisa/frontend/shared/version.release=${{
+    github.ref_type == 'tag' && github.ref_name || '' }}
+
 jobs:
 
   build-linux:
@@ -35,24 +42,24 @@ jobs:
 
       - name: Build
         working-directory: frontend/lisaebiten
-        run: CGO_ENABLED=1 go build -ldflags "-s -w" -o izlisa .
+        run: CGO_ENABLED=1 go build -ldflags "$LDFLAGS" -o izlisa .
 
       - name: Build lisainfo
         working-directory: frontend/lisainfo
-        run: CGO_ENABLED=0 go build -ldflags "-s -w" -o lisainfo .
+        run: CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o lisainfo .
 
       - name: Build izlisa-desktop
-        working-directory: frontend/desktop
+        working-directory: frontend/lisafyne
         shell: bash
         run: |
-          version=dev
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
-          CGO_ENABLED=1 go build -ldflags "-s -w -X main.version=$version" -o izlisa-desktop .
+          CGO_ENABLED=1 go build -ldflags "$LDFLAGS" -o izlisa-desktop .
 
       - name: Package
         run: |
+          frontend/lisafyne/izlisa-desktop -version
+          frontend/lisainfo/lisainfo -version
           tar -czf izlisa-linux-amd64.tar.gz -C frontend/lisaebiten izlisa \
-            -C ../desktop izlisa-desktop -C ../lisainfo lisainfo -C ../.. README.md LICENSE
+            -C ../lisafyne izlisa-desktop -C ../lisainfo lisainfo -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -77,29 +84,27 @@ jobs:
         working-directory: frontend/lisaebiten
         run: |
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
-            go build -ldflags "-s -w" -o izlisa.exe .
+            go build -ldflags "$LDFLAGS" -o izlisa.exe .
 
       - name: Build lisainfo
         working-directory: frontend/lisainfo
         run: |
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
-            go build -ldflags "-s -w" -o lisainfo.exe .
+            go build -ldflags "$LDFLAGS" -o lisainfo.exe .
 
       # Fyne does need cgo, and so a compiler for Windows
       - name: Build izlisa-desktop
-        working-directory: frontend/desktop
+        working-directory: frontend/lisafyne
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-mingw-w64-x86-64
-          version=dev
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
           CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc \
-            go build -ldflags "-s -w -H windowsgui -X main.version=$version" -o izlisa-desktop.exe .
+            go build -ldflags "$LDFLAGS -H windowsgui" -o izlisa-desktop.exe .
 
       - name: Package
         run: |
           zip --junk-paths izlisa-windows-amd64.zip frontend/lisaebiten/izlisa.exe \
-            frontend/desktop/izlisa-desktop.exe frontend/lisainfo/lisainfo.exe README.md LICENSE
+            frontend/lisafyne/izlisa-desktop.exe frontend/lisainfo/lisainfo.exe README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
@@ -120,13 +125,13 @@ jobs:
 
       - name: Build arm64
         working-directory: frontend/lisaebiten
-        run: CGO_ENABLED=1 GOARCH=arm64 go build -ldflags "-s -w" -o izlisa-arm64 .
+        run: CGO_ENABLED=1 GOARCH=arm64 go build -ldflags "$LDFLAGS" -o izlisa-arm64 .
 
       - name: Build amd64
         working-directory: frontend/lisaebiten
         run: |
           CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" \
-            go build -ldflags "-s -w" -o izlisa-amd64 .
+            go build -ldflags "$LDFLAGS" -o izlisa-amd64 .
 
       - name: Create universal binary
         working-directory: frontend/lisaebiten
@@ -137,34 +142,35 @@ jobs:
       - name: Build lisainfo
         working-directory: frontend/lisainfo
         run: |
-          CGO_ENABLED=0 GOARCH=arm64 go build -ldflags "-s -w" -o lisainfo-arm64 .
-          CGO_ENABLED=0 GOARCH=amd64 go build -ldflags "-s -w" -o lisainfo-amd64 .
+          CGO_ENABLED=0 GOARCH=arm64 go build -ldflags "$LDFLAGS" -o lisainfo-arm64 .
+          CGO_ENABLED=0 GOARCH=amd64 go build -ldflags "$LDFLAGS" -o lisainfo-amd64 .
           lipo -create -output lisainfo lisainfo-arm64 lisainfo-amd64
           lipo -info lisainfo
 
       # An application of the Mac is a folder with a certain shape, and it needs a
       # signature to run on Apple Silicon: this one has no name on it
       - name: Build izlisa-desktop
-        working-directory: frontend/desktop
+        working-directory: frontend/lisafyne
         run: |
-          version=dev
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
-          app=izlisa-desktop.app/Contents
+          app=izlisa.app/Contents
           mkdir -p $app/MacOS $app/Resources
-          CGO_ENABLED=1 GOARCH=arm64 go build -ldflags "-s -w -X main.version=$version" -o arm64 .
+          CGO_ENABLED=1 GOARCH=arm64 go build -ldflags "$LDFLAGS" -o arm64 .
           CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" \
-            go build -ldflags "-s -w -X main.version=$version" -o amd64 .
+            go build -ldflags "$LDFLAGS" -o amd64 .
           lipo -create -output $app/MacOS/izlisa-desktop arm64 amd64
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
           sed "s/VERSION/$version/" macos/Info.plist > $app/Info.plist
           cp macos/icon.icns $app/Resources/
-          codesign --force --sign - izlisa-desktop.app
-          codesign --verify --verbose izlisa-desktop.app
+          codesign --force --sign - izlisa.app
+          codesign --verify --verbose izlisa.app
           lipo -info $app/MacOS/izlisa-desktop
+          $app/MacOS/izlisa-desktop -version
 
       - name: Package
         run: |
           tar -czf izlisa-macos-universal.tar.gz -C frontend/lisaebiten izlisa \
-            -C ../desktop izlisa-desktop.app -C ../lisainfo lisainfo -C ../.. README.md LICENSE
+            -C ../lisafyne izlisa.app -C ../lisainfo lisainfo -C ../.. README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:

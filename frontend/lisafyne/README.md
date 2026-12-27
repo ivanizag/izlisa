@@ -2,7 +2,7 @@
 
 An application for Linux, Windows and macOS with everything at hand: several
 Lisas, each with its settings and its disks, the software to download, menus and
-full screen. It is `izlisa-desktop` in the releases, beside `izlisa`, which is
+full screen. It is `izlisa-desktop` in the releases, `izlisa.app` on a Mac, beside `izlisa`, which is
 one Lisa in a window told everything on the command line.
 
 ## Beginning
@@ -78,7 +78,7 @@ It is a Go module of its own, for the emulator not to depend on
 libraries that the [workflow](../../.github/workflows/go.yml) installs.
 
 ```bash
-cd frontend/desktop
+cd frontend/lisafyne
 go run .
 go test ./...
 go generate .    # licences.json, when the libraries change

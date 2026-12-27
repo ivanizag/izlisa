@@ -1,4 +1,4 @@
-module github.com/ivanizag/izlisa/frontend/desktop
+module github.com/ivanizag/izlisa/frontend/lisafyne
 
 go 1.26.0
 

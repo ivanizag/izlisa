@@ -3,10 +3,15 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"runtime"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/ivanizag/izlisa/frontend/shared/version"
 )
 
 //go:generate go run github.com/ivanizag/izlisa/frontend/shared/licences -o licences.json -on linux/amd64,windows/amd64,darwin/arm64,darwin/amd64 .
@@ -27,11 +32,47 @@ func (d *desk) helpMenu(window func() fyne.Window) *fyne.Menu {
 		fyne.NewMenuItemSeparator(),
 		fyne.NewMenuItem("Keys", unlessAsking(window, func() { showKeys(window()) })),
 		fyne.NewMenuItem("Licences", unlessAsking(window, func() { d.showLicences(window()) })),
-		fyne.NewMenuItem("About izlisa", unlessAsking(window, func() {
-			tell("izlisa", "izlisa "+version+" is an emulator of the Apple Lisa 2 and the Macintosh XL, that runs their real boot ROM and software.\n\n"+
-				"It is free, with its source under the MIT licence.", window())
-		})),
+		fyne.NewMenuItem(aboutLabel, unlessAsking(window, func() { d.showAbout(window()) })),
 	)
+}
+
+// aboutLabel is also how the menu of the application of a Mac finds it
+const aboutLabel = "About izlisa"
+
+func (d *desk) showAbout(window fyne.Window) {
+	icon := canvas.NewImageFromResource(appIcon)
+	icon.FillMode = canvas.ImageFillContain
+	icon.SetMinSize(fyne.NewSquareSize(96))
+
+	name := widget.NewLabelWithStyle("izlisa", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	name.SizeName = theme.SizeNameHeadingText
+	// To be copied when telling of a problem
+	build := widget.NewLabel("Version " + version.String() + "\n" + runtime.GOOS + "/" + runtime.GOARCH + ", " + runtime.Version())
+	build.Selectable = true
+
+	link := func(text, page string) fyne.CanvasObject {
+		h := widget.NewHyperlink(text, nil)
+		h.OnTapped = func() { d.browse(page) }
+		return h
+	}
+	content := container.NewVBox(
+		container.NewBorder(nil, nil, container.NewPadded(icon), nil, container.NewVBox(name, build)),
+		wrapped("An emulator of the Apple Lisa 2/5 and 2/10 and of the Macintosh XL. It runs their own boot ROM, "+
+			"the Lisa Office System, the Workshop, MacWorks and the rest of their software."),
+		wrapped("© 2026 Iván Izaguirre. It is free software, under the MIT licence. "+
+			"It is not affiliated with Apple, the maker of the Lisa and the Macintosh."),
+		link("github.com/ivanizag/izlisa", repository),
+		container.NewHBox(link("Releases", repository+"/releases"), link("Report a problem", repository+"/issues"),
+			link("Manual", manual)),
+	)
+
+	box := newBox("About izlisa", content, window)
+	box.answers(
+		newButton("Licences", func() { box.Hide(); d.showLicences(window) }),
+		primary("Close", box.Hide),
+	)
+	box.Resize(fyne.NewSize(520, 400))
+	box.Show()
 }
 
 func showKeys(window fyne.Window) {

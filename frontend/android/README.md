@@ -152,7 +152,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - [`frontend/shared/bridge`](../shared/bridge) is the Go side, with no Android in it: the
   emulator with the few types that can cross to Kotlin, the disks and the list of
   software. gomobile makes a library of it as part of the build. The
-  [application for the desktop](../desktop) uses it too. In the root of the
+  [application for the desktop](../lisafyne) uses it too. In the root of the
   repository, `go test ./frontend/shared/bridge` tests it, with a session of the Office
   System if the disks of the activities are in `build/cache`, and the downloads
   with `IZLISA_DOWNLOADS=1`.

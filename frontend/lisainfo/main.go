@@ -15,10 +15,12 @@ import (
 	"os"
 
 	"github.com/ivanizag/izlisa"
+	"github.com/ivanizag/izlisa/frontend/shared/version"
 )
 
 func main() {
 	list := flag.Bool("list", false, "list also the icons and the files on each disk")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: %v [-list] FILE...\n", os.Args[0])
 		fmt.Fprintln(os.Stderr, "Tells what is on a ProFile, a Widget or a diskette, and what its copy of the")
@@ -26,6 +28,10 @@ func main() {
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("lisainfo", version.String())
+		return
+	}
 	if flag.NArg() == 0 {
 		flag.Usage()
 		os.Exit(2)

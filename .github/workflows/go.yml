@@ -53,7 +53,7 @@ jobs:
     # The application for the desktop, a module of its own. Its tests open no
     # window
     - name: Build and test the application for the desktop
-      working-directory: frontend/desktop
+      working-directory: frontend/lisafyne
       run: |
         go vet ./...
         go build -o /dev/null .

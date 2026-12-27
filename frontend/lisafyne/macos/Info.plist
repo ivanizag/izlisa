@@ -6,6 +6,7 @@
 	<key>CFBundleIconFile</key><string>icon</string>
 	<key>CFBundleIdentifier</key><string>org.izaguirre.izlisa.desktop</string>
 	<key>CFBundleName</key><string>izlisa</string>
+	<key>CFBundleDisplayName</key><string>izlisa</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>VERSION</string>
 	<key>CFBundleVersion</key><string>VERSION</string>
