@@ -190,7 +190,7 @@ func (s *settingsWindow) refresh() {
 	named := container.NewBorder(nil, nil, nil, newButton("Rename", func() { s.keepTyped() }), name)
 
 	model := inLine(widget.NewLabel(library.ModelName(setup.Model)), newButton("Change…", func() {
-		d.chooseModel("Model", setup.Model, nil, s.window, func(model string) {
+		d.chooseModel(setup.Model, s.window, func(model string) {
 			change := func() { s.change(s.changeModel(setup, model)) }
 			// The loader of the Lisa OS looks for its blocks in other places on
 			// each kind of disk, and stops at the error 75
