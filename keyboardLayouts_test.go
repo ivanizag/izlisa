@@ -3,7 +3,7 @@ package izlisa
 import (
 	"testing"
 
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 )
 
 // The COPS sends the id of the keyboard of the configuration

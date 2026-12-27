@@ -9,7 +9,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-//go:generate go run github.com/ivanizag/izlisa/frontend/licences -o licences.json -on linux/amd64,windows/amd64,darwin/arm64,darwin/amd64 .
+//go:generate go run github.com/ivanizag/izlisa/frontend/shared/licences -o licences.json -on linux/amd64,windows/amd64,darwin/arm64,darwin/amd64 .
 
 //go:embed licences.json
 var licences []byte

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 )
 
 // recorder writes down the keys, +A for down and -A for up

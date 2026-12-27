@@ -129,7 +129,7 @@ func TestCatalogue(t *testing.T) {
 		if count != len(s.Disks) {
 			t.Errorf("%v: %v files for %v disks", s.Name, count, len(s.Disks))
 		}
-		page := filepath.Join("..", "..", "doc", "activities", s.Activity+".md")
+		page := filepath.Join("..", "..", "..", "doc", "activities", s.Activity+".md")
 		if _, err := os.Stat(page); err != nil {
 			t.Error(err)
 		}
@@ -268,7 +268,7 @@ var sources, _ = os.Getwd()
 
 func cached(t *testing.T, folder string, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(sources, "..", "..", "build", "cache", name))
+	data, err := os.ReadFile(filepath.Join(sources, "..", "..", "..", "build", "cache", name))
 	if err != nil {
 		t.Skip("needs a file of the activities: ", err)
 	}

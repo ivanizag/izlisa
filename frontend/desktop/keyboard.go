@@ -9,7 +9,7 @@ import (
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/ivanizag/izlisa/frontend/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // The colours of the drawing of the other frontends

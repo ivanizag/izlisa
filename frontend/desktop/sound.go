@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/ebitengine/oto/v3"
 
-	"github.com/ivanizag/izlisa/frontend/bridge"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // speaker plays the sound of a Lisa. There is one context for the program,

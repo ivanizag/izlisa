@@ -15,8 +15,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/bridge"
 	"github.com/ivanizag/izlisa/frontend/desktop/library"
+	"github.com/ivanizag/izlisa/frontend/shared/bridge"
 )
 
 // settingsWindow are the settings of a Lisa. They are kept as they are changed,

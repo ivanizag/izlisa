@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 )
 
 func TestKeys(t *testing.T) {

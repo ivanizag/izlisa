@@ -18,7 +18,7 @@ import (
 	"strings"
 
 	"github.com/ivanizag/izlisa"
-	"github.com/ivanizag/izlisa/frontend/lisalayout"
+	"github.com/ivanizag/izlisa/frontend/shared/lisalayout"
 )
 
 // An Operator is at a Lisa, driving it

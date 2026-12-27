@@ -17,7 +17,7 @@ following the structure and conventions of izmac.
   separate project that is never modified: what izlisa takes from it is copied in. The
   6522 (`component/mos6522.go`) and the audio stream (`audio/`) unchanged, the 8530
   (`component/scc8530*.go`) with changes for the Lisa, and the key layout types
-  (`frontend/lisalayout/keys.go`).
+  (`frontend/shared/lisalayout/keys.go`).
 
 ## Sources
 
@@ -619,7 +619,7 @@ Facts of the Office System found on the way:
    key, diskettes by drag and drop, closing the window pressing the power switch, the
    title showing the speed in MHz. The sound goes through ebiten audio with izmac's
    resampling stream (copied), and F9 draws the keyboard under the screen, its layout in
-   `frontend/lisalayout`. Run on a display: LisaTest's short test. Not yet confirmed
+   `frontend/shared/lisalayout`. Run on a display: LisaTest's short test. Not yet confirmed
    there: the pointer's speed, the sound, typing punctuation, the F9 keyboard, and the
    shutdown on closing (checked headless: the Office System powers off in under 1200
    frames and boots cleanly again).
