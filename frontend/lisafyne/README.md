@@ -35,6 +35,11 @@ mouse is on it. The light by the diskette is green when the drive is in use, and
 there is a red one for each hard disk, with its name too. In full screen only
 the lights are left, on a corner, and Esc leaves it.
 
+The pointer of the Lisa follows the mouse. With *Lisa, Capture the mouse*, a click
+on the screen gives the mouse to the Lisa instead, and a right click gives it
+back, as in the simple izlisa: it is for a system whose pointer does not follow
+well. It is for all the Lisas, and stays so.
+
 What is changed in the settings of a Lisa that is on is used when it restarts,
 but for its name and its speed.
 

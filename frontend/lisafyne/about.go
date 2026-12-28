@@ -91,6 +91,7 @@ func showKeys(window fyne.Window) {
 		{fullScreenKeyName, "Full screen. Esc leaves it"},
 		{"F12", "Save a screenshot"},
 		{"Pause", "Stop the Lisa, and go on"},
+		{"Right click", "Give the mouse back, with Capture the mouse in the Lisa menu"},
 	} {
 		form.Append(key[0], wrapped(key[1]))
 	}

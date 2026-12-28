@@ -49,6 +49,12 @@ const (
 	shutdownDim = 0.4
 )
 
+// The values of -mouse
+const (
+	mouseCapture = "capture"
+	mouseFollow  = "follow"
+)
+
 type game struct {
 	l        *izlisa.Lisa
 	model    string
@@ -104,7 +110,7 @@ func (g *game) Update() error {
 		g.keyboard.update()
 		g.diagram.update()
 	}
-	g.mouse.update()
+	g.mouse.update(g.paused)
 
 	g.dropped()
 
@@ -140,6 +146,7 @@ func (g *game) run() {
 
 func (g *game) runFrame() {
 	g.paste.frame()
+	g.mouse.frame()
 	g.l.RunFrames(1)
 	g.frames++
 	if !g.closingAt.IsZero() && !g.l.IsPoweredOff() {
@@ -376,6 +383,8 @@ func run() error {
 		"run the boot ROM's memory test, a paste and the shutdown for a closed window at the speed of a Lisa, not at full speed")
 	noLeds := fs.Bool("noleds", false,
 		"don't show the lights of the disks in use on the bottom left of the screen")
+	mouse := fs.String("mouse", mouseCapture,
+		"how the mouse is used: capture, that a click gives to the Lisa and a right click gives back, or follow, with the pointer of the Lisa where the one of the computer is")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
@@ -383,6 +392,9 @@ func run() error {
 	if *showVersion {
 		fmt.Println("izlisa", version.String())
 		return nil
+	}
+	if *mouse != mouseCapture && *mouse != mouseFollow {
+		return fmt.Errorf("-mouse is %v or %v, not %q", mouseCapture, mouseFollow, *mouse)
 	}
 	if err := config.AddFiles(fs.Args()); err != nil {
 		return err
@@ -420,7 +432,7 @@ func run() error {
 	g.pixelWidth, g.pixelHeight = pixelSize(l)
 	g.pix = make([]uint8, g.screenWidth*g.screenHeight*4)
 	g.screen = ebiten.NewImage(g.screenWidth, g.screenHeight)
-	g.mouse = newEbitenMouse(l, g.pixelWidth, g.pixelHeight, g.layoutHeight())
+	g.mouse = newEbitenMouse(l, g.pixelWidth, g.pixelHeight, g.layoutHeight(), *mouse == mouseFollow)
 	if g.diagram, err = newKeyboardDiagram(l, g.keyboard,
 		lisalayout.ForKeyboard(config.Keyboard), g.layoutHeight(), g.layoutWidth()); err != nil {
 		return err

@@ -261,6 +261,7 @@ every start, the typing of a pasted text, and the shutdown for a closed window
 | Option | |
 |---|---|
 | `-noaccel` | the memory test, a paste and the shutdown at the speed of a Lisa too. Only for the window: the headless frontend has no speed to keep, it runs as fast as it can |
+| `-mouse follow` | the pointer of the Lisa [follows the computer's](controls.md#the-lisa), with no click to give it the mouse. `capture` is the default. Only for the window too |
 | `-noleds` | no [lights of the disks in use](controls.md#the-emulator) on the screen. Only for the window too |
 
 ## Debugging
