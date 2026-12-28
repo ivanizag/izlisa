@@ -58,6 +58,10 @@ type lisaView struct {
 	menu                                       *fyne.MainMenu
 	pasteItem, fullItem, keyboardItem          *fyne.MenuItem
 	speedItem, pauseItem, insertItem, turnItem *fyne.MenuItem
+	captureItem                                *fyne.MenuItem
+
+	// captured is the mouse while the Lisa has it
+	captured *capture
 
 	// restarting is that it is to be on again once it is off, and quitting that
 	// the application ends then
@@ -140,6 +144,8 @@ func (w *lisaView) makeMenu() {
 	w.keyboardItem = item("Keyboard of the Lisa", key(fyne.KeyF9, 0), w.toggleKeyboard)
 	w.keyboardItem.Checked = w.d.showsKeyboard()
 	w.speedItem.Checked = w.fullSpeed
+	w.captureItem = fyne.NewMenuItem("Capture the mouse", w.toggleCapture)
+	w.captureItem.Checked = w.d.capturesMouse()
 
 	copyItem := item("Copy from the Lisa's Clipboard", key(fyne.KeyF8, fyne.KeyModifierShift), w.copy)
 	copyItem.Disabled = w.setup.IsMac()
@@ -154,7 +160,7 @@ func (w *lisaView) makeMenu() {
 			fyne.NewMenuItem("Insert a new blank diskette…", unlessAsking(at, func() { w.withEmptyDrive(w.insertBlank) })),
 			fyne.NewMenuItem("Download a diskette…", unlessAsking(at, func() { w.withEmptyDrive(w.insertDownloaded) })),
 			fyne.NewMenuItemSeparator(),
-			w.speedItem, w.pauseItem,
+			w.speedItem, w.pauseItem, w.captureItem,
 			fyne.NewMenuItemSeparator(),
 			item("Settings…", key(fyne.KeyF4, 0), unlessAsking(at, w.showSettings)),
 			fyne.NewMenuItem("Restart…", unlessAsking(at, w.askToRestart)), w.turnItem,
@@ -229,7 +235,9 @@ func (w *lisaView) started(m *bridge.Machine) {
 	w.m, w.paused = m, false
 	w.screen, w.keyboard, w.speaker = newScreen(m), newKeyboard(m), newSpeaker(m)
 	w.screen.onKey, w.screen.onLeft = w.onKey, w.focusLost
+	w.screen.captures, w.screen.onCapture = w.d.capturesMouse(), w.capture
 	w.bar.say("")
+	w.sayHowToCapture()
 	w.arrange()
 	w.stop, w.stuck, w.saveAt = make(chan struct{}), false, time.Now().Add(saveEvery)
 	go w.run(w.stop)
@@ -342,6 +350,7 @@ func (w *lisaView) watchFocus() {
 	// that are let go
 	asking := c.Overlays().Top() != nil
 	if asking && !w.asking {
+		w.freeMouse()
 		w.letGo()
 	}
 	w.asking = asking
@@ -371,6 +380,46 @@ func (w *lisaView) letGo() {
 	if w.keyboard != nil {
 		w.keyboard.letGo()
 		w.screen.button(false)
+	}
+}
+
+// The mouse
+
+func (w *lisaView) toggleCapture() {
+	captures := !w.d.capturesMouse()
+	w.d.app.Preferences().SetBool("captureMouse", captures)
+	w.check(w.captureItem, captures)
+	w.freeMouse()
+	if w.screen != nil {
+		w.screen.captures = captures
+		w.bar.say("")
+		w.sayHowToCapture()
+	}
+}
+
+func (w *lisaView) sayHowToCapture() {
+	if w.screen.captures {
+		w.bar.say("Click on the screen to use the mouse")
+	}
+}
+
+func (w *lisaView) capture() {
+	if w.captured != nil {
+		return
+	}
+	w.captured = newCapture(w.window, w.screen, func() {
+		w.captured = nil
+		w.bar.say("")
+	})
+	if w.captured != nil {
+		w.bar.say("Right click gives the mouse back")
+	}
+}
+
+// freeMouse gives the mouse back, if the Lisa has it
+func (w *lisaView) freeMouse() {
+	if w.captured != nil {
+		w.captured.end()
 	}
 }
 
@@ -516,6 +565,7 @@ func (w *lisaView) forgetMachine() {
 
 // close goes back to the list
 func (w *lisaView) close() {
+	w.freeMouse()
 	if w.window.FullScreen() {
 		w.toggleFullScreen()
 	}
@@ -565,6 +615,7 @@ func (w *lisaView) togglePause() {
 	}
 	w.paused = !w.paused
 	if w.paused {
+		w.freeMouse()
 		w.letGo()
 		if err := w.m.Suspend(); err != nil {
 			w.d.report(err)
@@ -600,6 +651,7 @@ func (w *lisaView) toggleFullScreen() {
 func (w *lisaView) toggleKeyboard() {
 	show := !w.d.showsKeyboard()
 	w.d.app.Preferences().SetBool("keyboard", show)
+	w.freeMouse()
 	w.letGo()
 	w.check(w.keyboardItem, show)
 	w.arrange()

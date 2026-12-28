@@ -396,6 +396,11 @@ func (d *desk) showsKeyboard() bool {
 	return d.app.Preferences().Bool("keyboard")
 }
 
+// capturesMouse is whether the mouse is given to the Lisa with a click
+func (d *desk) capturesMouse() bool {
+	return d.app.Preferences().Bool("captureMouse")
+}
+
 /*
 watchSignals has Control-C on the terminal as closing the window. The second one
 does not wait for the Lisa, nor ask.

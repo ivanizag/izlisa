@@ -35,6 +35,11 @@ type screen struct {
 	// paused is that the Lisa is stopped, and nothing gets to it
 	paused bool
 
+	// captures is that the mouse is only for the Lisa after a click, that
+	// onCapture is told of, and not when it goes over the screen
+	captures  bool
+	onCapture func()
+
 	// onKey is told of the keys of the computer
 	onKey func(event *fyne.KeyEvent, down bool)
 	// onLeft is told that the keyboard went elsewhere
@@ -142,6 +147,17 @@ func (s *screen) pixel(at fyne.Position) (int, int) {
 	return min(max(x, 0), s.m.Width()-1), min(max(y, 0), s.m.Height()-1)
 }
 
+// dotsPerPixel is how much the mouse moves over a pixel of the Lisa, as the
+// window counts it
+func (s *screen) dotsPerPixel() movement {
+	_, fits := s.place(s.Size())
+	scale := float32(1)
+	if c := fyne.CurrentApp().Driver().CanvasForObject(s); c != nil {
+		scale = c.Scale()
+	}
+	return movement{float64(fits.Width * scale / float32(s.m.Width())), float64(fits.Height * scale / float32(s.m.Height()))}
+}
+
 // The mouse
 
 var (
@@ -153,7 +169,7 @@ var (
 )
 
 func (s *screen) point(at fyne.Position) {
-	if s.paused {
+	if s.paused || s.captures {
 		return
 	}
 	x, y := s.pixel(at)
@@ -181,6 +197,10 @@ func (s *screen) MouseOut()                        { s.hasAt = false }
 
 func (s *screen) MouseDown(e *desktop.MouseEvent) {
 	if e.Button == desktop.MouseButtonPrimary && !s.paused {
+		if s.captures {
+			s.onCapture()
+			return
+		}
 		s.point(e.Position)
 		s.button(true)
 	}
@@ -209,7 +229,7 @@ var noPointer = &nothing{image.NewNRGBA(image.Rect(0, 0, 16, 16))}
 
 // Cursor hides the one of the computer over that of the Lisa
 func (s *screen) Cursor() desktop.Cursor {
-	if s.m.IsPlaced() && !s.paused {
+	if !s.captures && !s.paused && s.m.IsPlaced() {
 		return noPointer
 	}
 	return desktop.DefaultCursor

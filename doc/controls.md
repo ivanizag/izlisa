@@ -6,7 +6,8 @@ The window draws each pixel of the Lisa as 2 by 3, which is how its screen
 looked: the Lisa's pixels are taller than they are wide.
 
 - **The mouse**: click the window and the Lisa's pointer follows the mouse.
-  Right click gives the mouse back.
+  Right click gives the mouse back. With `-mouse follow` there is nothing to
+  click: the Lisa's pointer goes where the computer's is on the screen.
 - **The keyboard** is mapped by position, so the keys are where the Lisa had
   them:
 
