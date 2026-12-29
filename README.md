@@ -44,7 +44,7 @@ brew install ivanizag/tap/izlisa
 The programs tell their version with `-version`, and the applications in their
 about.
 
-For Android, download `izlisa-android.apk`, in the releases after 0.5.0, and open
+For Android, download `izlisa-android.apk`, in the releases that have it, and open
 it on the telephone. Its [page](frontend/android/README.md) has the details.
 
 ## Running it
