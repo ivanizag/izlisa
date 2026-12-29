@@ -176,6 +176,7 @@ keytool -genkeypair -keystore izlisa.p12 -storetype PKCS12 -alias izlisa \
 
 The workflow of the releases takes it from two secrets of the repository on
 GitHub, `ANDROID_KEYSTORE`, the file in base64, and `ANDROID_KEYSTORE_PASSWORD`.
+Without them the releases go without the APK.
 To sign one by hand:
 
 ```bash

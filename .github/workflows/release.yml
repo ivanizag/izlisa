@@ -185,12 +185,10 @@ jobs:
     env:
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE != '' }}
     steps:
-      # An APK signed with any other key could not update the ones installed
       - name: Check that there is a key to sign with
-        if: startsWith(github.ref, 'refs/tags/') && env.HAS_KEY != 'true'
+        if: env.HAS_KEY != 'true'
         run: |
-          echo "::error::The secret ANDROID_KEYSTORE is missing, see frontend/android/README.md"
-          exit 1
+          echo "::warning::The secret ANDROID_KEYSTORE is missing, see frontend/android/README.md. A release goes without the APK"
 
       - uses: actions/checkout@v7
 
@@ -238,7 +236,10 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/izlisa.p12"
 
+      # Never an unsigned APK in a release: it can't be installed, and one signed
+      # with any other key could not be updated
       - uses: actions/upload-artifact@v7
+        if: env.HAS_KEY == 'true' || github.ref_type != 'tag'
         with:
           name: izlisa-android
           path: izlisa-android.apk
@@ -259,6 +260,8 @@ jobs:
         with:
           draft: true
           generate_release_notes: true
+          # The APK is missing when there is no key to sign it
+          fail_on_unmatched_files: false
           files: |
             izlisa-android.apk
             izlisa-linux-amd64.tar.gz
